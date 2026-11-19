@@ -844,8 +844,7 @@ void MainWindow::createDocks()
     tree_->setAlternatingRowColors(true);
     tree_->setUniformRowHeights(true);
     tree_->setAnimated(true);
-    tree_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
-    tree_->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    setupResizableHeader(tree_, QStringLiteral("connections"), 190);
     tree_->setRootIsDecorated(true);
 
     layout->addLayout(filterRow);
@@ -927,8 +926,7 @@ void MainWindow::createDocks()
     sessionList_->setAlternatingRowColors(true);
     sessionList_->setUniformRowHeights(true);
     sessionList_->setContextMenuPolicy(Qt::CustomContextMenu);
-    sessionList_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
-    sessionList_->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    setupResizableHeader(sessionList_, QStringLiteral("sessions"), 160);
     sessionDock_->setWidget(sessionList_);
     sessionDock_->setMinimumWidth(260);
     sessionDock_->toggleViewAction()->setIcon(
@@ -2277,6 +2275,33 @@ void MainWindow::showAbout()
            "<p>Le sessioni usano il client OpenSSH di sistema: chiavi, agent e configurazione "
            "standard funzionano come da terminale.</p>")
             .arg(QString::fromLatin1(qVersion()), vault_.path()));
+}
+
+void MainWindow::setupResizableHeader(QTreeWidget *view, const QString &key, int firstColumnWidth)
+{
+    // Every column can be dragged; the last one fills the remaining width, and
+    // a horizontal scroll bar appears when the columns are wider than the dock.
+    QHeaderView *header = view->header();
+    header->setSectionsMovable(false);
+    header->setSectionResizeMode(QHeaderView::Interactive);
+    header->setStretchLastSection(true);
+    header->setMinimumSectionSize(40);
+    header->resizeSection(0, firstColumnWidth);
+    view->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    view->setTextElideMode(Qt::ElideMiddle);
+
+    const QString settingsKey = QStringLiteral("view/%1Header").arg(key);
+    QSettings settings;
+    const QByteArray state = settings.value(settingsKey).toByteArray();
+    if (!state.isEmpty())
+        header->restoreState(state);
+
+    // Double-clicking a column divider fits that column to its contents.
+    connect(header, &QHeaderView::sectionHandleDoubleClicked, view,
+            [view](int section) { view->resizeColumnToContents(section); });
+    connect(header, &QHeaderView::sectionResized, this, [header, settingsKey] {
+        QSettings().setValue(settingsKey, header->saveState());
+    });
 }
 
 void MainWindow::closeEvent(QCloseEvent *event)

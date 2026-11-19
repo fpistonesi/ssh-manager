@@ -39,6 +39,7 @@ private:
     void createActions();
     void createDocks();
     QWidget *createRibbon(QWidget *parent);
+    void setupResizableHeader(QTreeWidget *view, const QString &key, int firstColumnWidth);
 
     void rebuildTree(const QString &selectId = QString());
     QTreeWidgetItem *addNodeItem(QTreeWidgetItem *parentItem, const Node &node);
