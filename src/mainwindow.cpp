@@ -2690,11 +2690,13 @@ QTreeWidgetItem *MainWindow::addNodeItem(QTreeWidgetItem *parentItem, const Node
         item->setText(TreeTagsColumn, node.conn.tags.join(QStringLiteral(", ")));
         item->setData(0, Qt::UserRole + 3, node.conn.favorite);
         item->setData(0, Qt::UserRole + 4, node.conn.tags);
-        QString tip = node.conn.target();
+        // The name first: a long one is often cut off in the tree.
+        QString tip = node.name.isEmpty() ? node.conn.displayName() : node.name;
+        tip += QLatin1Char('\n') + node.conn.target();
         if (!node.conn.keyName.isEmpty())
-            tip += QStringLiteral("\nChiave archiviata: ") + node.conn.keyName;
+            tip += QLatin1Char('\n') + tr("Chiave archiviata: %1").arg(node.conn.keyName);
         if (!node.conn.tags.isEmpty())
-            tip += QStringLiteral("\nTag: ") + node.conn.tags.join(QStringLiteral(", "));
+            tip += QLatin1Char('\n') + tr("Tag: %1").arg(node.conn.tags.join(QStringLiteral(", ")));
         if (!node.conn.notes.isEmpty())
             tip += QStringLiteral("\n") + node.conn.notes;
         item->setData(0, Qt::UserRole + 5, tip);              // tooltip without reachability

@@ -6,6 +6,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSet>
 #include <QStringList>
 #include <QUuid>
 
@@ -103,6 +104,7 @@ QJsonObject connectionToJson(const Connection &c)
     if (!c.remoteBookmarks.isEmpty())
         o[QStringLiteral("remoteBookmarks")] = QJsonArray::fromStringList(c.remoteBookmarks);
     o[QStringLiteral("favorite")] = c.favorite;
+    o[QStringLiteral("jumpHost")] = c.jumpHost;
     QJsonArray tags;
     for (const QString &tag : c.tags)
         tags.append(tag);
@@ -138,6 +140,7 @@ Connection connectionFromJson(const QJsonObject &o, bool legacy)
     for (const QJsonValue &bookmark : o.value(QStringLiteral("remoteBookmarks")).toArray())
         c.remoteBookmarks << bookmark.toString();
     c.favorite = o.value(QStringLiteral("favorite")).toBool(false);
+    c.jumpHost = o.value(QStringLiteral("jumpHost")).toBool(false);
     for (const QJsonValue &tag : o.value(QStringLiteral("tags")).toArray()) {
         const QString value = tag.toString().trimmed();
         if (!value.isEmpty())
@@ -274,7 +277,8 @@ QString ConnectionStore::newId()
 QJsonObject ConnectionStore::toJson() const
 {
     QJsonObject document;
-    document[QStringLiteral("version")] = 2;
+    // 3: per-connection jumpHost flag.
+    document[QStringLiteral("version")] = 3;
     document[QStringLiteral("root")] = nodeToJson(root);
 
     QJsonArray snippetArray;
@@ -337,6 +341,8 @@ bool ConnectionStore::fromJson(const QJsonObject &document, QString *error)
     if (loaded.id.isEmpty())
         loaded.id = QStringLiteral("root");
     root = loaded;
+    if (document.value(QStringLiteral("version")).toInt() < 3)
+        markReferencedJumpHosts();
 
     // Archives written before snippets and history simply lack these keys.
     for (const QJsonValue &value : document.value(QStringLiteral("snippets")).toArray()) {
@@ -398,7 +404,23 @@ bool ConnectionStore::loadLegacyFile(const QString &path, QString *error)
     if (loaded.id.isEmpty())
         loaded.id = QStringLiteral("root");
     root = loaded;
+    markReferencedJumpHosts();
     return true;
+}
+
+void ConnectionStore::markReferencedJumpHosts()
+{
+    QVector<const Connection *> connections;
+    collectConnections(connections);
+    QSet<QString> referenced;
+    for (const Connection *connection : connections) {
+        if (!connection->jumpId.isEmpty())
+            referenced.insert(connection->jumpId);
+    }
+    for (const QString &id : referenced) {
+        if (Connection *jump = findConnection(id))
+            jump->jumpHost = true;
+    }
 }
 
 void ConnectionStore::clearSensitive()

@@ -42,7 +42,7 @@ private:
     };
 
     void populateFolders();
-    void populateJumpHosts(const QString &excludeId);
+    void populateJumpHosts(const QString &excludeId, const QString &keepId = QString());
     void updateAuthRows();
     void updateKeyStatus();
     void updateTerminalSummary();
@@ -57,6 +57,7 @@ private:
     QLineEdit *name_ = nullptr;
     QComboBox *folder_ = nullptr;
     QCheckBox *favorite_ = nullptr;
+    QCheckBox *jumpHost_ = nullptr;
     QLineEdit *tags_ = nullptr;
     QLineEdit *host_ = nullptr;
     QSpinBox *port_ = nullptr;

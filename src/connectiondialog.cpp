@@ -5,6 +5,7 @@
 
 #include <QAbstractItemView>
 #include <QCheckBox>
+#include <QCollator>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -29,6 +30,7 @@
 #include <QTableWidget>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <functional>
 
 ConnectionDialog::ConnectionDialog(const ConnectionStore &store, QWidget *parent)
@@ -73,7 +75,15 @@ ConnectionDialog::ConnectionDialog(const ConnectionStore &store, QWidget *parent
     favorite_ = new QCheckBox(tr("Segna come preferito"), serverGroup);
     tags_ = new QLineEdit(serverGroup);
     tags_->setPlaceholderText(tr("tag separati da virgola, es. produzione, web"));
-    serverForm->addRow(favorite_);
+    jumpHost_ = new QCheckBox(tr("Usa come jump host"), serverGroup);
+    jumpHost_->setToolTip(tr("Proponi questa connessione nell'elenco \"Passa per\" delle altre "
+                             "connessioni."));
+    auto *flagsRow = new QHBoxLayout;
+    flagsRow->addWidget(favorite_);
+    flagsRow->addSpacing(16);
+    flagsRow->addWidget(jumpHost_);
+    flagsRow->addStretch(1);
+    serverForm->addRow(flagsRow);
     serverForm->addRow(tr("Tag"), tags_);
     serverPageLayout->addWidget(serverGroup);
 
@@ -329,17 +339,31 @@ void ConnectionDialog::populateFolders()
         folder_->setCurrentIndex(index);
 }
 
-void ConnectionDialog::populateJumpHosts(const QString &excludeId)
+void ConnectionDialog::populateJumpHosts(const QString &excludeId, const QString &keepId)
 {
-    const QString current = jump_->currentData().toString();
+    const QString current = keepId.isEmpty() ? jump_->currentData().toString() : keepId;
     jump_->clear();
     jump_->addItem(tr("Nessuno (connessione diretta)"), QString());
 
+    // Only connections marked as jump hosts, plus the one already in use so
+    // that editing never drops it, in natural alphabetical order.
     QVector<const Connection *> connections;
     store_.collectConnections(connections);
+    QVector<const Connection *> candidates;
     for (const Connection *candidate : connections) {
         if (!excludeId.isEmpty() && candidate->id == excludeId)
             continue;
+        if (candidate->jumpHost || (!current.isEmpty() && candidate->id == current))
+            candidates.append(candidate);
+    }
+    QCollator collator;
+    collator.setNumericMode(true);
+    collator.setCaseSensitivity(Qt::CaseInsensitive);
+    std::stable_sort(candidates.begin(), candidates.end(),
+                     [&collator](const Connection *a, const Connection *b) {
+                         return collator.compare(a->displayName(), b->displayName()) < 0;
+                     });
+    for (const Connection *candidate : candidates) {
         jump_->addItem(QStringLiteral("%1 (%2)").arg(candidate->displayName(), candidate->target()),
                        candidate->id);
     }
@@ -508,7 +532,8 @@ void ConnectionDialog::setConnection(const Connection &connection)
     for (const TunnelConfig &tunnel : connection.tunnels)
         addTunnelRow(tunnel);
 
-    populateJumpHosts(connection.id);
+    jumpHost_->setChecked(connection.jumpHost);
+    populateJumpHosts(connection.id, connection.jumpId);
     const int jumpIndex = jump_->findData(connection.jumpId);
     if (jumpIndex >= 0)
         jump_->setCurrentIndex(jumpIndex);
@@ -546,6 +571,7 @@ Connection ConnectionDialog::connection() const
     connection.notes = notes_->toPlainText();
     connection.startupCommand = startupCommand_->text().trimmed();
     connection.favorite = favorite_->isChecked();
+    connection.jumpHost = jumpHost_->isChecked();
     for (const QString &tag : tags_->text().split(QLatin1Char(','), Qt::SkipEmptyParts)) {
         const QString trimmed = tag.trimmed();
         if (!trimmed.isEmpty() && !connection.tags.contains(trimmed, Qt::CaseInsensitive))

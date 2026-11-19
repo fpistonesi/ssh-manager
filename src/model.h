@@ -58,6 +58,8 @@ struct Connection {
     QString jumpId;
     QString notes;
     bool favorite = false;
+    // Offered in the "go through" list of the other connections.
+    bool jumpHost = false;
     QStringList tags;
     QVector<TunnelConfig> tunnels;
     TerminalProfile terminal;
@@ -132,6 +134,10 @@ public:
 
     QString folderPath(const QString &folderId) const;
     void collectConnections(QVector<const Connection *> &out) const;
+
+    // Sets the jump host flag on every connection another one goes through
+    // (archives written before the flag existed, ~/.ssh/config imports).
+    void markReferencedJumpHosts();
 
     static QString newId();
 };

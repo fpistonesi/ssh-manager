@@ -394,6 +394,8 @@ ConnectionStore importConfig(const QString &path, const ConnectionStore &current
                                      .arg(it.key(), it.value()));
         }
     }
+    // Hosts used in a ProxyJump are offered as jump hosts in the editor.
+    store.markReferencedJumpHosts();
     return store;
 }
 

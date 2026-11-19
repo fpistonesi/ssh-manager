@@ -678,6 +678,16 @@
             <source>Livello principale</source>
             <translation>Top level</translation>
         </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Usa come jump host</source>
+            <translation>Use as jump host</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Proponi questa connessione nell'elenco &quot;Passa per&quot; delle altre connessioni.</source>
+            <translation>Offer this connection in the &quot;Connect via&quot; list of the other connections.</translation>
+        </message>
     </context>
     <context>
         <name>ConnectionPicker</name>
@@ -3989,6 +3999,16 @@ Include config_sshmanager</translation>
 %2</source>
             <translation>Use this key to log in to %1 from now on?
 %2</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Chiave archiviata: %1</source>
+            <translation>Stored key: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tag: %1</source>
+            <translation>Tags: %1</translation>
         </message>
     </context>
     <context>
