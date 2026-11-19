@@ -343,8 +343,7 @@ QIcon MainWindow::layoutIcon(int kind) const
     pixmap.fill(Qt::transparent);
     pixmap.setDevicePixelRatio(2);
     QPainter painter(&pixmap);
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.scale(2, 2);
+    painter.setRenderHint(QPainter::Antialiasing, true); // 24x24 logical units (DPR 2)
     QColor color = palette().color(QPalette::WindowText);
     color.setAlphaF(0.78);
     painter.setPen(Qt::NoPen);
@@ -371,6 +370,23 @@ QIcon MainWindow::layoutIcon(int kind) const
         painter.setBrush(color);
         painter.drawRoundedRect(QRectF(3, 3.5, 6, 4), 1, 1);
         painter.drawRoundedRect(QRectF(3, 8, 18, 12.5), r, r);
+    } else if (kind == 6) { // theme: a half-filled circle
+        QPen pen(color, 1.6);
+        painter.setPen(pen);
+        painter.setBrush(Qt::NoBrush);
+        painter.drawEllipse(QRectF(4, 4, 16, 16));
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(color);
+        painter.drawPie(QRectF(4, 4, 16, 16), 90 * 16, 180 * 16);
+    } else if (kind == 7) { // language: a globe
+        QPen pen(color, 1.4);
+        painter.setPen(pen);
+        painter.setBrush(Qt::NoBrush);
+        painter.drawEllipse(QRectF(3.5, 3.5, 17, 17));
+        painter.drawEllipse(QRectF(8, 3.5, 8, 17));
+        painter.drawLine(QPointF(3.5, 12), QPointF(20.5, 12));
+        painter.drawLine(QPointF(5.5, 7.5), QPointF(18.5, 7.5));
+        painter.drawLine(QPointF(5.5, 16.5), QPointF(18.5, 16.5));
     } else if (kind == 4) { // cascade
         QColor back = color;
         back.setAlphaF(0.30);
@@ -395,6 +411,30 @@ void MainWindow::refreshThemedIcons()
     gridAction_->setIcon(layoutIcon(3));
     cascadeAction_->setIcon(layoutIcon(4));
     tabbedViewAction_->setIcon(layoutIcon(5));
+    if (themeButton_)
+        themeButton_->setIcon(layoutIcon(6));
+    if (languageButton_)
+        languageButton_->setIcon(layoutIcon(7));
+}
+
+void MainWindow::setLanguage(const QString &language)
+{
+    // The effective language of a setting: "" follows the system.
+    const auto effective = [](const QString &value) {
+        if (value == QLatin1String("it") || value == QLatin1String("en"))
+            return value;
+        return QLocale::system().language() == QLocale::Italian ? QStringLiteral("it")
+                                                                : QStringLiteral("en");
+    };
+    QSettings settings;
+    const QString before = effective(settings.value(QStringLiteral("ui/language")).toString());
+    settings.setValue(QStringLiteral("ui/language"), language);
+    for (QAction *action : languageActions_)
+        action->setChecked(action->data().toString() == language);
+    if (effective(language) != before) {
+        QMessageBox::information(this, tr("Lingua"),
+                                 tr("La nuova lingua sarà applicata al prossimo avvio di SSH Manager."));
+    }
 }
 
 void MainWindow::setTheme(const QString &theme)
@@ -642,6 +682,28 @@ void MainWindow::createActions()
         themeGroup->addAction(action);
         connect(action, &QAction::triggered, this, [this, id = theme.first] { setTheme(id); });
         themeActions_ << action;
+    }
+
+    // Language: system / Italian / English, applied at the next start. The
+    // language names stay in their own language.
+    auto *languageGroup = new QActionGroup(this);
+    languageGroup->setExclusive(true);
+    QString currentLanguage = QSettings().value(QStringLiteral("ui/language")).toString();
+    if (currentLanguage != QLatin1String("it") && currentLanguage != QLatin1String("en"))
+        currentLanguage.clear();
+    const QList<QPair<QString, QString>> languages = {
+        {QString(), tr("Lingua di sistema")},
+        {QStringLiteral("it"), QStringLiteral("Italiano")},
+        {QStringLiteral("en"), QStringLiteral("English")},
+    };
+    for (const auto &language : languages) {
+        auto *action = new QAction(language.second, this);
+        action->setCheckable(true);
+        action->setData(language.first);
+        action->setChecked(language.first == currentLanguage);
+        languageGroup->addAction(action);
+        connect(action, &QAction::triggered, this, [this, id = language.first] { setLanguage(id); });
+        languageActions_ << action;
     }
 
     resetLayoutAction_ = new QAction(tr("Ripristina layout predefinito"), this);
@@ -905,6 +967,29 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
         return button;
     };
 
+    // Large button that opens a menu of exclusive choices.
+    auto makeDropdown = [&](const QString &text, const QString &toolTip,
+                            const QList<QAction *> &actions, QWidget *parentWidget) {
+        auto *button = new QToolButton(parentWidget);
+        button->setText(text);
+        button->setToolTip(toolTip);
+        button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+        button->setIconSize(QSize(20, 20));
+        button->setAutoRaise(true);
+        button->setPopupMode(QToolButton::InstantPopup);
+        auto *menu = new QMenu(button);
+        menu->addActions(actions);
+        button->setMenu(menu);
+        button->setMinimumWidth(qMax(64, button->sizeHint().width()));
+        button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+        return button;
+    };
+    themeButton_ = makeDropdown(tr("Tema"), tr("Tema dell'applicazione: di sistema, chiaro o scuro"),
+                                themeActions_, tabs);
+    languageButton_ = makeDropdown(tr("Lingua"), tr("Lingua dell'interfaccia (al prossimo avvio)"),
+                                   languageActions_, tabs);
+    refreshThemedIcons();
+
     auto addTab = [&](const QString &name, const QList<QWidget *> &groups) {
         auto *content = new QWidget;
         auto *layout = new QHBoxLayout(content);
@@ -974,7 +1059,7 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
                                   tileHorizontalAction_, cascadeAction_},
                                  tabs)},
                       tabs),
-            makeGroup(tr("Aspetto"), {makeStack(themeActions_, tabs)}, tabs),
+            makeGroup(tr("Aspetto"), {themeButton_, languageButton_}, tabs),
             makeGroup(tr("Finestra attiva"),
                       {makeStack({maximizeSessionAction_, restoreSessionAction_}, tabs)}, tabs),
             makeGroup(tr("Pannelli"),

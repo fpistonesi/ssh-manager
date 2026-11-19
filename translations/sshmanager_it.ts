@@ -3209,6 +3209,36 @@ Il server registra comunque queste connessioni nei suoi log. Su host protetti da
             <source>Archivio riordinato alfabeticamente</source>
             <translation>Archivio riordinato alfabeticamente</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Lingua di sistema</source>
+            <translation>Lingua di sistema</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Lingua</source>
+            <translation>Lingua</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>La nuova lingua sarà applicata al prossimo avvio di SSH Manager.</source>
+            <translation>La nuova lingua sarà applicata al prossimo avvio di SSH Manager.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tema</source>
+            <translation>Tema</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tema dell'applicazione: di sistema, chiaro o scuro</source>
+            <translation>Tema dell'applicazione: di sistema, chiaro o scuro</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Lingua dell'interfaccia (al prossimo avvio)</source>
+            <translation>Lingua dell'interfaccia (al prossimo avvio)</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>

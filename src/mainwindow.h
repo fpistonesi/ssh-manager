@@ -130,6 +130,7 @@ private:
     QIcon layoutIcon(int kind) const;
     void refreshThemedIcons();
     void setTheme(const QString &theme);
+    void setLanguage(const QString &language);
     void refreshThemeDependentUi();
     void updateSessionAttention(SessionView *session);
 
@@ -174,6 +175,9 @@ private:
     QAction *newSnippetAction_ = nullptr;
     QAction *resetLayoutAction_ = nullptr;
     QList<QAction *> themeActions_;
+    QList<QAction *> languageActions_;
+    QToolButton *themeButton_ = nullptr;
+    QToolButton *languageButton_ = nullptr;
     QAction *batchAction_ = nullptr;
     QAction *healthAction_ = nullptr;
     QAction *reachabilityAction_ = nullptr;
