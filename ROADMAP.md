@@ -80,7 +80,7 @@ vengono mai registrate; esclusi i programmi a schermo intero, le righe senza pro
 comandi preceduti da uno spazio. Comando all'avvio per connessione (`ssh -t host 'cmd; exec
 $SHELL -l'`). Resta: snippet nella palette Ctrl+K.
 
-### 6. Trasferimento file completo, non solo copia
+### 6. Trasferimento file completo, non solo copia — COMPLETATO
 Crea cartella, rinomina, elimina, permessi; drag & drop tra i due pannelli; ripresa/retry
 dopo interruzione; coda con trasferimenti paralleli; modifica di un file remoto con editor
 locale e upload al salvataggio; segnalibri.
@@ -90,6 +90,15 @@ il terminale. Le operazioni CRUD e il drag & drop sono ciò che la rende uno str
 quotidiano.
 
 **Sforzo:** M/L.
+
+Stato: finestra non modale con una connessione per la navigazione e una per ogni trasferimento
+parallelo (1–4); coda con avanzamento per elemento, annulla/riprova/rimuovi; lettura e scrittura
+in pipeline (16 richieste da 64 KB in volo); download su `.part` e ripresa da dove si erano
+fermati, riprova automatica (3 tentativi) sulle cadute di connessione. Nuova cartella, rinomina,
+elimina (ricorsivo, senza seguire i link; in locale nel cestino) e permessi con dialogo
+rwx/ottale; drag & drop tra i pannelli e da Esplora file; modifica remota con il programma
+associato e invio a ogni salvataggio; segnalibri locali e remoti (questi nel vault).
+Resta: conferma di sovrascrittura dei file già esistenti.
 
 ## Priorità media
 

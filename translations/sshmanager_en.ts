@@ -661,6 +661,371 @@
             <source>Annullamento in corso…</source>
             <translation>Cancelling…</translation>
         </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Lettura</source>
+            <translation>Read</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Scrittura</source>
+            <translation>Write</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Esecuzione</source>
+            <translation>Execute</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Proprietario</source>
+            <translation>Owner</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Gruppo</source>
+            <translation>Group</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Altri</source>
+            <translation>Others</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Valore ottale:</source>
+            <translation>Octal value:</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Segnalibri locali</source>
+            <translation>Local bookmarks</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Aggiorna (F5)</source>
+            <translation>Refresh (F5)</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Segnalibri remoti</source>
+            <translation>Remote bookmarks</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Accoda l'invio degli elementi locali selezionati</source>
+            <translation>Queue the upload of the selected local items</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Accoda la ricezione degli elementi remoti selezionati</source>
+            <translation>Queue the download of the selected remote items</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>oppure
+trascina</source>
+            <translation>or
+drag</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Avanzamento</source>
+            <translation>Progress</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>%p% · %1</source>
+            <translation>%p% · %1</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>In coda</source>
+            <translation>Queued</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>In corso — %1</source>
+            <translation>Running — %1</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Nessun trasferimento. Trascina file tra i pannelli o usa Invia/Ricevi.</source>
+            <translation>No transfers. Drag files between the panes or use Upload/Download.</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>In corso: %1 · in coda: %2 · completati: %3 · errori: %4</source>
+            <translation>Running: %1 · queued: %2 · completed: %3 · errors: %4</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Ricevi in %1</source>
+            <translation>Download to %1</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Modifica con editor locale</source>
+            <translation>Edit with local editor</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Nuova cartella…</source>
+            <translation>New folder…</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Rinomina…</source>
+            <translation>Rename…</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Permessi…</source>
+            <translation>Permissions…</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Elimina</source>
+            <translation>Delete</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Copia percorso</source>
+            <translation>Copy path</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Aggiorna</source>
+            <translation>Refresh</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Nuova cartella remota</source>
+            <translation>New remote folder</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Nome della cartella in %1:</source>
+            <translation>Name of the folder in %1:</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Il nome non può contenere &quot;/&quot;.</source>
+            <translation>The name cannot contain &quot;/&quot;.</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Rinomina</source>
+            <translation>Rename</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Nuovo nome:</source>
+            <translation>New name:</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>%1 elementi</source>
+            <translation>%1 items</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Elimina dal server</source>
+            <translation>Delete from the server</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Eliminare definitivamente %1 dal server? Le cartelle vengono eliminate con tutto il contenuto.</source>
+            <translation>Permanently delete %1 from the server? Folders are deleted with all their content.</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Eliminazione in corso…</source>
+            <translation>Deleting…</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>%1 elementi selezionati</source>
+            <translation>%1 selected items</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Operazione non riuscita</source>
+            <translation>Operation failed</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Invia in %1</source>
+            <translation>Upload to %1</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Apri</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Sposta nel cestino</source>
+            <translation>Move to trash</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Nuova cartella locale</source>
+            <translation>New local folder</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Impossibile creare la cartella %1.</source>
+            <translation>Cannot create the folder %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Impossibile rinominare %1.</source>
+            <translation>Cannot rename %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Spostare %1 nel cestino?</source>
+            <translation>Move %1 to the trash?</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Impossibile spostare nel cestino:
+%1</source>
+            <translation>Cannot move to the trash:
+%1</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Modifica file</source>
+            <translation>Edit file</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>%1 è grande %2. Scaricarlo per modificarlo?</source>
+            <translation>%1 is %2. Download it to edit it?</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Download di %1 per la modifica…</source>
+            <translation>Downloading %1 for editing…</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Impossibile scaricare %1:
+%2</source>
+            <translation>Cannot download %1:
+%2</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Nessun programma associato a %1. Il file è in %2.</source>
+            <translation>No program is associated with %1. The file is in %2.</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Modifica di %1: ogni salvataggio viene inviato al server</source>
+            <translation>Editing %1: every save is sent to the server</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Invio di %1 al server…</source>
+            <translation>Sending %1 to the server…</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>%1 salvato sul server alle %2</source>
+            <translation>%1 saved on the server at %2</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Impossibile salvare %1 sul server:
+%2</source>
+            <translation>Cannot save %1 on the server:
+%2</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Rimuovi %1 dai segnalibri</source>
+            <translation>Remove %1 from bookmarks</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Aggiungi %1 ai segnalibri</source>
+            <translation>Add %1 to bookmarks</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Nessun segnalibro</source>
+            <translation>No bookmarks</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Ci sono trasferimenti in corso o in coda. Interromperli e chiudere?</source>
+            <translation>Transfers are running or queued. Stop them and close?</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Contemporanei:</source>
+            <translation>Parallel:</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Trasferimenti eseguiti in parallelo, ognuno con la propria connessione</source>
+            <translation>Transfers run in parallel, each on its own connection</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Riprova non riusciti</source>
+            <translation>Retry failed</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Rimuovi completati</source>
+            <translation>Remove completed</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Annulla</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Riprova</source>
+            <translation>Retry</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Rimuovi dalla lista</source>
+            <translation>Remove from the list</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Cartella locale non trovata: %1</source>
+            <translation>Local folder not found: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Connessione persa, nuovo tentativo %1 di %2…</source>
+            <translation>Connection lost, retry %1 of %2…</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Trasferimento annullato.</source>
+            <translation>Transfer cancelled.</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>%1
+→ %2</source>
+            <translation>%1
+→ %2</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Errore: %1</source>
+            <translation>Error: %1</translation>
+        </message>
     </context>
     <context>
         <name>KnownHostsDialog</name>
@@ -2502,6 +2867,36 @@ If you remove the saved key, the new fingerprint will be shown for confirmation 
             <location filename="../src/sftpclient.cpp" line="1087" />
             <source>Impossibile creare la cartella %1.</source>
             <translation>Could not create the folder %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/sftpclient.cpp" line="0" />
+            <source>Dati incompleti ricevuti per %1.</source>
+            <translation>Incomplete data received for %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/sftpclient.cpp" line="0" />
+            <source>Impossibile creare %1: %2</source>
+            <translation>Cannot create %1: %2</translation>
+        </message>
+        <message>
+            <location filename="../src/sftpclient.cpp" line="0" />
+            <source>Impossibile rinominare %1: %2</source>
+            <translation>Cannot rename %1: %2</translation>
+        </message>
+        <message>
+            <location filename="../src/sftpclient.cpp" line="0" />
+            <source>%1: %2</source>
+            <translation>%1: %2</translation>
+        </message>
+        <message>
+            <location filename="../src/sftpclient.cpp" line="0" />
+            <source>Impossibile eliminare %1: %2</source>
+            <translation>Cannot delete %1: %2</translation>
+        </message>
+        <message>
+            <location filename="../src/sftpclient.cpp" line="0" />
+            <source>Impossibile cambiare i permessi di %1: %2</source>
+            <translation>Cannot change the permissions of %1: %2</translation>
         </message>
     </context>
     <context>

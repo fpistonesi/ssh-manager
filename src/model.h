@@ -62,6 +62,8 @@ struct Connection {
     TerminalProfile terminal;
     // Run on the server when the session opens, then an interactive shell.
     QString startupCommand;
+    // Remote folders bookmarked in the file transfer window.
+    QStringList remoteBookmarks;
     bool local = false;  // transient local shell, never saved in the vault
 
     QString displayName() const { return name.isEmpty() ? host : name; }

@@ -100,6 +100,8 @@ QJsonObject connectionToJson(const Connection &c)
     o[QStringLiteral("notes")] = c.notes;
     if (!c.startupCommand.isEmpty())
         o[QStringLiteral("startupCommand")] = c.startupCommand;
+    if (!c.remoteBookmarks.isEmpty())
+        o[QStringLiteral("remoteBookmarks")] = QJsonArray::fromStringList(c.remoteBookmarks);
     o[QStringLiteral("favorite")] = c.favorite;
     QJsonArray tags;
     for (const QString &tag : c.tags)
@@ -133,6 +135,8 @@ Connection connectionFromJson(const QJsonObject &o, bool legacy)
     c.jumpId = o.value(QStringLiteral("jumpId")).toString();
     c.notes = o.value(QStringLiteral("notes")).toString();
     c.startupCommand = o.value(QStringLiteral("startupCommand")).toString();
+    for (const QJsonValue &bookmark : o.value(QStringLiteral("remoteBookmarks")).toArray())
+        c.remoteBookmarks << bookmark.toString();
     c.favorite = o.value(QStringLiteral("favorite")).toBool(false);
     for (const QJsonValue &tag : o.value(QStringLiteral("tags")).toArray()) {
         const QString value = tag.toString().trimmed();

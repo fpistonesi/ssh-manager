@@ -3038,8 +3038,20 @@ void MainWindow::transferFiles()
         return;
     }
 
-    FileTransferDialog dialog(effective, plan, this);
-    dialog.exec();
+    // Not modal: terminals stay usable while the queue works. The window owns
+    // the plan's temporary files and deletes them when it closes.
+    auto *dialog = new FileTransferDialog(effective, plan, this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    connect(dialog, &FileTransferDialog::remoteBookmarksChanged, this,
+            [this](const QString &connectionId, const QStringList &bookmarks) {
+                if (locked_)
+                    return;
+                if (Connection *connection = store_.findConnection(connectionId)) {
+                    connection->remoteBookmarks = bookmarks;
+                    persist();
+                }
+            });
+    dialog->show();
 }
 
 void MainWindow::openLocalTerminal()
