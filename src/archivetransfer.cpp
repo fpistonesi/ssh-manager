@@ -366,7 +366,8 @@ void ExportSelectionDialog::accept()
 // --- ImportSelectionDialog --------------------------------------------------
 
 ImportSelectionDialog::ImportSelectionDialog(const ConnectionStore &current,
-                                             const ConnectionStore &imported, QWidget *parent)
+                                             const ConnectionStore &imported, bool allowReplace,
+                                             QWidget *parent)
     : QDialog(parent), current_(current), imported_(imported)
 {
     setWindowTitle(tr("Importa connessioni"));
@@ -414,6 +415,8 @@ ImportSelectionDialog::ImportSelectionDialog(const ConnectionStore &current,
     replaceAll_->setToolTip(tr("Tutte le connessioni e gli snippet attuali vengono sostituiti da "
                                "quelli del file"));
     layout->addWidget(replaceAll_);
+    replaceAll_->setVisible(allowReplace);
+    snippets_->setVisible(allowReplace || !imported.snippets.isEmpty());
 
     summary_ = new QLabel(this);
     summary_->setWordWrap(true);

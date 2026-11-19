@@ -75,6 +75,13 @@ private:
     void exportArchive();
     void importArchive();
     void backupArchive();
+    void importSshConfig();
+    void exportSshConfig();
+    void generateKey(const QString &id);
+    // `publicKeyPath` empty: ask which key. Returns true when the key is on
+    // the host. `offerSwitch`: then propose to log in with that key.
+    bool copyPublicKey(const QString &id, const QString &publicKeyPath = QString(),
+                       bool offerSwitch = true);
     void applyLockedState();
     void armAutoLock();
     void loadSettings();
@@ -236,6 +243,10 @@ private:
     QAction *exportAction_ = nullptr;
     QAction *importAction_ = nullptr;
     QAction *backupAction_ = nullptr;
+    QAction *importSshConfigAction_ = nullptr;
+    QAction *exportSshConfigAction_ = nullptr;
+    QAction *generateKeyAction_ = nullptr;
+    QAction *copyKeyAction_ = nullptr;
     QAction *quitAction_ = nullptr;
     QAction *broadcastAction_ = nullptr;
     QAction *includeAction_ = nullptr;

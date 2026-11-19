@@ -1774,6 +1774,103 @@ trascina</translation>
         </message>
     </context>
     <context>
+        <name>KeyGenDialog</name>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>Genera chiave SSH</source>
+            <translation>Genera chiave SSH</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>Ed25519 (consigliata)</source>
+            <translation>Ed25519 (consigliata)</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>RSA 4096 (per server datati)</source>
+            <translation>RSA 4096 (per server datati)</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>Tipo</source>
+            <translation>Tipo</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>Sfoglia…</source>
+            <translation>Sfoglia…</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>File della chiave privata</source>
+            <translation>File della chiave privata</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>Chiave privata</source>
+            <translation>Chiave privata</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>facoltativa, consigliata</source>
+            <translation>facoltativa, consigliata</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>Passphrase</source>
+            <translation>Passphrase</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>Conferma passphrase</source>
+            <translation>Conferma passphrase</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>Commento</source>
+            <translation>Commento</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>Usa questa chiave per «%1» (la passphrase viene salvata nell'archivio)</source>
+            <translation>Usa questa chiave per «%1» (la passphrase viene salvata nell'archivio)</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>Copia subito la chiave pubblica sull'host (con le credenziali attuali)</source>
+            <translation>Copia subito la chiave pubblica sull'host (con le credenziali attuali)</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>Genera</source>
+            <translation>Genera</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>Il file esiste già: scegli un altro nome per non sovrascrivere una chiave esistente.</source>
+            <translation>Il file esiste già: scegli un altro nome per non sovrascrivere una chiave esistente.</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>Le due passphrase non coincidono.</source>
+            <translation>Le due passphrase non coincidono.</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>ssh-keygen non trovato: installa il client OpenSSH.</source>
+            <translation>ssh-keygen non trovato: installa il client OpenSSH.</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>ssh-keygen non è riuscito a creare la chiave.
+
+%1</source>
+            <translation>ssh-keygen non è riuscito a creare la chiave.
+
+%1</translation>
+        </message>
+    </context>
+    <context>
         <name>KnownHostsDialog</name>
         <message>
             <location filename="../src/knownhostsdialog.cpp" line="0" />
@@ -3693,6 +3790,206 @@ Il server registra comunque queste connessioni nei suoi log. Su host protetti da
             <source>Importazione completata: %1.</source>
             <translation>Importazione completata: %1.</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>OpenSSH</source>
+            <translation>OpenSSH</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Chiavi SSH</source>
+            <translation>Chiavi SSH</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Importa da ~/.ssh/config…</source>
+            <translation>Importa da ~/.ssh/config…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Da OpenSSH</source>
+            <translation>Da OpenSSH</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Crea connessioni dagli host del file di configurazione di OpenSSH (HostName, User, Port, IdentityFile, ProxyJump)</source>
+            <translation>Crea connessioni dagli host del file di configurazione di OpenSSH (HostName, User, Port, IdentityFile, ProxyJump)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Esporta per ~/.ssh/config…</source>
+            <translation>Esporta per ~/.ssh/config…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Per OpenSSH</source>
+            <translation>Per OpenSSH</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Blocchi Host per il file di configurazione di OpenSSH, dalle connessioni selezionate o da tutte</source>
+            <translation>Blocchi Host per il file di configurazione di OpenSSH, dalle connessioni selezionate o da tutte</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Genera chiave SSH…</source>
+            <translation>Genera chiave SSH…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Genera chiave</source>
+            <translation>Genera chiave</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Crea una coppia di chiavi con ssh-keygen; dalla connessione selezionata può anche installarla sull'host</source>
+            <translation>Crea una coppia di chiavi con ssh-keygen; dalla connessione selezionata può anche installarla sull'host</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Copia la chiave pubblica sull'host…</source>
+            <translation>Copia la chiave pubblica sull'host…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Copia chiave sull'host</source>
+            <translation>Copia chiave sull'host</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Aggiunge una chiave pubblica ad authorized_keys dell'host selezionato, come ssh-copy-id</source>
+            <translation>Aggiunge una chiave pubblica ad authorized_keys dell'host selezionato, come ssh-copy-id</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Importa da OpenSSH</source>
+            <translation>Importa da OpenSSH</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Configurazione OpenSSH (config *.conf);;Tutti i file (*)</source>
+            <translation>Configurazione OpenSSH (config *.conf);;Tutti i file (*)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Nessun host trovato in %1 (i blocchi con soli caratteri jolly forniscono solo valori predefiniti).</source>
+            <translation>Nessun host trovato in %1 (i blocchi con soli caratteri jolly forniscono solo valori predefiniti).</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Da controllare:</source>
+            <translation>Da controllare:</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Esporta per OpenSSH</source>
+            <translation>Esporta per OpenSSH</translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Blocchi da aggiungere a ~/.ssh/config per %n connessione/i. Le password non vengono esportate.</source>
+            <translation>
+                <numerusform>Blocchi da aggiungere a ~/.ssh/config per %n connessione. Le password non vengono esportate.</numerusform>
+                <numerusform>Blocchi da aggiungere a ~/.ssh/config per %n connessioni. Le password non vengono esportate.</numerusform>
+            </translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Salva…</source>
+            <translation>Salva…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Configurazione copiata negli appunti</source>
+            <translation>Configurazione copiata negli appunti</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Salva configurazione</source>
+            <translation>Salva configurazione</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tutti i file (*)</source>
+            <translation>Tutti i file (*)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Sovrascrivere ~/.ssh/config? In alternativa salva in un file a parte e aggiungi a ~/.ssh/config la riga
+Include config_sshmanager</source>
+            <translation>Sovrascrivere ~/.ssh/config? In alternativa salva in un file a parte e aggiungi a ~/.ssh/config la riga
+Include config_sshmanager</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Impossibile scrivere %1.</source>
+            <translation>Impossibile scrivere %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Configurazione salvata in %1</source>
+            <translation>Configurazione salvata in %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Chiave %1 creata e impostata per %2</source>
+            <translation>Chiave %1 creata e impostata per %2</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Genera chiave SSH</source>
+            <translation>Genera chiave SSH</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Chiave creata:
+%1
+%1.pub</source>
+            <translation>Chiave creata:
+%1
+%1.pub</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Copia la chiave pubblica</source>
+            <translation>Copia la chiave pubblica</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Installazione della chiave su %1…</source>
+            <translation>Installazione della chiave su %1…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tempo scaduto.</source>
+            <translation>Tempo scaduto.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non è stato possibile installare la chiave su %1.
+
+%2</source>
+            <translation>Non è stato possibile installare la chiave su %1.
+
+%2</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>La chiave era già presente su %1.</source>
+            <translation>La chiave era già presente su %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Chiave installata su %1.</source>
+            <translation>Chiave installata su %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Usare d'ora in poi questa chiave per accedere a %1?
+%2</source>
+            <translation>Usare d'ora in poi questa chiave per accedere a %1?
+%2</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -3812,6 +4109,39 @@ Il server registra comunque queste connessioni nei suoi log. Su host protetti da
             <location filename="../src/masterdialog.cpp" line="262" />
             <source>Inserisci la password attuale.</source>
             <translation>Inserisci la password attuale.</translation>
+        </message>
+    </context>
+    <context>
+        <name>PublicKeyDialog</name>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>Copia la chiave pubblica sull'host</source>
+            <translation>Copia la chiave pubblica sull'host</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>La chiave pubblica scelta viene aggiunta a ~/.ssh/authorized_keys di %1 (se non c'è già), accedendo con le credenziali attuali della connessione.</source>
+            <translation>La chiave pubblica scelta viene aggiunta a ~/.ssh/authorized_keys di %1 (se non c'è già), accedendo con le credenziali attuali della connessione.</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>Sfoglia…</source>
+            <translation>Sfoglia…</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>Chiave pubblica</source>
+            <translation>Chiave pubblica</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>Chiavi pubbliche (*.pub);;Tutti i file (*)</source>
+            <translation>Chiavi pubbliche (*.pub);;Tutti i file (*)</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>Copia sull'host</source>
+            <translation>Copia sull'host</translation>
         </message>
     </context>
     <context>
@@ -4411,6 +4741,34 @@ Il server registra comunque queste connessioni nei suoi log. Su host protetti da
             <location filename="../src/tunnelservice.cpp" line="0" />
             <source>La connessione si è chiusa</source>
             <translation>La connessione si è chiusa</translation>
+        </message>
+    </context>
+    <context>
+        <name>openssh</name>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>Impossibile leggere %1</source>
+            <translation>Impossibile leggere %1</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>%1: ProxyCommand non è supportato, va riconfigurato come jump host</source>
+            <translation>%1: ProxyCommand non è supportato, va riconfigurato come jump host</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>%1: jump host «%2» non riconosciuto</source>
+            <translation>%1: jump host «%2» non riconosciuto</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>%1: catena ProxyJump «%2» ridotta all'ultimo salto</source>
+            <translation>%1: catena ProxyJump «%2» ridotta all'ultimo salto</translation>
+        </message>
+        <message>
+            <location filename="../src/openssh.cpp" line="0" />
+            <source>%1 non contiene una chiave pubblica OpenSSH.</source>
+            <translation>%1 non contiene una chiave pubblica OpenSSH.</translation>
         </message>
     </context>
 </TS>

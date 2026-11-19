@@ -88,8 +88,9 @@ class ImportSelectionDialog : public QDialog {
     Q_OBJECT
 
 public:
+    // `allowReplace`: offer "replace the whole archive" (archive files only).
     ImportSelectionDialog(const ConnectionStore &current, const ConnectionStore &imported,
-                          QWidget *parent = nullptr);
+                          bool allowReplace = true, QWidget *parent = nullptr);
 
     bool replaceAll() const;
     QSet<QString> hostIds() const; // jump hosts included

@@ -11,6 +11,8 @@
 #include "terminaldialog.h"
 #include "apptheme.h"
 #include "archivetransfer.h"
+#include "openssh.h"
+#include "remoterun.h"
 #include "batchdialog.h"
 #include "hosthealth.h"
 #include "knownhosts.h"
@@ -23,7 +25,10 @@
 #include "tunnelservice.h"
 
 #include <QCollator>
+#include <QEventLoop>
+#include <QPlainTextEdit>
 #include <QProcess>
+#include <QSaveFile>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QStyleHints>
@@ -540,6 +545,30 @@ void MainWindow::createActions()
     importAction_->setToolTip(tr("Aggiunge connessioni da un file esportato, o sostituisce "
                                  "l'intero archivio"));
     connect(importAction_, &QAction::triggered, this, &MainWindow::importArchive);
+
+    importSshConfigAction_ = new QAction(tr("Importa da ~/.ssh/config…"), this);
+    importSshConfigAction_->setIconText(tr("Da OpenSSH"));
+    importSshConfigAction_->setToolTip(tr("Crea connessioni dagli host del file di configurazione "
+                                          "di OpenSSH (HostName, User, Port, IdentityFile, ProxyJump)"));
+    connect(importSshConfigAction_, &QAction::triggered, this, &MainWindow::importSshConfig);
+
+    exportSshConfigAction_ = new QAction(tr("Esporta per ~/.ssh/config…"), this);
+    exportSshConfigAction_->setIconText(tr("Per OpenSSH"));
+    exportSshConfigAction_->setToolTip(tr("Blocchi Host per il file di configurazione di OpenSSH, "
+                                          "dalle connessioni selezionate o da tutte"));
+    connect(exportSshConfigAction_, &QAction::triggered, this, &MainWindow::exportSshConfig);
+
+    generateKeyAction_ = new QAction(tr("Genera chiave SSH…"), this);
+    generateKeyAction_->setIconText(tr("Genera chiave"));
+    generateKeyAction_->setToolTip(tr("Crea una coppia di chiavi con ssh-keygen; dalla "
+                                      "connessione selezionata può anche installarla sull'host"));
+    connect(generateKeyAction_, &QAction::triggered, this, [this] { generateKey(selectedId()); });
+
+    copyKeyAction_ = new QAction(tr("Copia la chiave pubblica sull'host…"), this);
+    copyKeyAction_->setIconText(tr("Copia chiave sull'host"));
+    copyKeyAction_->setToolTip(tr("Aggiunge una chiave pubblica ad authorized_keys dell'host "
+                                  "selezionato, come ssh-copy-id"));
+    connect(copyKeyAction_, &QAction::triggered, this, [this] { copyPublicKey(selectedId()); });
 
     backupAction_ = new QAction(tr("Backup archivio…"), this);
     connect(backupAction_, &QAction::triggered, this, &MainWindow::backupArchive);
@@ -1096,6 +1125,11 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
                       {makeButton(saveAction_, tabs),
                        makeStack({exportAction_, importAction_, backupAction_}, tabs)},
                       tabs),
+            makeGroup(tr("OpenSSH"),
+                      {makeStack({importSshConfigAction_, exportSshConfigAction_,
+                                  generateKeyAction_, copyKeyAction_},
+                                 tabs)},
+                      tabs),
             makeGroup(tr("Sicurezza"),
                       {makeButton(lockAction_, tabs),
                        makeStackOf({makeSmallButton(unlockAction_, tabs),
@@ -1469,6 +1503,9 @@ void MainWindow::createDocks()
             menu.addAction(editAction_);
             menu.addAction(duplicateAction_);
             menu.addAction(renameAction_);
+            QMenu *keysMenu = menu.addMenu(tr("Chiavi SSH"));
+            keysMenu->addAction(generateKeyAction_);
+            keysMenu->addAction(copyKeyAction_);
             menu.addAction(exportAction_);
             menu.addSeparator();
             menu.addAction(deleteAction_);
@@ -3323,6 +3360,9 @@ void MainWindow::applyLockedState()
     saveAction_->setEnabled(unlocked);
     exportAction_->setEnabled(unlocked);
     importAction_->setEnabled(unlocked);
+    importSshConfigAction_->setEnabled(unlocked);
+    exportSshConfigAction_->setEnabled(unlocked);
+    generateKeyAction_->setEnabled(unlocked);
     backupAction_->setEnabled(unlocked);
     broadcastAction_->setEnabled(unlocked);
     unlockAction_->setEnabled(locked_);
@@ -3355,6 +3395,7 @@ void MainWindow::updateNodeActions()
     newSnippetAction_->setEnabled(!locked_);
     batchAction_->setEnabled(!locked_);
     healthAction_->setEnabled(isHost);
+    copyKeyAction_->setEnabled(isHost);
     updateTransferAction();
     rebuildHistoryList();
 }
@@ -3555,7 +3596,7 @@ void MainWindow::importArchive()
     }
 
     // What to import, where, and what to do with the hosts already here.
-    ImportSelectionDialog selection(store_, imported, this);
+    ImportSelectionDialog selection(store_, imported, true, this);
     if (selection.exec() != QDialog::Accepted) {
         imported.clearSensitive();
         return;
@@ -3617,6 +3658,269 @@ void MainWindow::importArchive()
                              parts.isEmpty() ? tr("Nessuna modifica.")
                                              : tr("Importazione completata: %1.")
                                                    .arg(parts.join(QStringLiteral(", "))));
+}
+
+void MainWindow::importSshConfig()
+{
+    if (locked_ || !vault_.isUnlocked())
+        return;
+    QString path = openssh::defaultConfigPath();
+    if (!QFileInfo::exists(path))
+        path = openssh::sshDirectory();
+    path = QFileDialog::getOpenFileName(this, tr("Importa da OpenSSH"), path,
+                                        tr("Configurazione OpenSSH (config *.conf);;Tutti i file (*)"));
+    if (path.isEmpty())
+        return;
+
+    QStringList warnings;
+    ConnectionStore imported = openssh::importConfig(path, store_, &warnings);
+    if (imported.root.children.isEmpty()) {
+        QMessageBox::information(this, tr("Importa da OpenSSH"),
+                                 tr("Nessun host trovato in %1 (i blocchi con soli caratteri jolly "
+                                    "forniscono solo valori predefiniti).")
+                                     .arg(QDir::toNativeSeparators(path)));
+        return;
+    }
+
+    ImportSelectionDialog selection(store_, imported, false, this);
+    selection.setWindowTitle(tr("Importa da OpenSSH"));
+    if (selection.exec() != QDialog::Accepted)
+        return;
+    const archivetransfer::MergeResult result =
+        archivetransfer::merge(store_, selection.destinationId(), imported.root,
+                               selection.hostIds(), selection.conflict());
+    if (!persist())
+        return;
+    rebuildTree();
+    updateStatus();
+
+    QStringList parts;
+    if (result.added)
+        parts << tr("%n aggiunta/e", "", result.added);
+    if (result.updated)
+        parts << tr("%n aggiornata/e", "", result.updated);
+    if (result.copied)
+        parts << tr("%n copiata/e", "", result.copied);
+    if (result.skipped)
+        parts << tr("%n saltata/e", "", result.skipped);
+    QString message = parts.isEmpty() ? tr("Nessuna modifica.")
+                                      : tr("Importazione completata: %1.")
+                                            .arg(parts.join(QStringLiteral(", ")));
+    if (!warnings.isEmpty())
+        message += QStringLiteral("\n\n") + tr("Da controllare:") + QStringLiteral("\n• ")
+                   + warnings.join(QStringLiteral("\n• "));
+    QMessageBox::information(this, tr("Importa da OpenSSH"), message);
+}
+
+void MainWindow::exportSshConfig()
+{
+    if (locked_ || !vault_.isUnlocked())
+        return;
+    QStringList ids = selectedHostIds();
+    if (ids.isEmpty()) {
+        QVector<const Connection *> all;
+        store_.collectConnections(all);
+        for (const Connection *connection : std::as_const(all))
+            ids << connection->id;
+    }
+    const QString text = openssh::exportConfig(store_, QSet<QString>(ids.cbegin(), ids.cend()));
+
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Esporta per OpenSSH"));
+    dialog.resize(680, 520);
+    auto *layout = new QVBoxLayout(&dialog);
+    auto *intro = new QLabel(tr("Blocchi da aggiungere a ~/.ssh/config per %n connessione/i. Le "
+                                "password non vengono esportate.",
+                                "", int(ids.size())),
+                             &dialog);
+    intro->setWordWrap(true);
+    layout->addWidget(intro);
+    auto *editor = new QPlainTextEdit(text, &dialog);
+    editor->setReadOnly(true);
+    editor->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    editor->setLineWrapMode(QPlainTextEdit::NoWrap);
+    layout->addWidget(editor, 1);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
+    QPushButton *copy = buttons->addButton(tr("Copia"), QDialogButtonBox::ActionRole);
+    QPushButton *save = buttons->addButton(tr("Salva…"), QDialogButtonBox::ActionRole);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    connect(copy, &QPushButton::clicked, &dialog, [text, this] {
+        QGuiApplication::clipboard()->setText(text);
+        statusBar()->showMessage(tr("Configurazione copiata negli appunti"), 5000);
+    });
+    connect(save, &QPushButton::clicked, &dialog, [&dialog, text, this] {
+        const QString file = QFileDialog::getSaveFileName(
+            &dialog, tr("Salva configurazione"),
+            openssh::sshDirectory() + QStringLiteral("/config_sshmanager"),
+            tr("Tutti i file (*)"));
+        if (file.isEmpty())
+            return;
+        if (QFileInfo(file).canonicalFilePath() == QFileInfo(openssh::defaultConfigPath()).canonicalFilePath()
+            && QMessageBox::question(&dialog, tr("Salva configurazione"),
+                                     tr("Sovrascrivere ~/.ssh/config? In alternativa salva in un "
+                                        "file a parte e aggiungi a ~/.ssh/config la riga\n"
+                                        "Include config_sshmanager"),
+                                     QMessageBox::Yes | QMessageBox::No, QMessageBox::No)
+                   != QMessageBox::Yes)
+            return;
+        QSaveFile out(file);
+        if (!out.open(QIODevice::WriteOnly | QIODevice::Text)
+            || out.write(text.toUtf8()) < 0 || !out.commit()) {
+            QMessageBox::critical(&dialog, tr("Salva configurazione"),
+                                  tr("Impossibile scrivere %1.").arg(QDir::toNativeSeparators(file)));
+            return;
+        }
+        statusBar()->showMessage(tr("Configurazione salvata in %1").arg(QDir::toNativeSeparators(file)), 8000);
+    });
+    layout->addWidget(buttons);
+    dialog.exec();
+}
+
+void MainWindow::generateKey(const QString &id)
+{
+    if (locked_ || !vault_.isUnlocked())
+        return;
+    const Connection *connection = store_.findConnection(id);
+    KeyGenDialog dialog(connection ? connection->displayName() : QString(), this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    const QString keyPath = dialog.privateKeyPath();
+
+    if (connection && dialog.useForConnection()) {
+        const bool copyFirst = dialog.copyToHost();
+        // Copy first, with the credentials that work today; then switch.
+        if (copyFirst && !copyPublicKey(id, keyPath + QStringLiteral(".pub"), false))
+            return; // the connection keeps its current authentication
+        if (Connection *target = store_.findConnection(id)) {
+            target->auth = AuthType::KeyFile;
+            crypto::cleanse(target->privateKey);
+            target->keyName.clear();
+            target->keyPath = keyPath;
+            crypto::cleanse(target->passphrase);
+            target->passphrase = dialog.passphrase();
+            if (persist())
+                rebuildTree(id);
+        }
+        statusBar()->showMessage(tr("Chiave %1 creata e impostata per %2")
+                                     .arg(keyPath, connection ? store_.findConnection(id)->displayName() : QString()),
+                                 8000);
+        return;
+    }
+    QMessageBox::information(this, tr("Genera chiave SSH"),
+                             tr("Chiave creata:\n%1\n%1.pub").arg(keyPath));
+}
+
+bool MainWindow::copyPublicKey(const QString &id, const QString &publicKeyPath, bool offerSwitch)
+{
+    const Connection *connection = locked_ ? nullptr : store_.findConnection(id);
+    if (!connection)
+        return false;
+    QString suggested = publicKeyPath;
+    if (suggested.isEmpty() && connection->auth == AuthType::KeyFile && !connection->keyPath.isEmpty())
+        suggested = expandUserPath(connection->keyPath) + QStringLiteral(".pub");
+
+    QString key;
+    QString chosenPath = suggested;
+    if (publicKeyPath.isEmpty()) {
+        PublicKeyDialog dialog(connection->target(), suggested, this);
+        if (dialog.exec() != QDialog::Accepted)
+            return false;
+        key = dialog.key();
+        chosenPath = dialog.path();
+    } else {
+        QString error;
+        key = openssh::readPublicKey(publicKeyPath, &error);
+        if (key.isEmpty()) {
+            QMessageBox::warning(this, tr("Copia la chiave pubblica"), error);
+            return false;
+        }
+    }
+
+    const QString name = connection->displayName();
+    SshPlan plan = commandPlan(id);
+    if (!plan.valid) {
+        for (const QString &path : plan.temporaryFiles)
+            QFile::remove(path);
+        if (!plan.error.isEmpty())
+            QMessageBox::warning(this, tr("Copia la chiave pubblica"), plan.error);
+        return false;
+    }
+
+    // Wait in a small modal box; the run can be cancelled.
+    QMessageBox progress(QMessageBox::NoIcon, tr("Copia la chiave pubblica"),
+                         tr("Installazione della chiave su %1…").arg(name), QMessageBox::Cancel, this);
+    RemoteRun run(plan, openssh::authorizedKeysCommand(), key.toUtf8() + '\n', 60000);
+    RemoteRun::Result result;
+    bool finished = false;
+    connect(&run, &RemoteRun::finished, &progress, [&](const RemoteRun::Result &r) {
+        result = r;
+        finished = true;
+        progress.done(0);
+    });
+    run.start();
+    if (!finished)
+        progress.exec();
+    if (!finished) {
+        run.cancel();
+        QEventLoop wait;
+        connect(&run, &RemoteRun::finished, &wait, &QEventLoop::quit);
+        if (run.isRunning())
+            wait.exec();
+    }
+    for (const QString &path : plan.temporaryFiles)
+        QFile::remove(path);
+
+    const QString out = QString::fromUtf8(result.out);
+    if (!result.ok() || !(out.contains(QLatin1String("SSHMANAGER_KEY_ADDED"))
+                          || out.contains(QLatin1String("SSHMANAGER_KEY_PRESENT")))) {
+        if (result.cancelled)
+            return false;
+        QString detail = result.startError;
+        if (detail.isEmpty())
+            detail = QString::fromLocal8Bit(result.err).trimmed();
+        if (result.timedOut)
+            detail = tr("Tempo scaduto.");
+        QMessageBox::critical(this, tr("Copia la chiave pubblica"),
+                              tr("Non è stato possibile installare la chiave su %1.\n\n%2")
+                                  .arg(name, detail.right(1500)));
+        return false;
+    }
+
+    const bool present = out.contains(QLatin1String("SSHMANAGER_KEY_PRESENT"));
+    QString privatePath = chosenPath;
+    if (privatePath.endsWith(QLatin1String(".pub")))
+        privatePath.chop(4);
+    const Connection *current = store_.findConnection(id);
+    const bool canSwitch = offerSwitch && current
+                           && !(current->auth == AuthType::KeyFile
+                                && expandUserPath(current->keyPath) == expandUserPath(privatePath))
+                           && QFileInfo::exists(privatePath);
+    const QString done = present ? tr("La chiave era già presente su %1.").arg(name)
+                                 : tr("Chiave installata su %1.").arg(name);
+    if (!canSwitch) {
+        if (offerSwitch)
+            QMessageBox::information(this, tr("Copia la chiave pubblica"), done);
+        else
+            statusBar()->showMessage(done, 8000);
+        return true;
+    }
+    const auto answer = QMessageBox::question(
+        this, tr("Copia la chiave pubblica"),
+        done + QStringLiteral("\n\n")
+            + tr("Usare d'ora in poi questa chiave per accedere a %1?\n%2")
+                  .arg(name, QDir::toNativeSeparators(privatePath)),
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
+    if (answer == QMessageBox::Yes) {
+        if (Connection *target = store_.findConnection(id)) {
+            target->auth = AuthType::KeyFile;
+            crypto::cleanse(target->privateKey);
+            target->keyName.clear();
+            target->keyPath = QDir::toNativeSeparators(privatePath);
+            if (persist())
+                rebuildTree(id);
+        }
+    }
+    return true;
 }
 
 void MainWindow::backupArchive()
@@ -4038,7 +4342,9 @@ void MainWindow::showQuickPalette()
         backupAction_, lockAction_, changePasswordAction_, closeSessionAction_,
         closeAllAction_, tileAction_, tileVerticalAction_, tileHorizontalAction_,
         gridAction_, cascadeAction_, maximizeSessionAction_, restoreSessionAction_,
-        previousSessionAction_, nextSessionAction_, externalToolsAction_, aboutAction_,
+        previousSessionAction_, nextSessionAction_, externalToolsAction_,
+        importSshConfigAction_, exportSshConfigAction_, generateKeyAction_, copyKeyAction_,
+        aboutAction_,
     };
     for (QAction *action : actions) {
         if (!action || !action->isEnabled())

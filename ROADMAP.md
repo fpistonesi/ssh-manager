@@ -130,7 +130,7 @@ del vault.
 
 **Sforzo:** M.
 
-### 9. Interoperabilità OpenSSH: import `~/.ssh/config`, chiavi, `ssh-copy-id`
+### 9. Interoperabilità OpenSSH: import `~/.ssh/config`, chiavi, `ssh-copy-id` — COMPLETATO
 Import di `Host`, `HostName`, `User`, `Port`, `ProxyJump`, `IdentityFile`; generazione chiavi
 ed25519; pulsante “copia chiave pubblica sull'host”; export verso config OpenSSH.
 
@@ -138,6 +138,18 @@ ed25519; pulsante “copia chiave pubblica sull'host”; export verso config Ope
 L'import abbatte la barriera d'ingresso.
 
 **Sforzo:** S/M.
+
+Stato: Archivio > OpenSSH. Import di `~/.ssh/config` con la stessa risoluzione di ssh (primo
+valore vince, `Host *` e jolly come valori predefiniti, `Include`), IdentityFile con `~`/`%d`/
+`%h`/`%r`, ProxyJump (anche a più salti, i salti letterali diventano connessioni),
+Local/Remote/DynamicForward come tunnel; scelta di cosa importare e dove con lo stesso dialogo
+dell'import selettivo, e host già presenti (stessi host, utente, porta) aggiornati, saltati o
+copiati; avvisi per ProxyCommand e catene non rappresentabili. Export in blocchi `Host` (con
+ProxyJump e forward) da copiare o salvare. "Genera chiave SSH" (ed25519 o RSA 4096 con
+ssh-keygen, passphrase facoltativa) che può impostarla sulla connessione e installarla
+sull'host; "Copia la chiave pubblica sull'host" come ssh-copy-id: la chiave passa su stdin a uno
+script `sh` che non la duplica in `authorized_keys`, poi propone di accedere con quella chiave.
+`Match` non viene valutato.
 
 ### 10. Fine sessione e notifiche ben gestite — COMPLETATO
 Exit code e motivo della disconnessione, pulsante “Riconnetti”, notifica desktop per sessioni
@@ -253,7 +265,7 @@ l'export è manuale.
 
 **Sforzo:** M.
 
-### 19. Esportazione e importazione selettiva delle connessioni — IN CORSO
+### 19. Esportazione e importazione selettiva delle connessioni — COMPLETATO
 Scegliere quali connessioni/cartelle esportare in un file cifrato da passare a un collega, con o
 senza credenziali; in importazione scegliere cosa aggiungere, dove, e come trattare le
 connessioni già presenti, invece di sostituire l'intero archivio.
@@ -290,10 +302,8 @@ condividere qualche host con un altro tecnico bisogna dargli tutto o ricopiare a
 
 ## Sequenza consigliata
 
-Completati: 3, 4, 5, 6, 10, 11, 12, 17. Prossimi passi:
+Completati: 3, 4, 5, 6, 9, 10, 11, 12, 17, 19. Prossimi passi:
 
-1. Esportazione/importazione selettiva (19), in corso.
-2. Interoperabilità OpenSSH (9): import di `~/.ssh/config`, chiavi, `ssh-copy-id`.
-3. 2FA/OTP (2), subito se ci sono host che lo richiedono.
-4. tmux/riconnessione (1): salto di qualità quotidiano.
-5. Backup automatici (18) e avvio automatico dei tunnel (resto del 7).
+1. 2FA/OTP (2), subito se ci sono host che lo richiedono.
+2. tmux/riconnessione (1): salto di qualità quotidiano.
+3. Backup automatici (18) e avvio automatico dei tunnel (resto del 7).
