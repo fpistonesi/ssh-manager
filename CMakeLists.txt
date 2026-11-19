@@ -37,6 +37,8 @@ add_executable(sshmanager
   src/filetransferdialog.h
   src/mainwindow.cpp
   src/mainwindow.h
+  src/tunnelprobe.cpp
+  src/tunnelprobe.h
 )
 
 target_include_directories(sshmanager PRIVATE src)
@@ -68,6 +70,9 @@ if(WIN32)
   # GUI subsystem: no console window. The askpass mode still works, OpenSSH
   # hands its pipes to the helper through the standard handles.
   set_target_properties(sshmanager PROPERTIES WIN32_EXECUTABLE ON)
+
+  # GetExtendedTcpTable, for the tunnel listening state.
+  target_link_libraries(sshmanager PRIVATE iphlpapi ws2_32)
 
   # Runtime files next to the executable, so the build directory can be run
   # directly (Qt itself is added with windeployqt, see README):

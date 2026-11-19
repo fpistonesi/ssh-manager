@@ -90,6 +90,8 @@ private:
     void updateTransferAction();
     void toggleFavorite(bool favorite);
     void rebuildSessionList();
+    void rebuildTunnelList();
+    void refreshTunnelStatus();
     void highlightActiveSession();
     void activateSession(SessionView *session);
 
@@ -105,6 +107,9 @@ private:
     QTreeWidget *tree_ = nullptr;
     QTreeWidget *sessionList_ = nullptr;
     QDockWidget *sessionDock_ = nullptr;
+    QDockWidget *tunnelDock_ = nullptr;
+    QTreeWidget *tunnelList_ = nullptr;
+    QTimer *tunnelTimer_ = nullptr;
     QLineEdit *filter_ = nullptr;
     QToolButton *filterButton_ = nullptr;
     QIcon filterIcon_;

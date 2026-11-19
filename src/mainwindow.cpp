@@ -9,12 +9,16 @@
 #include "sessionview.h"
 #include "sshcommand.h"
 #include "terminaldialog.h"
+#include "tunnelprobe.h"
 
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
 #include <QCloseEvent>
+#include <QClipboard>
 #include <QDateTime>
+#include <QDesktopServices>
+#include <QUrl>
 #include <QDir>
 #include <QDockWidget>
 #include <QEvent>
@@ -732,7 +736,8 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
                       tabs),
             makeGroup(tr("Pannelli"),
                       {makeButton(connectionsDock_->toggleViewAction(), tabs),
-                       makeButton(sessionDock_->toggleViewAction(), tabs)},
+                       makeButton(sessionDock_->toggleViewAction(), tabs),
+                       makeButton(tunnelDock_->toggleViewAction(), tabs)},
                       tabs)});
 
     addTab(tr("Aiuto"),
@@ -1061,6 +1066,160 @@ void MainWindow::createDocks()
             }
         }
     });
+
+    // Tunnels of the open sessions, in a tab next to "Sessioni".
+    tunnelDock_ = new QDockWidget(tr("Tunnel"), this);
+    tunnelDock_->setObjectName(QStringLiteral("tunnelsDock"));
+    tunnelDock_->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea
+                                 | Qt::BottomDockWidgetArea);
+
+    tunnelList_ = new QTreeWidget(tunnelDock_);
+    tunnelList_->setColumnCount(4);
+    tunnelList_->setHeaderLabels({tr("Locale"), tr("Remoto"), tr("Sessione"), tr("Stato")});
+    tunnelList_->setRootIsDecorated(false);
+    tunnelList_->setAlternatingRowColors(true);
+    tunnelList_->setUniformRowHeights(true);
+    tunnelList_->setContextMenuPolicy(Qt::CustomContextMenu);
+    setupResizableHeader(tunnelList_, QStringLiteral("tunnels"), 120);
+    tunnelDock_->setWidget(tunnelList_);
+    tunnelDock_->toggleViewAction()->setIcon(
+        QIcon::fromTheme(QStringLiteral("network-wired"),
+                         style()->standardIcon(QStyle::SP_DriveNetIcon)));
+    addDockWidget(Qt::LeftDockWidgetArea, tunnelDock_);
+    tabifyDockWidget(sessionDock_, tunnelDock_);
+    sessionDock_->raise();
+
+    const auto tunnelSession = [](QTreeWidgetItem *item) {
+        return item ? reinterpret_cast<SessionView *>(item->data(0, Qt::UserRole).toULongLong())
+                    : nullptr;
+    };
+    connect(tunnelList_, &QTreeWidget::itemActivated, this,
+            [this, tunnelSession](QTreeWidgetItem *item, int) {
+                if (!locked_)
+                    activateSession(tunnelSession(item));
+            });
+    connect(tunnelList_, &QTreeWidget::customContextMenuRequested, this,
+            [this, tunnelSession](const QPoint &pos) {
+                QTreeWidgetItem *item = tunnelList_->itemAt(pos);
+                SessionView *session = tunnelSession(item);
+                if (!session || locked_)
+                    return;
+                const QString address = item->data(0, Qt::UserRole + 2).toString();
+
+                QMenu menu(this);
+                QAction *activate = menu.addAction(tr("Vai alla sessione"));
+                QAction *copy = menu.addAction(tr("Copia indirizzo locale"));
+                QAction *browse = menu.addAction(tr("Apri nel browser"));
+                QAction *chosen = menu.exec(tunnelList_->viewport()->mapToGlobal(pos));
+                if (chosen == activate)
+                    activateSession(session);
+                else if (chosen == copy)
+                    QGuiApplication::clipboard()->setText(address);
+                else if (chosen == browse)
+                    QDesktopServices::openUrl(QUrl(QStringLiteral("http://") + address));
+            });
+
+    // The listening state changes on its own (authentication, ssh exiting):
+    // poll the socket table while the panel is visible.
+    tunnelTimer_ = new QTimer(this);
+    tunnelTimer_->setInterval(2000);
+    connect(tunnelTimer_, &QTimer::timeout, this, &MainWindow::refreshTunnelStatus);
+    connect(tunnelDock_, &QDockWidget::visibilityChanged, this, [this](bool visible) {
+        if (visible) {
+            refreshTunnelStatus();
+            tunnelTimer_->start();
+        } else {
+            tunnelTimer_->stop();
+        }
+    });
+}
+
+void MainWindow::rebuildTunnelList()
+{
+    if (!tunnelList_)
+        return;
+
+    tunnelList_->clear();
+    for (SessionView *session : sessions_) {
+        const Connection &connection = session->connection();
+        for (const TunnelConfig &tunnel : connection.tunnels) {
+            if (!tunnel.enabled)
+                continue;
+            QString host = tunnel.localAddress.trimmed();
+            if (host.isEmpty())
+                host = QStringLiteral("localhost");
+            if (host.contains(QLatin1Char(':')))
+                host = QLatin1Char('[') + host + QLatin1Char(']');
+            const QString local = host + QLatin1Char(':') + QString::number(tunnel.localPort);
+            QString remoteHost = tunnel.remoteHost.trimmed();
+            if (remoteHost.contains(QLatin1Char(':')))
+                remoteHost = QLatin1Char('[') + remoteHost + QLatin1Char(']');
+            const QString remote = remoteHost + QLatin1Char(':') + QString::number(tunnel.remotePort);
+
+            auto *item = new QTreeWidgetItem(tunnelList_);
+            item->setText(0, local);
+            item->setText(1, remote);
+            item->setText(2, connection.displayName());
+            item->setToolTip(0, tr("%1 → %2 tramite %3").arg(local, remote, connection.target()));
+            item->setToolTip(2, session->title());
+            item->setData(0, Qt::UserRole,
+                          QVariant::fromValue<qulonglong>(reinterpret_cast<quintptr>(session)));
+            item->setData(0, Qt::UserRole + 1, int(tunnel.localPort));
+            item->setData(0, Qt::UserRole + 2, local);
+        }
+    }
+    refreshTunnelStatus();
+    tunnelDock_->setWindowTitle(tunnelList_->topLevelItemCount() > 0
+                                    ? tr("Tunnel (%1)").arg(tunnelList_->topLevelItemCount())
+                                    : tr("Tunnel"));
+}
+
+void MainWindow::refreshTunnelStatus()
+{
+    if (!tunnelList_)
+        return;
+
+    // One socket-table read per ssh process.
+    QHash<qint64, QSet<quint16>> portsByPid;
+    bool supported = true;
+    const QColor good(QStringLiteral("#3fb950"));
+    const QColor waiting(QStringLiteral("#d29922"));
+
+    for (int i = 0; i < tunnelList_->topLevelItemCount(); ++i) {
+        QTreeWidgetItem *item = tunnelList_->topLevelItem(i);
+        auto *session = reinterpret_cast<SessionView *>(item->data(0, Qt::UserRole).toULongLong());
+        if (!sessions_.contains(session))
+            continue;
+        const auto port = quint16(item->data(0, Qt::UserRole + 1).toInt());
+        const qint64 pid = session->isFinished() ? 0 : session->terminal()->getShellPID();
+
+        QString state;
+        QString tip;
+        QColor color = palette().color(QPalette::PlaceholderText);
+        if (pid <= 0) {
+            state = tr("chiuso");
+            tip = tr("La sessione è terminata");
+        } else {
+            if (!portsByPid.contains(pid))
+                portsByPid.insert(pid, tunnelprobe::listeningPorts(pid, &supported));
+            if (!supported) {
+                state = tr("attivo");
+                color = palette().color(QPalette::Text);
+            } else if (portsByPid.value(pid).contains(port)) {
+                state = tr("in ascolto");
+                tip = tr("La porta locale è aperta da ssh");
+                color = good;
+            } else {
+                state = tr("in attesa");
+                tip = tr("ssh non ha (ancora) aperto la porta: autenticazione in corso, "
+                         "oppure porta già occupata da un altro programma");
+                color = waiting;
+            }
+        }
+        item->setText(3, state);
+        item->setToolTip(3, tip);
+        item->setForeground(3, color);
+    }
 }
 
 void MainWindow::rebuildSessionList()
@@ -1088,6 +1247,7 @@ void MainWindow::rebuildSessionList()
         if (session == active)
             sessionList_->setCurrentItem(item);
     }
+    rebuildTunnelList();
 }
 
 void MainWindow::highlightActiveSession()

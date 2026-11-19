@@ -1081,6 +1081,81 @@
             <translation>Connection filters — active: %1</translation>
         </message>
         <message>
+            <location filename="../src/mainwindow.cpp" line="1070" />
+            <source>Tunnel</source>
+            <translation>Tunnels</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="1076" />
+            <source>Locale</source>
+            <translation>Local</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="1076" />
+            <source>Remoto</source>
+            <translation>Remote</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="1106" />
+            <source>Vai alla sessione</source>
+            <translation>Go to session</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="1107" />
+            <source>Copia indirizzo locale</source>
+            <translation>Copy local address</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="1108" />
+            <source>Apri nel browser</source>
+            <translation>Open in browser</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="1158" />
+            <source>%1 → %2 tramite %3</source>
+            <translation>%1 → %2 via %3</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="1167" />
+            <source>Tunnel (%1)</source>
+            <translation>Tunnels (%1)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="1194" />
+            <source>chiuso</source>
+            <translation>closed</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="1195" />
+            <source>La sessione è terminata</source>
+            <translation>The session has ended</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="1200" />
+            <source>attivo</source>
+            <translation>active</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="1203" />
+            <source>in ascolto</source>
+            <translation>listening</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="1204" />
+            <source>La porta locale è aperta da ssh</source>
+            <translation>The local port is open by ssh</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="1207" />
+            <source>in attesa</source>
+            <translation>waiting</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="1208" />
+            <source>ssh non ha (ancora) aperto la porta: autenticazione in corso, oppure porta già occupata da un altro programma</source>
+            <translation>ssh has not opened the port (yet): authentication in progress, or the port is already used by another program</translation>
+        </message>
+        <message>
             <location filename="../src/mainwindow.cpp" line="789" />
             <source>Tutti</source>
             <translation>All</translation>
