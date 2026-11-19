@@ -223,7 +223,7 @@ in cui una regressione silenziosa costa cara.
 
 **Sforzo:** M.
 
-### 17. Rifinitura del terminale
+### 17. Rifinitura del terminale — COMPLETATO
 Ricerca nello scrollback (da verificare rispetto a quanto già offre QTermWidget), link/IP
 cliccabili, copia alla selezione, indicatore di attività/bell per sessione, tema chiaro
 coerente.
@@ -231,6 +231,14 @@ coerente.
 **Perché:** sono piccoli attriti quotidiani; insieme fanno sembrare l'app molto più curata.
 
 **Sforzo:** S/M.
+
+Stato: ricerca con la barra di QTermWidget (Ctrl+Shift+F o menu); link aperti con Ctrl+clic e
+da "Apri link" (prima non succedeva nulla); un host o IP selezionato offre "Connessione rapida
+a…"; copia alla selezione come opzione; pallino blu (nuovo output) o arancio (campanello) nel
+pannello Sessioni e nel titolo di finestra/scheda per le sessioni in secondo piano, con
+lampeggio nella barra delle applicazioni al campanello; tema Sistema/Chiaro/Scuro
+(Visualizza > Aspetto) applicato dal vivo, e schema terminale "Automatico" (predefinito per le
+nuove connessioni) che segue il tema.
 
 ### 18. Backup versionato, sincronizzazione e igiene del vault
 Backup cifrati automatici con rotazione, sincronizzazione opzionale via cartella/cloud

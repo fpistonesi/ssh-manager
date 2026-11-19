@@ -1,5 +1,6 @@
 #include "batchdialog.h"
 
+#include "apptheme.h"
 #include "snippetdialog.h"
 #include "snippets.h"
 
@@ -358,27 +359,27 @@ void BatchDialog::onFinished(const QString &id, const RemoteRun::Result &result)
 
         QString state;
         QStyle::StandardPixmap icon = QStyle::SP_DialogApplyButton;
-        QColor color = QColor(QStringLiteral("#3fb950"));
+        QColor color = apptheme::success();
         if (!result.startError.isEmpty()) {
             state = tr("Non avviato");
             icon = QStyle::SP_MessageBoxCritical;
-            color = QColor(QStringLiteral("#f85149"));
+            color = apptheme::danger();
         } else if (result.cancelled) {
             state = tr("Interrotto");
             icon = QStyle::SP_MediaStop;
-            color = palette().color(QPalette::PlaceholderText);
+            color = apptheme::muted();
         } else if (result.timedOut) {
             state = tr("Timeout");
             icon = QStyle::SP_MessageBoxWarning;
-            color = QColor(QStringLiteral("#d29922"));
+            color = apptheme::warning();
         } else if (result.exitCode == 255) {
             state = tr("Errore di connessione");
             icon = QStyle::SP_MessageBoxCritical;
-            color = QColor(QStringLiteral("#f85149"));
+            color = apptheme::danger();
         } else if (result.exitCode != 0) {
             state = tr("Uscito con errore");
             icon = QStyle::SP_MessageBoxWarning;
-            color = QColor(QStringLiteral("#f85149"));
+            color = apptheme::danger();
         } else {
             state = tr("Completato");
         }

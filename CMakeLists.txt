@@ -59,6 +59,8 @@ add_executable(sshmanager
   src/batchdialog.h
   src/hosthealth.cpp
   src/hosthealth.h
+  src/apptheme.cpp
+  src/apptheme.h
 )
 
 target_include_directories(sshmanager PRIVATE src)

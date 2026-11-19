@@ -11,7 +11,8 @@ enum class AuthType { Password = 0, KeyFile = 1, Agent = 2 };
 
 // Per-connection terminal appearance. Defaults match the classic look.
 struct TerminalProfile {
-    QString colorScheme = QStringLiteral("DarkPastels");
+    // A qtermwidget scheme name, or "auto": follows the app's light/dark theme.
+    QString colorScheme = QStringLiteral("auto");
     QString fontFamily;  // empty: system fixed-width font
     int fontSize = 10;
     int cursorShape = 0;  // 0 block, 1 underline, 2 I-beam

@@ -3149,6 +3149,36 @@ Il server registra comunque queste connessioni nei suoi log. Su host protetti da
             <source>Stato dell'host</source>
             <translation>Stato dell'host</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tema di sistema</source>
+            <translation>Tema di sistema</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tema chiaro</source>
+            <translation>Tema chiaro</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tema scuro</source>
+            <translation>Tema scuro</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Aspetto</source>
+            <translation>Aspetto</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Campanello</source>
+            <translation>Campanello</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Nuovo output</source>
+            <translation>Nuovo output</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -3496,6 +3526,26 @@ Il server registra comunque queste connessioni nei suoi log. Su host protetti da
             <source>Notifica quando il terminale resta senza output per 10 secondi, ad esempio alla fine di un comando lungo</source>
             <translation>Notifica quando il terminale resta senza output per 10 secondi, ad esempio alla fine di un comando lungo</translation>
         </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Connessione rapida a %1</source>
+            <translation>Connessione rapida a %1</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Cerca nel terminale…</source>
+            <translation>Cerca nel terminale…</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Copia alla selezione</source>
+            <translation>Copia alla selezione</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Copia automaticamente negli appunti il testo selezionato col mouse</source>
+            <translation>Copia automaticamente negli appunti il testo selezionato col mouse</translation>
+        </message>
     </context>
     <context>
         <name>SftpSession</name>
@@ -3824,6 +3874,11 @@ Il server registra comunque queste connessioni nei suoi log. Su host protetti da
             <location filename="../src/terminaldialog.cpp" line="60" />
             <source>Barra</source>
             <translation>Barra</translation>
+        </message>
+        <message>
+            <location filename="../src/terminaldialog.cpp" line="0" />
+            <source>Automatico (segue il tema dell'app)</source>
+            <translation>Automatico (segue il tema dell'app)</translation>
         </message>
     </context>
     <context>

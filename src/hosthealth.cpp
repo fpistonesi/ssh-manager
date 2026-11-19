@@ -1,5 +1,7 @@
 #include "hosthealth.h"
 
+#include "apptheme.h"
+
 #include <QCheckBox>
 #include <QFile>
 #include <QGridLayout>
@@ -146,8 +148,9 @@ QString kb(qint64 kilobytes)
 // Green, amber, red, like the rest of the app.
 void colorBar(QProgressBar *bar, int percent)
 {
-    const char *color = percent >= 90 ? "#f85149" : (percent >= 75 ? "#d29922" : "#3fb950");
-    bar->setStyleSheet(QStringLiteral("QProgressBar::chunk { background: %1; }").arg(QLatin1String(color)));
+    const QColor color = percent >= 90 ? apptheme::danger()
+                                       : (percent >= 75 ? apptheme::warning() : apptheme::success());
+    bar->setStyleSheet(QStringLiteral("QProgressBar::chunk { background: %1; }").arg(color.name()));
 }
 
 } // namespace
@@ -270,7 +273,8 @@ void HostHealthDialog::onFinished(const RemoteRun::Result &result)
                                     : QString::fromUtf8(result.err).trimmed().section(QLatin1Char('\n'), -1);
         if (error.isEmpty())
             error = tr("Il server non ha restituito i dati (codice %1)").arg(result.exitCode);
-        status_->setText(QStringLiteral("<span style=\"color:#f85149\">%1</span>").arg(error.toHtmlEscaped()));
+        status_->setText(QStringLiteral("<span style=\"color:%1\">%2</span>")
+                             .arg(apptheme::danger().name(), error.toHtmlEscaped()));
         return;
     }
     display(hosthealth::parse(result.out));
@@ -353,12 +357,12 @@ void HostHealthDialog::display(const hosthealth::Snapshot &s)
         failed_->addTopLevelItem(new QTreeWidgetItem({tr("systemd non presente su questo host")}));
     } else if (s.failedUnits.isEmpty()) {
         auto *item = new QTreeWidgetItem({tr("Nessun servizio in errore")});
-        item->setForeground(0, QColor(QStringLiteral("#3fb950")));
+        item->setForeground(0, apptheme::success());
         failed_->addTopLevelItem(item);
     } else {
         for (const QString &unit : s.failedUnits) {
             auto *item = new QTreeWidgetItem({unit});
-            item->setForeground(0, QColor(QStringLiteral("#f85149")));
+            item->setForeground(0, apptheme::danger());
             failed_->addTopLevelItem(item);
         }
     }

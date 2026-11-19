@@ -9,6 +9,7 @@
 #include "sessionview.h"
 #include "sshcommand.h"
 #include "terminaldialog.h"
+#include "apptheme.h"
 #include "batchdialog.h"
 #include "hosthealth.h"
 #include "knownhosts.h"
@@ -22,6 +23,7 @@
 
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QStyleHints>
 #include <QFormLayout>
 #include <QMouseEvent>
 #include <QPointer>
@@ -173,40 +175,14 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     setCorner(Qt::TopLeftCorner, Qt::TopDockWidgetArea);
     setCorner(Qt::TopRightCorner, Qt::TopDockWidgetArea);
 
-    const QColor ribbonText = palette().color(QPalette::WindowText);
-    const QString disabledColor = QStringLiteral("rgba(%1, %2, %3, 0.55)")
-                                      .arg(ribbonText.red())
-                                      .arg(ribbonText.green())
-                                      .arg(ribbonText.blue());
-    const QString captionColor = QStringLiteral("rgba(%1, %2, %3, 0.72)")
-                                     .arg(ribbonText.red())
-                                     .arg(ribbonText.green())
-                                     .arg(ribbonText.blue());
-
-    setStyleSheet(QStringLiteral(
-        "QTabWidget#ribbon::pane { border: 0; border-bottom: 1px solid palette(mid); }"
-        "QTabWidget#ribbon QTabBar::tab { padding: 2px 12px; margin-right: 2px; border: 0;"
-        " border-bottom: 2px solid transparent; }"
-        "QTabWidget#ribbon QTabBar::tab:selected { border-bottom: 2px solid palette(highlight);"
-        " font-weight: 600; }"
-        "QTabWidget#ribbon QTabBar::tab:hover { background: palette(midlight); }"
-        "QTabWidget#ribbon QToolButton { padding: 2px 5px; border: 1px solid transparent;"
-        " border-radius: 3px; }"
-        "QTabWidget#ribbon QToolButton:hover { background: palette(light);"
-        " border-color: palette(midlight); }"
-        "QTabWidget#ribbon QToolButton:pressed { background: palette(midlight); }"
-        "QTabWidget#ribbon QToolButton:checked { background: palette(midlight);"
-        " border-color: palette(mid); }"
-        "QTabWidget#ribbon QToolButton:disabled { color: %1; }"
-        "QTabWidget#ribbon QScrollBar:horizontal { height: 7px; background: transparent; }"
-        "QTabWidget#ribbon QScrollBar::handle:horizontal { background: palette(mid);"
-        " border-radius: 3px; min-width: 30px; }"
-        "QTabWidget#ribbon QScrollBar::add-line:horizontal,"
-        " QTabWidget#ribbon QScrollBar::sub-line:horizontal { width: 0; }"
-        "QLabel#ribbonGroupCaption { color: %2; }"
-        "QDockWidget::title { padding: 5px 6px; }"
-        "QMdiArea { background: palette(window); }")
-                      .arg(disabledColor, captionColor));
+    applyAppStyle();
+    // Light/dark switches (from the system in "system" mode, or from
+    // Visualizza > Aspetto): the whole application theme is re-applied, then
+    // everything drawn with theme colours is redrawn.
+    connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, [this] {
+        apptheme::refresh();
+        refreshThemeDependentUi();
+    });
 
     // Size buttons against the final style/font so narrow ribbons scroll
     // instead of eliding their labels.
@@ -242,6 +218,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     qApp->installEventFilter(this);
 
     connect(mdi_, &QMdiArea::subWindowActivated, this, [this](QMdiSubWindow *) {
+        const SessionView *current = activeSession();
+        for (SessionView *session : std::as_const(sessions_))
+            session->setActive(session == current);
         updateSessionAction();
         highlightActiveSession();
         rebuildHistoryList();
@@ -297,6 +276,99 @@ void MainWindow::resetLayout()
     restoreState(defaultLayout_, kLayoutVersion);
     saveLayout();
     statusBar()->showMessage(tr("Layout dei pannelli ripristinato"), 4000);
+}
+
+void MainWindow::applyAppStyle()
+{
+    // The look comes from the application-wide theme (apptheme); the MDI
+    // area paints its own background brush, which no style sheet reaches.
+    if (mdi_)
+        mdi_->setBackground(QApplication::palette().window());
+}
+
+void MainWindow::refreshThemeDependentUi()
+{
+    applyAppStyle();
+    refreshThemedIcons();
+    for (SessionView *session : std::as_const(sessions_))
+        session->applyTerminalProfile(session->connection().terminal);
+    // Lists with status colours are rebuilt with the new ones.
+    for (QTreeWidgetItem *item : std::as_const(itemById_))
+        applyReachability(item);
+    rebuildSessionList();
+    rebuildTunnelList();
+    updateTray();
+}
+
+QIcon MainWindow::layoutIcon(int kind) const
+{
+    // Layout icons are drawn explicitly: theme icons for these operations are
+    // often missing or indistinguishable.
+    QPixmap pixmap(48, 48);
+    pixmap.fill(Qt::transparent);
+    pixmap.setDevicePixelRatio(2);
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.scale(2, 2);
+    QColor color = palette().color(QPalette::WindowText);
+    color.setAlphaF(0.78);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(color);
+
+    const qreal r = 1.5;
+    if (kind == 1) { // columns
+        painter.drawRoundedRect(QRectF(3, 4, 8.5, 16), r, r);
+        painter.drawRoundedRect(QRectF(12.5, 4, 8.5, 16), r, r);
+    } else if (kind == 2) { // rows
+        painter.drawRoundedRect(QRectF(3, 4, 18, 7), r, r);
+        painter.drawRoundedRect(QRectF(3, 13, 18, 7), r, r);
+    } else if (kind == 3) { // grid
+        painter.drawRoundedRect(QRectF(3, 4, 8.5, 7), r, r);
+        painter.drawRoundedRect(QRectF(12.5, 4, 8.5, 7), r, r);
+        painter.drawRoundedRect(QRectF(3, 13, 8.5, 7), r, r);
+        painter.drawRoundedRect(QRectF(12.5, 13, 8.5, 7), r, r);
+    } else if (kind == 5) { // tabs: a tab strip over one pane
+        QColor back = color;
+        back.setAlphaF(0.30);
+        painter.setBrush(back);
+        painter.drawRoundedRect(QRectF(10, 3.5, 5.5, 4), 1, 1);
+        painter.drawRoundedRect(QRectF(16.5, 3.5, 4.5, 4), 1, 1);
+        painter.setBrush(color);
+        painter.drawRoundedRect(QRectF(3, 3.5, 6, 4), 1, 1);
+        painter.drawRoundedRect(QRectF(3, 8, 18, 12.5), r, r);
+    } else if (kind == 4) { // cascade
+        QColor back = color;
+        back.setAlphaF(0.30);
+        painter.setBrush(back);
+        painter.drawRoundedRect(QRectF(3, 3.5, 12, 12), r, r);
+        painter.setBrush(color);
+        painter.drawRoundedRect(QRectF(9, 9, 12, 12), r, r);
+    } else { // automatic: one large pane plus two stacked
+        painter.drawRoundedRect(QRectF(3, 4, 9, 16), r, r);
+        painter.drawRoundedRect(QRectF(14, 4, 7, 7), r, r);
+        painter.drawRoundedRect(QRectF(14, 13, 7, 7), r, r);
+    }
+    painter.end();
+    return QIcon(pixmap);
+}
+
+void MainWindow::refreshThemedIcons()
+{
+    tileAction_->setIcon(layoutIcon(0));
+    tileVerticalAction_->setIcon(layoutIcon(1));
+    tileHorizontalAction_->setIcon(layoutIcon(2));
+    gridAction_->setIcon(layoutIcon(3));
+    cascadeAction_->setIcon(layoutIcon(4));
+    tabbedViewAction_->setIcon(layoutIcon(5));
+}
+
+void MainWindow::setTheme(const QString &theme)
+{
+    QSettings().setValue(QStringLiteral("view/theme"), theme);
+    apptheme::setMode(theme);
+    refreshThemeDependentUi();
+    for (QAction *action : themeActions_)
+        action->setChecked(action->data().toString() == theme);
 }
 
 MainWindow::~MainWindow()
@@ -517,6 +589,25 @@ void MainWindow::createActions()
     healthAction_->setToolTip(tr("Carico, memoria, dischi, servizi in errore e processi dell'host selezionato"));
     connect(healthAction_, &QAction::triggered, this, [this] { showHostHealth(selectedId()); });
 
+    // Theme: system / light / dark.
+    auto *themeGroup = new QActionGroup(this);
+    themeGroup->setExclusive(true);
+    const QString currentTheme = QSettings().value(QStringLiteral("view/theme"), QStringLiteral("system")).toString();
+    const QList<QPair<QString, QString>> themes = {
+        {QStringLiteral("system"), tr("Tema di sistema")},
+        {QStringLiteral("light"), tr("Tema chiaro")},
+        {QStringLiteral("dark"), tr("Tema scuro")},
+    };
+    for (const auto &theme : themes) {
+        auto *action = new QAction(theme.second, this);
+        action->setCheckable(true);
+        action->setData(theme.first);
+        action->setChecked(theme.first == currentTheme);
+        themeGroup->addAction(action);
+        connect(action, &QAction::triggered, this, [this, id = theme.first] { setTheme(id); });
+        themeActions_ << action;
+    }
+
     resetLayoutAction_ = new QAction(tr("Ripristina layout predefinito"), this);
     resetLayoutAction_->setIconText(tr("Ripristina layout"));
     resetLayoutAction_->setToolTip(
@@ -629,63 +720,7 @@ void MainWindow::createActions()
         themed(QStringLiteral("window-close"), QStyle::SP_DialogCloseButton));
     closeAllAction_->setIcon(
         themed(QStringLiteral("window-close"), QStyle::SP_DialogCloseButton));
-    // Layout icons are drawn explicitly: theme icons for these operations are
-    // often missing or indistinguishable.
-    const auto layoutIcon = [this](int kind) {
-        QPixmap pixmap(48, 48);
-        pixmap.fill(Qt::transparent);
-        pixmap.setDevicePixelRatio(2);
-        QPainter painter(&pixmap);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-        painter.scale(2, 2);
-        QColor color = palette().color(QPalette::WindowText);
-        color.setAlphaF(0.78);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(color);
-
-        const qreal r = 1.5;
-        if (kind == 1) { // columns
-            painter.drawRoundedRect(QRectF(3, 4, 8.5, 16), r, r);
-            painter.drawRoundedRect(QRectF(12.5, 4, 8.5, 16), r, r);
-        } else if (kind == 2) { // rows
-            painter.drawRoundedRect(QRectF(3, 4, 18, 7), r, r);
-            painter.drawRoundedRect(QRectF(3, 13, 18, 7), r, r);
-        } else if (kind == 3) { // grid
-            painter.drawRoundedRect(QRectF(3, 4, 8.5, 7), r, r);
-            painter.drawRoundedRect(QRectF(12.5, 4, 8.5, 7), r, r);
-            painter.drawRoundedRect(QRectF(3, 13, 8.5, 7), r, r);
-            painter.drawRoundedRect(QRectF(12.5, 13, 8.5, 7), r, r);
-        } else if (kind == 5) { // tabs: a tab strip over one pane
-            QColor back = color;
-            back.setAlphaF(0.30);
-            painter.setBrush(back);
-            painter.drawRoundedRect(QRectF(10, 3.5, 5.5, 4), 1, 1);
-            painter.drawRoundedRect(QRectF(16.5, 3.5, 4.5, 4), 1, 1);
-            painter.setBrush(color);
-            painter.drawRoundedRect(QRectF(3, 3.5, 6, 4), 1, 1);
-            painter.drawRoundedRect(QRectF(3, 8, 18, 12.5), r, r);
-        } else if (kind == 4) { // cascade
-            QColor back = color;
-            back.setAlphaF(0.30);
-            painter.setBrush(back);
-            painter.drawRoundedRect(QRectF(3, 3.5, 12, 12), r, r);
-            painter.setBrush(color);
-            painter.drawRoundedRect(QRectF(9, 9, 12, 12), r, r);
-        } else { // automatic: one large pane plus two stacked
-            painter.drawRoundedRect(QRectF(3, 4, 9, 16), r, r);
-            painter.drawRoundedRect(QRectF(14, 4, 7, 7), r, r);
-            painter.drawRoundedRect(QRectF(14, 13, 7, 7), r, r);
-        }
-        painter.end();
-        return QIcon(pixmap);
-    };
-
-    tileAction_->setIcon(layoutIcon(0));
-    tileVerticalAction_->setIcon(layoutIcon(1));
-    tileHorizontalAction_->setIcon(layoutIcon(2));
-    gridAction_->setIcon(layoutIcon(3));
-    cascadeAction_->setIcon(layoutIcon(4));
-    tabbedViewAction_->setIcon(layoutIcon(5));
+    refreshThemedIcons();
 
     // Keep shortcuts working now that there is no menu bar: actions must be
     // registered on the window itself.
@@ -903,6 +938,7 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
                                   tileHorizontalAction_, cascadeAction_},
                                  tabs)},
                       tabs),
+            makeGroup(tr("Aspetto"), {makeStack(themeActions_, tabs)}, tabs),
             makeGroup(tr("Finestra attiva"),
                       {makeStack({maximizeSessionAction_, restoreSessionAction_}, tabs)}, tabs),
             makeGroup(tr("Pannelli"),
@@ -1830,10 +1866,10 @@ void MainWindow::refreshTunnelStatus()
     // One socket-table read per ssh process.
     QHash<qint64, QSet<quint16>> portsByPid;
     bool supported = true;
-    const QColor good(QStringLiteral("#3fb950"));
-    const QColor waiting(QStringLiteral("#d29922"));
-    const QColor failed(QStringLiteral("#f85149"));
-    const QColor muted = palette().color(QPalette::PlaceholderText);
+    const QColor good = apptheme::success();
+    const QColor waiting = apptheme::warning();
+    const QColor failed = apptheme::danger();
+    const QColor muted = apptheme::muted();
 
     // Local and SOCKS forwards are checked in the socket table; a remote
     // forward listens on the server and only ssh can confirm it.
@@ -2195,11 +2231,11 @@ void MainWindow::updateTray()
 
     QColor dot;
     if (failed > 0)
-        dot = QColor(QStringLiteral("#f85149"));
+        dot = apptheme::danger();
     else if (pending > 0)
-        dot = QColor(QStringLiteral("#d29922"));
+        dot = apptheme::warning();
     else if (running > 0)
-        dot = QColor(QStringLiteral("#3fb950"));
+        dot = apptheme::success();
 
     if (!dot.isValid()) {
         tray_->setIcon(appIcon_);
@@ -2337,6 +2373,20 @@ void MainWindow::rebuildSessionList()
 
         item->setIcon(0, style()->standardIcon(session->isFinished() ? QStyle::SP_MessageBoxWarning
                                                                      : QStyle::SP_ComputerIcon));
+        // New output or a bell in a session in the background.
+        if (!session->isFinished() && session->attention() != SessionView::Attention::None) {
+            const bool bell = session->attention() == SessionView::Attention::Bell;
+            QPixmap pixmap = item->icon(0).pixmap(32, 32);
+            QPainter painter(&pixmap);
+            painter.setRenderHint(QPainter::Antialiasing, true);
+            painter.setPen(QPen(palette().color(QPalette::Base), 2));
+            painter.setBrush(bell ? apptheme::warning() : apptheme::info());
+            painter.drawEllipse(QRectF(17, 1, 14, 14));
+            painter.end();
+            item->setIcon(0, QIcon(pixmap));
+            item->setToolTip(0, (bell ? tr("Campanello") : tr("Nuovo output")) + QStringLiteral(" — ")
+                                    + session->connection().target());
+        }
         item->setToolTip(0, session->connection().target());
         item->setData(0, Qt::UserRole,
                       QVariant::fromValue<qulonglong>(reinterpret_cast<quintptr>(session)));
@@ -2455,7 +2505,7 @@ void MainWindow::applyReachability(QTreeWidgetItem *item)
             QPainter painter(&pixmap);
             painter.setRenderHint(QPainter::Antialiasing, true);
             painter.setPen(QPen(palette().color(QPalette::Base), 2));
-            painter.setBrush(up ? QColor(QStringLiteral("#3fb950")) : QColor(QStringLiteral("#f85149")));
+            painter.setBrush(up ? apptheme::success() : apptheme::danger());
             painter.drawEllipse(QRectF(17, 17, 14, 14));
         }
         item->setIcon(0, QIcon(pixmap));
@@ -2559,6 +2609,23 @@ void MainWindow::notify(const QString &title, const QString &body, QSystemTrayIc
         tray_->showMessage(title, body, icon, 8000);
     else
         QApplication::alert(this);
+}
+
+void MainWindow::updateSessionAttention(SessionView *session)
+{
+    // The window or tab title carries a marker too: visible in tabbed view
+    // and on the MDI title bars.
+    for (QMdiSubWindow *sub : mdi_->subWindowList()) {
+        if (sub->widget() != session)
+            continue;
+        QString prefix;
+        if (session->attention() == SessionView::Attention::Bell)
+            prefix = QStringLiteral("🔔 ");
+        else if (session->attention() == SessionView::Attention::Activity)
+            prefix = QStringLiteral("● ");
+        sub->setWindowTitle(prefix + session->title());
+    }
+    rebuildSessionList();
 }
 
 void MainWindow::handleSessionEnded(SessionView *session, const QString &reason, bool unexpected)
@@ -3654,6 +3721,12 @@ void MainWindow::startSession(const Connection &connection, const SshPlan &plan)
             });
     connect(session, &SessionView::commandEntered, this, &MainWindow::recordCommand);
     connect(session, &SessionView::sessionEnded, this, &MainWindow::handleSessionEnded);
+    connect(session, &SessionView::attentionChanged, this, &MainWindow::updateSessionAttention);
+    connect(session, &SessionView::bellRang, this, [this](SessionView *) {
+        if (!isActiveWindow())
+            QApplication::alert(this); // flash in the taskbar
+    });
+    connect(session, &SessionView::quickConnectRequested, this, &MainWindow::connectQuick);
     connect(session, &SessionView::reconnectRequested, this, &MainWindow::reconnectSession);
     connect(session, &SessionView::outputSettled, this, [this](SessionView *from) {
         const QString title = tr("Output fermo in %1").arg(from->connection().displayName());

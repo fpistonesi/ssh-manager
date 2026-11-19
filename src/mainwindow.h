@@ -123,6 +123,12 @@ private:
 
     void saveLayout();
     void resetLayout();
+    void applyAppStyle();
+    QIcon layoutIcon(int kind) const;
+    void refreshThemedIcons();
+    void setTheme(const QString &theme);
+    void refreshThemeDependentUi();
+    void updateSessionAttention(SessionView *session);
 
     SshPlan commandPlan(const QString &id);
     QStringList selectedHostIds() const;
@@ -164,6 +170,7 @@ private:
     QAction *knownHostsAction_ = nullptr;
     QAction *newSnippetAction_ = nullptr;
     QAction *resetLayoutAction_ = nullptr;
+    QList<QAction *> themeActions_;
     QAction *batchAction_ = nullptr;
     QAction *healthAction_ = nullptr;
     QAction *reachabilityAction_ = nullptr;

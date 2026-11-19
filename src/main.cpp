@@ -1,3 +1,4 @@
+#include "apptheme.h"
 #include "knownhostsdialog.h"
 #include "mainwindow.h"
 
@@ -11,6 +12,7 @@
 #include <QLocale>
 #include <QSettings>
 #include <QStringList>
+#include <QStyleHints>
 #include <QTranslator>
 
 #include <cstdio>
@@ -73,6 +75,10 @@ void setupApplication(QApplication &app)
     QApplication::setOrganizationName(QStringLiteral("sshmanager"));
 
     QSettings settings;
+    // Light / dark / system theme, before any window exists (the askpass
+    // dialogs share it).
+    apptheme::setMode(settings.value(QStringLiteral("view/theme"), QStringLiteral("system")).toString());
+
     QString language = settings.value(QStringLiteral("ui/language")).toString();
     if (language != QLatin1String("it") && language != QLatin1String("en")) {
         language = QLocale::system().language() == QLocale::Italian

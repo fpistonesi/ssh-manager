@@ -4,8 +4,14 @@
 #include "sessionend.h"
 #include "snippets.h"
 
+#include <QDesktopServices>
 #include <QFrame>
+#include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QMouseEvent>
+#include <QSettings>
+#include <QStyleHints>
+#include <QUrl>
 #include <QMdiSubWindow>
 #include <QPushButton>
 #include <QRegularExpression>
@@ -109,9 +115,25 @@ SessionView::SessionView(const Connection &connection, const SshPlan &plan, QWid
 
     // Keep the last few KB of output: when ssh stops on a changed host key,
     // the main window explains it instead of leaving only ssh's warning.
+    // Links: Ctrl+click opens them (a plain click stays a selection); the
+    // context menu's "Open link" always does.
+    connect(terminal_, &QTermWidget::urlActivated, this, [](const QUrl &url, bool fromContextMenu) {
+        if (fromContextMenu || QGuiApplication::keyboardModifiers().testFlag(Qt::ControlModifier))
+            QDesktopServices::openUrl(url);
+    });
+    // Bell: always reported, so that the window can flash in the taskbar.
+    connect(terminal_, &QTermWidget::bell, this, [this](const QString &) {
+        if (!active_)
+            setAttention(Attention::Bell);
+        emit bellRang(this);
+    });
+
     connect(terminal_, &QTermWidget::receivedData, this, [this](const QString &text) {
         if (finished_)
             return;
+        // Output in a session the user is not looking at.
+        if (!active_ && attention_ == Attention::None && started_)
+            setAttention(Attention::Activity);
         sawOutput_ = true;
         recentOutput_ += text;
         if (recentOutput_.size() > 8192)
@@ -182,7 +204,13 @@ void SessionView::applyTerminalProfile(const TerminalProfile &profile)
     font.setPointSize(qBound(6, profile.fontSize, 48));
 
     terminal_->setTerminalFont(font);
-    terminal_->setColorScheme(profile.colorScheme);
+    // "auto" follows the app's light/dark theme (re-applied when it changes).
+    QString scheme = profile.colorScheme;
+    if (scheme.isEmpty() || scheme == QLatin1String("auto"))
+        scheme = QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Light
+                     ? QStringLiteral("BlackOnWhite")
+                     : QStringLiteral("DarkPastels");
+    terminal_->setColorScheme(scheme);
     terminal_->setHistorySize(qBound(100, profile.historySize, 200000));
     terminal_->setKeyboardCursorShape(
         static_cast<QTermWidget::KeyboardCursorShape>(qBound(0, profile.cursorShape, 2)));
@@ -261,6 +289,27 @@ void SessionView::showEndBar(bool exitKnown, int exitCode)
                                ? QStringLiteral("#sessionEndBar { background: rgba(248,81,73,0.16); }")
                                : QStringLiteral("#sessionEndBar { background: rgba(127,127,127,0.14); }"));
     endBar_->show();
+}
+
+void SessionView::setActive(bool active)
+{
+    active_ = active;
+    if (active)
+        setAttention(Attention::None);
+}
+
+void SessionView::setAttention(Attention attention)
+{
+    // A bell outranks plain activity until the session is looked at.
+    if (attention == attention_ || (attention == Attention::Activity && attention_ == Attention::Bell))
+        return;
+    attention_ = attention;
+    emit attentionChanged(this);
+}
+
+bool SessionView::copyOnSelect()
+{
+    return QSettings().value(QStringLiteral("terminal/copyOnSelect"), false).toBool();
 }
 
 void SessionView::setNotifyOnSilence(bool enabled)
@@ -347,7 +396,28 @@ void SessionView::showContextMenu(const QPoint &pos)
     menu.addAction(QIcon::fromTheme(QStringLiteral("edit-clear")), tr("Pulisci terminale"),
                    this, &SessionView::clearTerminal);
 
+    // A selected host or IP ("10.0.0.5", "web01.example.com:2222",
+    // "deploy@db01") can be opened directly.
+    const QString selection = terminal_->selectedText().trimmed();
+    if (!selection.isEmpty() && selection.size() < 256 && !selection.contains(QLatin1Char('\n'))
+        && parseQuickTarget(selection, nullptr, nullptr, nullptr)) {
+        menu.addAction(QIcon::fromTheme(QStringLiteral("utilities-terminal")),
+                       tr("Connessione rapida a %1").arg(selection), this,
+                       [this, selection] { emit quickConnectRequested(selection); });
+    }
+
     menu.addSeparator();
+    QAction *search = menu.addAction(QIcon::fromTheme(QStringLiteral("edit-find")),
+                                     tr("Cerca nel terminale…"), this,
+                                     [this] { terminal_->toggleShowSearchBar(); });
+    search->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+F")));
+    QAction *copySelect = menu.addAction(tr("Copia alla selezione"));
+    copySelect->setToolTip(tr("Copia automaticamente negli appunti il testo selezionato col mouse"));
+    copySelect->setCheckable(true);
+    copySelect->setChecked(copyOnSelect());
+    connect(copySelect, &QAction::toggled, this,
+            [](bool on) { QSettings().setValue(QStringLiteral("terminal/copyOnSelect"), on); });
+
     QAction *notify = menu.addAction(tr("Avvisami quando l'output si ferma"));
     notify->setToolTip(tr("Notifica quando il terminale resta senza output per 10 secondi, "
                           "ad esempio alla fine di un comando lungo"));
@@ -417,6 +487,12 @@ void SessionView::clearTerminal()
 
 bool SessionView::eventFilter(QObject *watched, QEvent *event)
 {
+    // Copy on select: when the mouse button is released over a selection.
+    if (event->type() == QEvent::MouseButtonRelease
+        && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton && copyOnSelect()
+        && !terminal_->selectedText().isEmpty())
+        terminal_->copyClipboard();
+
     if (event->type() == QEvent::KeyPress) {
         auto *key = static_cast<QKeyEvent *>(event);
         const Qt::KeyboardModifiers mods =
@@ -433,6 +509,10 @@ bool SessionView::eventFilter(QObject *watched, QEvent *event)
             || (mods == Qt::ShiftModifier && key->key() == Qt::Key_Insert);
         if (copyKey) {
             copySelection();
+            return true;
+        }
+        if (mods == (Qt::ControlModifier | Qt::ShiftModifier) && key->key() == Qt::Key_F) {
+            terminal_->toggleShowSearchBar();
             return true;
         }
         if (pasteKey) {

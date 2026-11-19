@@ -1,5 +1,7 @@
 #include "filetransferdialog.h"
 
+#include "apptheme.h"
+
 #include <QAbstractItemView>
 #include <QAction>
 #include <QApplication>
@@ -1024,15 +1026,15 @@ void FileTransferDialog::updateJobRow(const Job &job)
         break;
     case Job::State::Done:
         text = tr("Completato");
-        color = QColor(QStringLiteral("#3fb950"));
+        color = apptheme::success();
         break;
     case Job::State::Failed:
         text = tr("Errore: %1").arg(job.error.section(QLatin1Char('\n'), 0, 0));
-        color = QColor(QStringLiteral("#f85149"));
+        color = apptheme::danger();
         break;
     case Job::State::Cancelled:
         text = tr("Annullato");
-        color = palette().color(QPalette::PlaceholderText);
+        color = apptheme::muted();
         break;
     }
     state->setText(text);

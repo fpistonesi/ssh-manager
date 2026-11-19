@@ -3149,6 +3149,36 @@ The server still records these connections in its logs. On hosts protected by fa
             <source>Stato dell'host</source>
             <translation>Host status</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tema di sistema</source>
+            <translation>System theme</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tema chiaro</source>
+            <translation>Light theme</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tema scuro</source>
+            <translation>Dark theme</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Aspetto</source>
+            <translation>Appearance</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Campanello</source>
+            <translation>Bell</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Nuovo output</source>
+            <translation>New output</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -3496,6 +3526,26 @@ The server still records these connections in its logs. On hosts protected by fa
             <source>Notifica quando il terminale resta senza output per 10 secondi, ad esempio alla fine di un comando lungo</source>
             <translation>Notify when the terminal stays without output for 10 seconds, for example at the end of a long command</translation>
         </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Connessione rapida a %1</source>
+            <translation>Quick connection to %1</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Cerca nel terminale…</source>
+            <translation>Search in terminal…</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Copia alla selezione</source>
+            <translation>Copy on select</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Copia automaticamente negli appunti il testo selezionato col mouse</source>
+            <translation>Automatically copy the text selected with the mouse to the clipboard</translation>
+        </message>
     </context>
     <context>
         <name>SftpSession</name>
@@ -3824,6 +3874,11 @@ The server still records these connections in its logs. On hosts protected by fa
             <location filename="../src/terminaldialog.cpp" line="60" />
             <source>Barra</source>
             <translation>Bar</translation>
+        </message>
+        <message>
+            <location filename="../src/terminaldialog.cpp" line="0" />
+            <source>Automatico (segue il tema dell'app)</source>
+            <translation>Automatic (follows the app theme)</translation>
         </message>
     </context>
     <context>

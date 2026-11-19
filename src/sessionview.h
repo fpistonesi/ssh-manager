@@ -18,6 +18,9 @@ class SessionView : public QWidget {
     Q_OBJECT
 
 public:
+    // Something happened in a session the user is not looking at.
+    enum class Attention { None, Activity, Bell };
+
     SessionView(const Connection &connection, const SshPlan &plan, QWidget *parent = nullptr);
     ~SessionView() override;
 
@@ -28,6 +31,9 @@ public:
     bool isFinished() const { return finished_; }
     const SshPlan &plan() const { return plan_; }
     QString endReason() const { return endReason_.text; }
+    Attention attention() const { return attention_; }
+    // The window shows this session (clears the attention marker).
+    void setActive(bool active);
     bool isIncludedInBroadcast() const { return included_; }
     void setIncludedInBroadcast(bool included);
     void setBroadcastActive(bool active);
@@ -43,6 +49,10 @@ signals:
     // The program ended; `unexpected` when it was not a normal logout.
     void sessionEnded(SessionView *self, const QString &reason, bool unexpected);
     void reconnectRequested(SessionView *self);
+    void attentionChanged(SessionView *self);
+    void bellRang(SessionView *self);
+    // "Quick connection to <selected host>" from the context menu.
+    void quickConnectRequested(const QString &target);
     // "Notify me when the output stops" fired.
     void outputSettled(SessionView *self);
     // A command line was submitted at a shell prompt (read from the screen,
@@ -62,6 +72,8 @@ private:
     void refreshStatus();
     void showEndBar(bool exitKnown, int exitCode);
     void setNotifyOnSilence(bool enabled);
+    void setAttention(Attention attention);
+    static bool copyOnSelect();
     void copySelection();
     void pasteClipboard();
     void showContextMenu(const QPoint &pos);
@@ -86,6 +98,8 @@ private:
     bool notifyOnSilence_ = false;
     bool sawOutput_ = false;
     bool terminating_ = false;
+    bool active_ = true;
+    Attention attention_ = Attention::None;
 #ifdef _WIN32
     bool clearPending_ = false;
 #endif
