@@ -77,7 +77,7 @@ quotidiano.
 
 ## Priorità media
 
-### 7. Tunnel completi e gestiti come servizi
+### 7. Tunnel completi e gestiti come servizi — IN CORSO
 `-R` remoto e `-D` SOCKS dinamico; stato per tunnel (attivo/errore), riavvio automatico,
 avvio senza aprire un terminale, indicatore nella tray.
 
@@ -85,6 +85,14 @@ avvio senza aprire un terminale, indicatore nella tray.
 sviluppa usa continuamente SOCKS e reverse tunnel.
 
 **Sforzo:** M.
+
+Stato: tipi `-L`/`-R`/`-D` per tunnel (archivi esistenti letti come `-L`); pannello Tunnel con
+i tunnel delle sessioni e dei servizi; "Avvia tunnel" esegue `ssh -N -o ExitOnForwardFailure=yes`
+senza terminale, con stato in avvio/attivo/riconnessione/errore ricavato dall'output di `ssh -v`
+e dalla tabella dei socket, riavvio automatico con attesa crescente (5–60 s) e stop sugli errori
+di autenticazione o di chiave host. I servizi restano attivi con l'archivio bloccato.
+Restano: indicatore e menu nella tray, notifiche di caduta (vedi punto 10), avvio automatico
+dei servizi all'apertura dell'app.
 
 ### 8. Registrazione e audit delle sessioni
 Log in formato asciicast (o testo con timestamp), cifrati nel vault o su file con policy per

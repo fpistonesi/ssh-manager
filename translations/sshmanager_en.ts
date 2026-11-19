@@ -334,6 +334,86 @@
             <source>Controlla la riga %1 dei tunnel: porte e host remoto sono obbligatori.</source>
             <translation>Check tunnel row %1: ports and remote host are required.</translation>
         </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Tunnel (port forwarding)</source>
+            <translation>Tunnels (port forwarding)</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Tipo</source>
+            <translation>Type</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>&lt;b&gt;Locale (-L)&lt;/b&gt;: apre la porta locale e la inoltra a host:porta remoti, raggiunti dal server. &lt;b&gt;Remoto (-R)&lt;/b&gt;: apre la porta remota sul server (host remoto = indirizzo di ascolto, vuoto per il default) e la inoltra a indirizzo:porta locali. &lt;b&gt;Dinamico (-D)&lt;/b&gt;: proxy SOCKS sulla porta locale.</source>
+            <translation>&lt;b&gt;Local (-L)&lt;/b&gt;: opens the local port and forwards it to the remote host:port, reached from the server. &lt;b&gt;Remote (-R)&lt;/b&gt;: opens the remote port on the server (remote host = listen address, empty for the default) and forwards it to the local address:port. &lt;b&gt;Dynamic (-D)&lt;/b&gt;: SOCKS proxy on the local port.</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Locale (-L)</source>
+            <translation>Local (-L)</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Remoto (-R)</source>
+            <translation>Remote (-R)</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Dinamico (-D)</source>
+            <translation>Dynamic (-D)</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Indirizzo e porta su cui ascoltare su questo computer</source>
+            <translation>Address and port to listen on, on this computer</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Destinazione raggiunta dal server</source>
+            <translation>Destination reached from the server</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Destinazione raggiunta da questo computer</source>
+            <translation>Destination reached from this computer</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Indirizzo e porta su cui ascoltare sul server (indirizzo vuoto = default del server)</source>
+            <translation>Address and port to listen on, on the server (empty address = server default)</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Indirizzo e porta del proxy SOCKS su questo computer</source>
+            <translation>Address and port of the SOCKS proxy on this computer</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Non usato dal proxy SOCKS</source>
+            <translation>Not used by the SOCKS proxy</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>porte e host remoto sono obbligatori</source>
+            <translation>ports and remote host are required</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>porta locale e porta remota sono obbligatorie</source>
+            <translation>local and remote port are required</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>la porta locale è obbligatoria</source>
+            <translation>the local port is required</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Controlla la riga %1 dei tunnel: %2.</source>
+            <translation>Check tunnel row %1: %2.</translation>
+        </message>
     </context>
     <context>
         <name>FileTransferDialog</name>
@@ -1533,6 +1613,146 @@ Sessions already open will stay active. Continue?</translation>
             <source>&lt;h3&gt;SSH Manager&lt;/h3&gt;&lt;p&gt;Gestore di sessioni SSH con finestre MDI, costruito con Qt %1 e QTermWidget.&lt;/p&gt;&lt;p&gt;Connessioni e chiavi private sono raccolte in un database cifrato:&lt;br&gt;&lt;code&gt;%2&lt;/code&gt;&lt;br&gt;protetto da master password (AES-256-GCM, chiave PBKDF2). Il blocco automatico è impostabile dal menu Sicurezza.&lt;/p&gt;&lt;p&gt;Le sessioni usano il client OpenSSH di sistema: chiavi, agent e configurazione standard funzionano come da terminale.&lt;/p&gt;</source>
             <translation>&lt;h3&gt;SSH Manager&lt;/h3&gt;&lt;p&gt;SSH session manager with MDI windows, built with Qt %1 and QTermWidget.&lt;/p&gt;&lt;p&gt;Connections and private keys are stored in an encrypted database:&lt;br&gt;&lt;code&gt;%2&lt;/code&gt;&lt;br&gt;protected by a master password (AES-256-GCM, PBKDF2 key). Auto-lock can be set from the Security menu.&lt;/p&gt;&lt;p&gt;Sessions use the system OpenSSH client: keys, agent and standard configuration work as in a terminal.&lt;/p&gt;</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Avvia tunnel in background</source>
+            <translation>Start tunnels in background</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Avvia tunnel</source>
+            <translation>Start tunnels</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Avvia i tunnel della connessione selezionata senza aprire un terminale, con riconnessione automatica</source>
+            <translation>Start the tunnels of the selected connection without opening a terminal, reconnecting automatically</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tipo</source>
+            <translation>Type</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Connessione</source>
+            <translation>Connection</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riavvia</source>
+            <translation>Restart</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ferma tunnel di %1</source>
+            <translation>Stop tunnels of %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Copia messaggio di errore</source>
+            <translation>Copy error message</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Copia log di ssh</source>
+            <translation>Copy ssh log</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Locale: porta su questo computer inoltrata a una destinazione raggiunta dal server</source>
+            <translation>Local: port on this computer forwarded to a destination reached from the server</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Remoto: porta sul server inoltrata a una destinazione raggiunta da questo computer</source>
+            <translation>Remote: port on the server forwarded to a destination reached from this computer</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>server %1</source>
+            <translation>server %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Dinamico: proxy SOCKS su questo computer</source>
+            <translation>Dynamic: SOCKS proxy on this computer</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>SOCKS</source>
+            <translation>SOCKS</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tunnel in background, senza terminale</source>
+            <translation>Background tunnels, without a terminal</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tunnel della sessione %1</source>
+            <translation>Tunnels of session %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>La porta è sul server: in una sessione con terminale lo stato non è verificabile. Avvia i tunnel in background per averne la conferma.</source>
+            <translation>The port is on the server: in a terminal session its state cannot be checked. Start the tunnels in background to get it confirmed.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>in avvio</source>
+            <translation>starting</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Connessione e autenticazione in corso</source>
+            <translation>Connecting and authenticating</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>in ascolto sul server</source>
+            <translation>listening on the server</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Inoltro confermato da ssh</source>
+            <translation>Forwarding confirmed by ssh</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>riconnessione tra %1 s</source>
+            <translation>reconnecting in %1 s</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>errore</source>
+            <translation>error</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>fermato</source>
+            <translation>stopped</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>I tunnel di %1 sono già attivi</source>
+            <translation>The tunnels of %1 are already running</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Impossibile avviare i tunnel</source>
+            <translation>Cannot start the tunnels</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tunnel di %1 avviati in background</source>
+            <translation>Tunnels of %1 started in background</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tunnel di %1 fermati</source>
+            <translation>Tunnels of %1 stopped</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -1921,6 +2141,24 @@ Sessions already open will stay active. Continue?</translation>
             <location filename="../src/terminaldialog.cpp" line="60" />
             <source>Barra</source>
             <translation>Bar</translation>
+        </message>
+    </context>
+    <context>
+        <name>TunnelService</name>
+        <message>
+            <location filename="../src/tunnelservice.cpp" line="0" />
+            <source>Il client &quot;ssh&quot; non è stato trovato in %1.</source>
+            <translation>The &quot;ssh&quot; client was not found in %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/tunnelservice.cpp" line="0" />
+            <source>Impossibile avviare %1.</source>
+            <translation>Cannot start %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/tunnelservice.cpp" line="0" />
+            <source>La connessione si è chiusa</source>
+            <translation>The connection was closed</translation>
         </message>
     </context>
 </TS>

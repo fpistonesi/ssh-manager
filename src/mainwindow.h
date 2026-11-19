@@ -20,6 +20,7 @@ class QToolButton;
 class QTreeWidget;
 class QTreeWidgetItem;
 class SessionView;
+class TunnelService;
 struct SshPlan;
 
 class MainWindow : public QMainWindow {
@@ -92,6 +93,11 @@ private:
     void rebuildSessionList();
     void rebuildTunnelList();
     void refreshTunnelStatus();
+    SessionView *tunnelRowSession(QTreeWidgetItem *item) const;
+    TunnelService *tunnelRowService(QTreeWidgetItem *item) const;
+    TunnelService *tunnelServiceFor(const QString &connectionId) const;
+    void startTunnelService(const QString &id);
+    void stopTunnelService(TunnelService *service);
     void highlightActiveSession();
     void activateSession(SessionView *session);
 
@@ -110,6 +116,8 @@ private:
     QDockWidget *tunnelDock_ = nullptr;
     QTreeWidget *tunnelList_ = nullptr;
     QTimer *tunnelTimer_ = nullptr;
+    QList<TunnelService *> tunnelServices_;
+    QAction *startTunnelsAction_ = nullptr;
     QLineEdit *filter_ = nullptr;
     QToolButton *filterButton_ = nullptr;
     QIcon filterIcon_;

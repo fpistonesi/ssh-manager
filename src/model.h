@@ -20,7 +20,18 @@ struct TerminalProfile {
     bool blinkCursor = false;
 };
 
+// Port forwarding kinds. The fields keep their "local side / remote side"
+// meaning for every kind:
+//  - Local   (-L): listen on localAddress:localPort, connect to
+//                  remoteHost:remotePort from the server;
+//  - Remote  (-R): listen on the server at [remoteHost:]remotePort (remoteHost
+//                  is the bind address there), connect to
+//                  localAddress:localPort from this machine;
+//  - Dynamic (-D): SOCKS proxy on localAddress:localPort; remote fields unused.
+enum class TunnelType { Local, Remote, Dynamic };
+
 struct TunnelConfig {
+    TunnelType type = TunnelType::Local;
     QString localAddress = QStringLiteral("127.0.0.1");
     quint16 localPort = 8080;
     QString remoteHost = QStringLiteral("127.0.0.1");

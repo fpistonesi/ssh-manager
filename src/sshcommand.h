@@ -33,6 +33,10 @@ struct SftpPlan {
 // jump host of that jump host, and so on.
 SshPlan buildSshPlan(const Connection &connection, const QVector<Connection> &jumpChain,
                      const QString &runtimeDir);
+// Background tunnels only: "ssh -N" with ExitOnForwardFailure, no terminal.
+// Fails when the connection has no enabled tunnel.
+SshPlan buildTunnelPlan(const Connection &connection, const QVector<Connection> &jumpChain,
+                        const QString &runtimeDir);
 SftpPlan buildSftpPlan(const Connection &connection, const QVector<Connection> &jumpChain,
                        const QString &runtimeDir);
 

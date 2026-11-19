@@ -157,24 +157,52 @@ QString hopCommand(const QString &ssh, const Connection &hop, const QString &nes
 #endif
 }
 
-QString tunnelSpec(const TunnelConfig &tunnel)
+QString bracketHost(const QString &host)
 {
-    QString spec;
-    const QString address = tunnel.localAddress.trimmed();
-    if (!address.isEmpty()) {
-        if (address.contains(QLatin1Char(':')))
-            spec += QLatin1Char('[') + address + QLatin1Char(']');
-        else
-            spec += address;
-        spec += QLatin1Char(':');
+    return host.contains(QLatin1Char(':')) ? QLatin1Char('[') + host + QLatin1Char(']') : host;
+}
+
+// "[bind:]port" with an optional bind address.
+QString bindSpec(const QString &address, quint16 port)
+{
+    const QString trimmed = address.trimmed();
+    return (trimmed.isEmpty() ? QString() : bracketHost(trimmed) + QLatin1Char(':'))
+           + QString::number(port);
+}
+
+// Appends the -L/-R/-D option for one tunnel, or explains what is missing.
+bool appendTunnel(const TunnelConfig &tunnel, const QString &connectionName, QStringList *args,
+                  QString *error)
+{
+    const QString remoteHost = tunnel.remoteHost.trimmed();
+    QString localHost = tunnel.localAddress.trimmed();
+
+    switch (tunnel.type) {
+    case TunnelType::Local:
+        if (tunnel.localPort == 0 || tunnel.remotePort == 0 || remoteHost.isEmpty())
+            break;
+        *args << QStringLiteral("-L")
+              << bindSpec(localHost, tunnel.localPort) + QLatin1Char(':') + bracketHost(remoteHost)
+                     + QLatin1Char(':') + QString::number(tunnel.remotePort);
+        return true;
+    case TunnelType::Remote:
+        // Listen on the server, connect to localAddress:localPort from here.
+        if (tunnel.localPort == 0 || tunnel.remotePort == 0)
+            break;
+        if (localHost.isEmpty())
+            localHost = QStringLiteral("localhost");
+        *args << QStringLiteral("-R")
+              << bindSpec(remoteHost, tunnel.remotePort) + QLatin1Char(':') + bracketHost(localHost)
+                     + QLatin1Char(':') + QString::number(tunnel.localPort);
+        return true;
+    case TunnelType::Dynamic:
+        if (tunnel.localPort == 0)
+            break;
+        *args << QStringLiteral("-D") << bindSpec(localHost, tunnel.localPort);
+        return true;
     }
-    spec += QString::number(tunnel.localPort) + QLatin1Char(':');
-    if (tunnel.remoteHost.contains(QLatin1Char(':')))
-        spec += QLatin1Char('[') + tunnel.remoteHost + QLatin1Char(']');
-    else
-        spec += tunnel.remoteHost;
-    spec += QLatin1Char(':') + QString::number(tunnel.remotePort);
-    return spec;
+    *error = QStringLiteral("Tunnel incompleto: controlla porte e host di \"%1\".").arg(connectionName);
+    return false;
 }
 
 bool writePrivateFile(const QString &path, const QByteArray &contents)
@@ -418,14 +446,27 @@ SshPlan buildQuickSshPlan(const QString &user, const QString &host, quint16 port
     return plan;
 }
 
-SshPlan buildSshPlan(const Connection &connection, const QVector<Connection> &jumpChain,
-                     const QString &runtimeDir)
+static SshPlan buildPlan(const Connection &connection, const QVector<Connection> &jumpChain,
+                         const QString &runtimeDir, bool tunnelsOnly)
 {
     SshPlan plan;
     const QString ssh = sshExecutable();
 
     if (!validTargets(connection, jumpChain, &plan.error))
         return plan;
+
+    // Validate the tunnels before any credential touches the disk.
+    QStringList tunnelArgs;
+    for (const TunnelConfig &tunnel : connection.tunnels) {
+        if (tunnel.enabled
+            && !appendTunnel(tunnel, connection.displayName(), &tunnelArgs, &plan.error))
+            return plan;
+    }
+    if (tunnelsOnly && tunnelArgs.isEmpty()) {
+        plan.error = QStringLiteral("\"%1\" non ha tunnel attivi da avviare.")
+                         .arg(connection.displayName());
+        return plan;
+    }
 
     Connection effective = connection;
     QVector<Connection> hops = jumpChain;
@@ -438,18 +479,13 @@ SshPlan buildSshPlan(const Connection &connection, const QVector<Connection> &ju
     plan.program = ssh;
     plan.args = commonOptions();
     plan.args << authOptions(effective);
-
-    for (const TunnelConfig &tunnel : effective.tunnels) {
-        if (!tunnel.enabled)
-            continue;
-        if (tunnel.localPort == 0 || tunnel.remotePort == 0
-            || tunnel.remoteHost.trimmed().isEmpty()) {
-            plan.error = QStringLiteral("Tunnel incompleto: controlla porte e host remoto di \"%1\".")
-                             .arg(effective.displayName());
-            return plan;
-        }
-        plan.args << QStringLiteral("-L") << tunnelSpec(tunnel);
+    if (tunnelsOnly) {
+        // No remote command and no terminal; exit (and get restarted) when a
+        // forward cannot be set up instead of running half-broken.
+        plan.args << QStringLiteral("-N") << QStringLiteral("-T")
+                  << QStringLiteral("-o") << QStringLiteral("ExitOnForwardFailure=yes");
     }
+    plan.args << tunnelArgs;
 
     if (!hops.isEmpty())
         plan.args << QStringLiteral("-o") << QStringLiteral("ProxyCommand=") + proxyOption(ssh, hops);
@@ -458,11 +494,24 @@ SshPlan buildSshPlan(const Connection &connection, const QVector<Connection> &ju
     plan.args << effective.user + QLatin1Char('@') + effective.host;
 
     plan.askpassFile = askpassFile;
-    plan.environment << QStringLiteral("TERM=xterm-256color");
+    if (!tunnelsOnly)
+        plan.environment << QStringLiteral("TERM=xterm-256color");
     plan.environment << askpassEnvironment(askpassFile);
 
     plan.valid = true;
     return plan;
+}
+
+SshPlan buildSshPlan(const Connection &connection, const QVector<Connection> &jumpChain,
+                     const QString &runtimeDir)
+{
+    return buildPlan(connection, jumpChain, runtimeDir, false);
+}
+
+SshPlan buildTunnelPlan(const Connection &connection, const QVector<Connection> &jumpChain,
+                        const QString &runtimeDir)
+{
+    return buildPlan(connection, jumpChain, runtimeDir, true);
 }
 
 SftpPlan buildSftpPlan(const Connection &connection, const QVector<Connection> &jumpChain,

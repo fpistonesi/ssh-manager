@@ -10,6 +10,7 @@
 #include "sshcommand.h"
 #include "terminaldialog.h"
 #include "tunnelprobe.h"
+#include "tunnelservice.h"
 
 #include <QAction>
 #include <QActionGroup>
@@ -62,6 +63,28 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+
+namespace {
+
+// Tunnel panel layout and the item data roles of its rows.
+enum TunnelColumn {
+    TunnelTypeColumn,
+    TunnelLocalColumn,
+    TunnelRemoteColumn,
+    TunnelConnectionColumn,
+    TunnelStateColumn,
+    TunnelColumnCount
+};
+enum TunnelRole {
+    TunnelOwnerRole = Qt::UserRole, // SessionView* or TunnelService*
+    TunnelKindRole,                 // TunnelFromSession / TunnelFromService
+    TunnelTypeRole,                 // TunnelType
+    TunnelPortRole,                 // local port
+    TunnelAddressRole,              // "host:port" shown in the Local column
+};
+enum TunnelOrigin { TunnelFromSession, TunnelFromService };
+
+} // namespace
 
 namespace {
 
@@ -386,6 +409,14 @@ void MainWindow::createActions()
     cascadeAction_->setIconText(tr("Sovrapponi"));
     connect(cascadeAction_, &QAction::triggered, this, [this] { mdi_->cascadeSubWindows(); });
 
+    startTunnelsAction_ = new QAction(tr("Avvia tunnel in background"), this);
+    startTunnelsAction_->setIconText(tr("Avvia tunnel"));
+    startTunnelsAction_->setToolTip(
+        tr("Avvia i tunnel della connessione selezionata senza aprire un terminale, "
+           "con riconnessione automatica"));
+    connect(startTunnelsAction_, &QAction::triggered, this,
+            [this] { startTunnelService(selectedId()); });
+
     tabbedViewAction_ = new QAction(tr("Vista a schede"), this);
     tabbedViewAction_->setIconText(tr("Schede"));
     tabbedViewAction_->setToolTip(tr("Mostra le sessioni come schede invece che come finestre"));
@@ -466,6 +497,7 @@ void MainWindow::createActions()
     terminalAction_->setIcon(
         themed(QStringLiteral("preferences-desktop-font"), QStyle::SP_FileDialogDetailedView));
     transferAction_->setIcon(themed(QStringLiteral("folder-remote"), QStyle::SP_DriveNetIcon));
+    startTunnelsAction_->setIcon(themed(QStringLiteral("network-connect"), QStyle::SP_DriveNetIcon));
     favoriteAction_->setIcon(themed(QStringLiteral("starred"), QStyle::SP_DialogApplyButton));
     favoritesOnlyAction_->setIcon(
         themed(QStringLiteral("starred"), QStyle::SP_DialogApplyButton));
@@ -542,6 +574,7 @@ void MainWindow::createActions()
         importAction_,           backupAction_,         quitAction_,
         broadcastAction_,        includeAction_,        terminalAction_,
         transferAction_,         favoriteAction_,       favoritesOnlyAction_,
+        startTunnelsAction_,
         closeSessionAction_,     closeAllAction_,
         tileAction_,             tileVerticalAction_,
         tileHorizontalAction_,   gridAction_,           cascadeAction_,
@@ -700,7 +733,8 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
                       tabs),
             makeGroup(tr("Sessione"),
                       {makeButton(quickAction_, tabs), makeButton(connectAction_, tabs),
-                       makeButton(localTerminalAction_, tabs)},
+                       makeButton(localTerminalAction_, tabs),
+                       makeButton(startTunnelsAction_, tabs)},
                       tabs)});
 
     addTab(tr("Archivio"),
@@ -999,6 +1033,8 @@ void MainWindow::createDocks()
             menu.addAction(deleteAction_);
         } else {
             menu.addAction(connectAction_);
+            if (startTunnelsAction_->isEnabled())
+                menu.addAction(startTunnelsAction_);
             menu.addAction(transferAction_);
             menu.addAction(favoriteAction_);
             menu.addAction(editAction_);
@@ -1067,20 +1103,22 @@ void MainWindow::createDocks()
         }
     });
 
-    // Tunnels of the open sessions, in a tab next to "Sessioni".
+    // Tunnels of the open sessions and of the background services, in a tab
+    // next to "Sessioni".
     tunnelDock_ = new QDockWidget(tr("Tunnel"), this);
     tunnelDock_->setObjectName(QStringLiteral("tunnelsDock"));
     tunnelDock_->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea
                                  | Qt::BottomDockWidgetArea);
 
     tunnelList_ = new QTreeWidget(tunnelDock_);
-    tunnelList_->setColumnCount(4);
-    tunnelList_->setHeaderLabels({tr("Locale"), tr("Remoto"), tr("Sessione"), tr("Stato")});
+    tunnelList_->setColumnCount(TunnelColumnCount);
+    tunnelList_->setHeaderLabels(
+        {tr("Tipo"), tr("Locale"), tr("Remoto"), tr("Connessione"), tr("Stato")});
     tunnelList_->setRootIsDecorated(false);
     tunnelList_->setAlternatingRowColors(true);
     tunnelList_->setUniformRowHeights(true);
     tunnelList_->setContextMenuPolicy(Qt::CustomContextMenu);
-    setupResizableHeader(tunnelList_, QStringLiteral("tunnels"), 120);
+    setupResizableHeader(tunnelList_, QStringLiteral("tunnelList"), 36);
     tunnelDock_->setWidget(tunnelList_);
     tunnelDock_->toggleViewAction()->setIcon(
         QIcon::fromTheme(QStringLiteral("network-wired"),
@@ -1089,40 +1127,84 @@ void MainWindow::createDocks()
     tabifyDockWidget(sessionDock_, tunnelDock_);
     sessionDock_->raise();
 
-    const auto tunnelSession = [](QTreeWidgetItem *item) {
-        return item ? reinterpret_cast<SessionView *>(item->data(0, Qt::UserRole).toULongLong())
-                    : nullptr;
-    };
-    connect(tunnelList_, &QTreeWidget::itemActivated, this,
-            [this, tunnelSession](QTreeWidgetItem *item, int) {
-                if (!locked_)
-                    activateSession(tunnelSession(item));
-            });
-    connect(tunnelList_, &QTreeWidget::customContextMenuRequested, this,
-            [this, tunnelSession](const QPoint &pos) {
-                QTreeWidgetItem *item = tunnelList_->itemAt(pos);
-                SessionView *session = tunnelSession(item);
-                if (!session || locked_)
-                    return;
-                const QString address = item->data(0, Qt::UserRole + 2).toString();
+    connect(tunnelList_, &QTreeWidget::itemActivated, this, [this](QTreeWidgetItem *item, int) {
+        if (!item)
+            return;
+        if (SessionView *session = tunnelRowSession(item)) {
+            if (!locked_)
+                activateSession(session);
+        } else if (TunnelService *service = tunnelRowService(item)) {
+            // Double click on a dropped service: reconnect now.
+            if (service->state() == TunnelService::State::Retrying
+                || service->state() == TunnelService::State::Failed)
+                service->restart();
+        }
+    });
+    connect(tunnelList_, &QTreeWidget::customContextMenuRequested, this, [this](const QPoint &pos) {
+        QTreeWidgetItem *item = tunnelList_->itemAt(pos);
+        if (!item)
+            return;
+        SessionView *session = tunnelRowSession(item);
+        TunnelService *service = tunnelRowService(item);
+        if (!session && !service)
+            return;
+        const auto type = static_cast<TunnelType>(item->data(0, TunnelTypeRole).toInt());
+        const QString address = item->data(0, TunnelAddressRole).toString();
 
-                QMenu menu(this);
-                QAction *activate = menu.addAction(tr("Vai alla sessione"));
-                QAction *copy = menu.addAction(tr("Copia indirizzo locale"));
-                QAction *browse = menu.addAction(tr("Apri nel browser"));
-                QAction *chosen = menu.exec(tunnelList_->viewport()->mapToGlobal(pos));
-                if (chosen == activate)
-                    activateSession(session);
-                else if (chosen == copy)
-                    QGuiApplication::clipboard()->setText(address);
-                else if (chosen == browse)
-                    QDesktopServices::openUrl(QUrl(QStringLiteral("http://") + address));
-            });
+        QMenu menu(this);
+        QAction *activate = nullptr;
+        QAction *restart = nullptr;
+        QAction *stopService = nullptr;
+        QAction *copyError = nullptr;
+        QAction *copyLog = nullptr;
+        if (session) {
+            if (locked_)
+                return;
+            activate = menu.addAction(tr("Vai alla sessione"));
+        } else {
+            restart = menu.addAction(tr("Riavvia"));
+            stopService = menu.addAction(tr("Ferma tunnel di %1").arg(service->connection().displayName()));
+            if (!service->lastError().isEmpty())
+                copyError = menu.addAction(tr("Copia messaggio di errore"));
+            copyLog = menu.addAction(tr("Copia log di ssh"));
+        }
+        QAction *copy = nullptr;
+        QAction *browse = nullptr;
+        if (type != TunnelType::Remote) {
+            menu.addSeparator();
+            copy = menu.addAction(tr("Copia indirizzo locale"));
+            if (type == TunnelType::Local)
+                browse = menu.addAction(tr("Apri nel browser"));
+        }
 
-    // The listening state changes on its own (authentication, ssh exiting):
-    // poll the socket table while the panel is visible.
+        QAction *chosen = menu.exec(tunnelList_->viewport()->mapToGlobal(pos));
+        if (!chosen)
+            return;
+        // The menu loop may have let the service or session go away.
+        if (session && !sessions_.contains(session))
+            return;
+        if (service && !tunnelServices_.contains(service))
+            return;
+        if (chosen == activate)
+            activateSession(session);
+        else if (chosen == restart)
+            service->restart();
+        else if (chosen == stopService)
+            stopTunnelService(service);
+        else if (chosen == copyError)
+            QGuiApplication::clipboard()->setText(service->lastError());
+        else if (chosen == copyLog)
+            QGuiApplication::clipboard()->setText(service->log());
+        else if (chosen == copy)
+            QGuiApplication::clipboard()->setText(address);
+        else if (chosen == browse)
+            QDesktopServices::openUrl(QUrl(QStringLiteral("http://") + address));
+    });
+
+    // The listening state changes on its own (authentication, ssh exiting)
+    // and services count down to their next attempt: refresh while visible.
     tunnelTimer_ = new QTimer(this);
-    tunnelTimer_->setInterval(2000);
+    tunnelTimer_->setInterval(1000);
     connect(tunnelTimer_, &QTimer::timeout, this, &MainWindow::refreshTunnelStatus);
     connect(tunnelDock_, &QDockWidget::visibilityChanged, this, [this](bool visible) {
         if (visible) {
@@ -1134,44 +1216,104 @@ void MainWindow::createDocks()
     });
 }
 
+SessionView *MainWindow::tunnelRowSession(QTreeWidgetItem *item) const
+{
+    if (!item || item->data(0, TunnelKindRole).toInt() != TunnelFromSession)
+        return nullptr;
+    auto *session =
+        reinterpret_cast<SessionView *>(item->data(0, TunnelOwnerRole).toULongLong());
+    return sessions_.contains(session) ? session : nullptr;
+}
+
+TunnelService *MainWindow::tunnelRowService(QTreeWidgetItem *item) const
+{
+    if (!item || item->data(0, TunnelKindRole).toInt() != TunnelFromService)
+        return nullptr;
+    auto *service =
+        reinterpret_cast<TunnelService *>(item->data(0, TunnelOwnerRole).toULongLong());
+    return tunnelServices_.contains(service) ? service : nullptr;
+}
+
 void MainWindow::rebuildTunnelList()
 {
     if (!tunnelList_)
         return;
 
-    tunnelList_->clear();
-    for (SessionView *session : sessions_) {
-        const Connection &connection = session->connection();
+    const auto hostPort = [](QString host, quint16 port, const QString &fallback) {
+        host = host.trimmed();
+        if (host.isEmpty())
+            host = fallback;
+        if (host.contains(QLatin1Char(':')))
+            host = QLatin1Char('[') + host + QLatin1Char(']');
+        return host.isEmpty() ? QString::number(port) : host + QLatin1Char(':') + QString::number(port);
+    };
+
+    const QIcon sessionIcon = style()->standardIcon(QStyle::SP_ComputerIcon);
+    const QIcon serviceIcon = QIcon::fromTheme(QStringLiteral("network-server"),
+                                               style()->standardIcon(QStyle::SP_DriveNetIcon));
+
+    const auto addRows = [&](const Connection &connection, int kind, quintptr owner,
+                             const QString &originTip) {
         for (const TunnelConfig &tunnel : connection.tunnels) {
             if (!tunnel.enabled)
                 continue;
-            QString host = tunnel.localAddress.trimmed();
-            if (host.isEmpty())
-                host = QStringLiteral("localhost");
-            if (host.contains(QLatin1Char(':')))
-                host = QLatin1Char('[') + host + QLatin1Char(']');
-            const QString local = host + QLatin1Char(':') + QString::number(tunnel.localPort);
-            QString remoteHost = tunnel.remoteHost.trimmed();
-            if (remoteHost.contains(QLatin1Char(':')))
-                remoteHost = QLatin1Char('[') + remoteHost + QLatin1Char(']');
-            const QString remote = remoteHost + QLatin1Char(':') + QString::number(tunnel.remotePort);
+            QString type;
+            QString typeTip;
+            QString local;
+            QString remote;
+            switch (tunnel.type) {
+            case TunnelType::Local:
+                type = QStringLiteral("-L");
+                typeTip = tr("Locale: porta su questo computer inoltrata a una destinazione "
+                             "raggiunta dal server");
+                local = hostPort(tunnel.localAddress, tunnel.localPort, QStringLiteral("localhost"));
+                remote = hostPort(tunnel.remoteHost, tunnel.remotePort, QString());
+                break;
+            case TunnelType::Remote:
+                type = QStringLiteral("-R");
+                typeTip = tr("Remoto: porta sul server inoltrata a una destinazione raggiunta da "
+                             "questo computer");
+                local = hostPort(tunnel.localAddress, tunnel.localPort, QStringLiteral("localhost"));
+                remote = tr("server %1").arg(hostPort(tunnel.remoteHost, tunnel.remotePort, QString()));
+                break;
+            case TunnelType::Dynamic:
+                type = QStringLiteral("-D");
+                typeTip = tr("Dinamico: proxy SOCKS su questo computer");
+                local = hostPort(tunnel.localAddress, tunnel.localPort, QStringLiteral("localhost"));
+                remote = tr("SOCKS");
+                break;
+            }
 
             auto *item = new QTreeWidgetItem(tunnelList_);
-            item->setText(0, local);
-            item->setText(1, remote);
-            item->setText(2, connection.displayName());
-            item->setToolTip(0, tr("%1 → %2 tramite %3").arg(local, remote, connection.target()));
-            item->setToolTip(2, session->title());
-            item->setData(0, Qt::UserRole,
-                          QVariant::fromValue<qulonglong>(reinterpret_cast<quintptr>(session)));
-            item->setData(0, Qt::UserRole + 1, int(tunnel.localPort));
-            item->setData(0, Qt::UserRole + 2, local);
+            item->setText(TunnelTypeColumn, type);
+            item->setToolTip(TunnelTypeColumn, typeTip);
+            item->setText(TunnelLocalColumn, local);
+            item->setText(TunnelRemoteColumn, remote);
+            item->setToolTip(TunnelLocalColumn,
+                             tr("%1 → %2 tramite %3").arg(local, remote, connection.target()));
+            item->setText(TunnelConnectionColumn, connection.displayName());
+            item->setIcon(TunnelConnectionColumn,
+                          kind == TunnelFromService ? serviceIcon : sessionIcon);
+            item->setToolTip(TunnelConnectionColumn, originTip);
+            item->setData(0, TunnelOwnerRole, QVariant::fromValue<qulonglong>(owner));
+            item->setData(0, TunnelKindRole, kind);
+            item->setData(0, TunnelTypeRole, int(tunnel.type));
+            item->setData(0, TunnelPortRole, int(tunnel.localPort));
+            item->setData(0, TunnelAddressRole, local);
         }
-    }
+    };
+
+    tunnelList_->clear();
+    for (TunnelService *service : tunnelServices_)
+        addRows(service->connection(), TunnelFromService, reinterpret_cast<quintptr>(service),
+                tr("Tunnel in background, senza terminale"));
+    for (SessionView *session : sessions_)
+        addRows(session->connection(), TunnelFromSession, reinterpret_cast<quintptr>(session),
+                tr("Tunnel della sessione %1").arg(session->title()));
+
     refreshTunnelStatus();
-    tunnelDock_->setWindowTitle(tunnelList_->topLevelItemCount() > 0
-                                    ? tr("Tunnel (%1)").arg(tunnelList_->topLevelItemCount())
-                                    : tr("Tunnel"));
+    const int count = tunnelList_->topLevelItemCount();
+    tunnelDock_->setWindowTitle(count > 0 ? tr("Tunnel (%1)").arg(count) : tr("Tunnel"));
 }
 
 void MainWindow::refreshTunnelStatus()
@@ -1184,42 +1326,158 @@ void MainWindow::refreshTunnelStatus()
     bool supported = true;
     const QColor good(QStringLiteral("#3fb950"));
     const QColor waiting(QStringLiteral("#d29922"));
+    const QColor failed(QStringLiteral("#f85149"));
+    const QColor muted = palette().color(QPalette::PlaceholderText);
+
+    // Local and SOCKS forwards are checked in the socket table; a remote
+    // forward listens on the server and only ssh can confirm it.
+    const auto listening = [&](qint64 pid, TunnelType type, quint16 port, QString *state,
+                               QString *tip, QColor *color) {
+        if (type == TunnelType::Remote)
+            return false;
+        if (!portsByPid.contains(pid))
+            portsByPid.insert(pid, tunnelprobe::listeningPorts(pid, &supported));
+        if (!supported)
+            return false;
+        if (portsByPid.value(pid).contains(port)) {
+            *state = tr("in ascolto");
+            *tip = tr("La porta locale è aperta da ssh");
+            *color = good;
+        } else {
+            *state = tr("in attesa");
+            *tip = tr("ssh non ha (ancora) aperto la porta: autenticazione in corso, "
+                      "oppure porta già occupata da un altro programma");
+            *color = waiting;
+        }
+        return true;
+    };
 
     for (int i = 0; i < tunnelList_->topLevelItemCount(); ++i) {
         QTreeWidgetItem *item = tunnelList_->topLevelItem(i);
-        auto *session = reinterpret_cast<SessionView *>(item->data(0, Qt::UserRole).toULongLong());
-        if (!sessions_.contains(session))
-            continue;
-        const auto port = quint16(item->data(0, Qt::UserRole + 1).toInt());
-        const qint64 pid = session->isFinished() ? 0 : session->terminal()->getShellPID();
+        const auto type = static_cast<TunnelType>(item->data(0, TunnelTypeRole).toInt());
+        const auto port = quint16(item->data(0, TunnelPortRole).toInt());
 
         QString state;
         QString tip;
-        QColor color = palette().color(QPalette::PlaceholderText);
-        if (pid <= 0) {
-            state = tr("chiuso");
-            tip = tr("La sessione è terminata");
-        } else {
-            if (!portsByPid.contains(pid))
-                portsByPid.insert(pid, tunnelprobe::listeningPorts(pid, &supported));
-            if (!supported) {
+        QColor color = muted;
+        if (SessionView *session = tunnelRowSession(item)) {
+            const qint64 pid = session->isFinished() ? 0 : session->terminal()->getShellPID();
+            if (pid <= 0) {
+                state = tr("chiuso");
+                tip = tr("La sessione è terminata");
+            } else if (!listening(pid, type, port, &state, &tip, &color)) {
                 state = tr("attivo");
+                tip = type == TunnelType::Remote
+                          ? tr("La porta è sul server: in una sessione con terminale lo stato "
+                               "non è verificabile. Avvia i tunnel in background per averne "
+                               "la conferma.")
+                          : QString();
                 color = palette().color(QPalette::Text);
-            } else if (portsByPid.value(pid).contains(port)) {
-                state = tr("in ascolto");
-                tip = tr("La porta locale è aperta da ssh");
-                color = good;
-            } else {
-                state = tr("in attesa");
-                tip = tr("ssh non ha (ancora) aperto la porta: autenticazione in corso, "
-                         "oppure porta già occupata da un altro programma");
-                color = waiting;
             }
+        } else if (TunnelService *service = tunnelRowService(item)) {
+            tip = service->lastError();
+            switch (service->state()) {
+            case TunnelService::State::Starting:
+                state = tr("in avvio");
+                tip = tr("Connessione e autenticazione in corso");
+                color = waiting;
+                break;
+            case TunnelService::State::Running:
+                if (!listening(service->processId(), type, port, &state, &tip, &color)) {
+                    state = type == TunnelType::Remote ? tr("in ascolto sul server") : tr("attivo");
+                    tip = tr("Inoltro confermato da ssh");
+                    color = good;
+                }
+                break;
+            case TunnelService::State::Retrying:
+                state = tr("riconnessione tra %1 s").arg(service->secondsToRetry());
+                color = waiting;
+                break;
+            case TunnelService::State::Failed:
+                state = tr("errore");
+                color = failed;
+                break;
+            case TunnelService::State::Stopped:
+                state = tr("fermato");
+                break;
+            }
+        } else {
+            continue;
         }
-        item->setText(3, state);
-        item->setToolTip(3, tip);
-        item->setForeground(3, color);
+        item->setText(TunnelStateColumn, state);
+        item->setToolTip(TunnelStateColumn, tip);
+        item->setForeground(TunnelStateColumn, color);
     }
+}
+
+TunnelService *MainWindow::tunnelServiceFor(const QString &connectionId) const
+{
+    for (TunnelService *service : tunnelServices_) {
+        if (service->connection().id == connectionId)
+            return service;
+    }
+    return nullptr;
+}
+
+void MainWindow::startTunnelService(const QString &id)
+{
+    if (locked_ || id.isEmpty())
+        return;
+
+    // One background service per connection: start again only a dead one.
+    if (TunnelService *existing = tunnelServiceFor(id)) {
+        if (existing->state() == TunnelService::State::Starting
+            || existing->state() == TunnelService::State::Running) {
+            statusBar()->showMessage(tr("I tunnel di %1 sono già attivi")
+                                         .arg(existing->connection().displayName()),
+                                     5000);
+        } else {
+            existing->restart();
+        }
+        tunnelDock_->show();
+        tunnelDock_->raise();
+        return;
+    }
+
+    Connection effective;
+    QVector<Connection> chain;
+    if (!resolveConnection(id, &effective, &chain))
+        return;
+
+    const SshPlan plan = buildTunnelPlan(effective, chain, paths::runtimeDir());
+    effective.clearSensitive();
+    for (Connection &hop : chain)
+        hop.clearSensitive();
+
+    if (!plan.valid) {
+        for (const QString &path : plan.temporaryFiles)
+            QFile::remove(path);
+        QMessageBox::warning(this, tr("Impossibile avviare i tunnel"), plan.error);
+        return;
+    }
+
+    auto *service = new TunnelService(effective, plan, this);
+    tunnelServices_.append(service);
+    connect(service, &TunnelService::stateChanged, this, &MainWindow::refreshTunnelStatus);
+    service->start();
+
+    rebuildTunnelList();
+    tunnelDock_->show();
+    tunnelDock_->raise();
+    statusBar()->showMessage(
+        tr("Tunnel di %1 avviati in background").arg(effective.displayName()), 5000);
+}
+
+void MainWindow::stopTunnelService(TunnelService *service)
+{
+    if (!tunnelServices_.removeAll(service))
+        return;
+    const QString name = service->connection().displayName();
+    service->stop();
+    service->deleteLater(); // also deletes its key/askpass files
+    rebuildTunnelList();
+    updateNodeActions();
+    statusBar()->showMessage(tr("Tunnel di %1 fermati").arg(name), 5000);
 }
 
 void MainWindow::rebuildSessionList()
@@ -1633,6 +1891,12 @@ void MainWindow::updateNodeActions()
         const QSignalBlocker blocker(favoriteAction_);
         favoriteAction_->setChecked(isHost && node->conn.favorite);
     }
+    bool hasTunnels = false;
+    if (isHost) {
+        for (const TunnelConfig &tunnel : node->conn.tunnels)
+            hasTunnels = hasTunnels || tunnel.enabled;
+    }
+    startTunnelsAction_->setEnabled(hasTunnels);
     updateTransferAction();
 }
 
@@ -2572,6 +2836,12 @@ void MainWindow::setupResizableHeader(QTreeWidget *view, const QString &key, int
 void MainWindow::closeEvent(QCloseEvent *event)
 {
     persist();
+
+    // Background tunnels end with the application; their destructors kill
+    // ssh and delete the key/askpass files.
+    const QList<TunnelService *> services = tunnelServices_;
+    tunnelServices_.clear();
+    qDeleteAll(services);
 
     const auto windows = mdi_->subWindowList();
     for (QMdiSubWindow *sub : windows)

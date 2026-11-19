@@ -26,6 +26,11 @@ QByteArray decodeBytes(const QString &text)
 QJsonObject tunnelToJson(const TunnelConfig &t)
 {
     QJsonObject o;
+    // Absent in archives written before -R/-D support: those are all local.
+    if (t.type == TunnelType::Remote)
+        o[QStringLiteral("type")] = QStringLiteral("remote");
+    else if (t.type == TunnelType::Dynamic)
+        o[QStringLiteral("type")] = QStringLiteral("dynamic");
     o[QStringLiteral("localAddress")] = t.localAddress;
     o[QStringLiteral("localPort")] = t.localPort;
     o[QStringLiteral("remoteHost")] = t.remoteHost;
@@ -37,7 +42,12 @@ QJsonObject tunnelToJson(const TunnelConfig &t)
 TunnelConfig tunnelFromJson(const QJsonObject &o)
 {
     TunnelConfig t;
-    t.localAddress = o.value(QStringLiteral("localAddress")).toString(QStringLiteral("127.0.0.1"));
+    const QString type = o.value(QStringLiteral("type")).toString();
+    if (type == QLatin1String("remote"))
+        t.type = TunnelType::Remote;
+    else if (type == QLatin1String("dynamic"))
+        t.type = TunnelType::Dynamic;
+    t.localAddress =o.value(QStringLiteral("localAddress")).toString(QStringLiteral("127.0.0.1"));
     t.localPort = static_cast<quint16>(o.value(QStringLiteral("localPort")).toInt(8080));
     t.remoteHost = o.value(QStringLiteral("remoteHost")).toString(QStringLiteral("127.0.0.1"));
     t.remotePort = static_cast<quint16>(o.value(QStringLiteral("remotePort")).toInt(80));

@@ -31,6 +31,16 @@ protected:
     void accept() override;
 
 private:
+    enum TunnelColumn {
+        TunnelEnabledColumn,
+        TunnelTypeColumn,
+        TunnelLocalAddressColumn,
+        TunnelLocalPortColumn,
+        TunnelRemoteHostColumn,
+        TunnelRemotePortColumn,
+        TunnelColumnCount
+    };
+
     void populateFolders();
     void populateJumpHosts(const QString &excludeId);
     void updateAuthRows();
@@ -38,6 +48,8 @@ private:
     void updateTerminalSummary();
     void addTunnelRow(const TunnelConfig &tunnel);
     QVector<TunnelConfig> readTunnels() const;
+    TunnelType tunnelType(int row) const;
+    void updateTunnelRow(int row);
 
     const ConnectionStore &store_;
     QString connectionId_;
