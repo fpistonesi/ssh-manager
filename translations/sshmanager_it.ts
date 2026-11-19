@@ -429,6 +429,11 @@
             <source>Eseguito sul server all'apertura della sessione, poi si apre la shell interattiva. Puoi usare ${host}, ${user}, ${port} e ${name}.</source>
             <translation>Eseguito sul server all'apertura della sessione, poi si apre la shell interattiva. Puoi usare ${host}, ${user}, ${port} e ${name}.</translation>
         </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Livello principale</source>
+            <translation>Livello principale</translation>
+        </message>
     </context>
     <context>
         <name>FileTransferDialog</name>
@@ -2533,6 +2538,16 @@ Rimuovendo la chiave salvata, alla riconnessione verrà mostrato il nuovo finger
             <location filename="../src/mainwindow.cpp" line="0" />
             <source>Variabili</source>
             <translation>Variabili</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Livello principale</source>
+            <translation>Livello principale</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Posizione</source>
+            <translation>Posizione</translation>
         </message>
     </context>
     <context>

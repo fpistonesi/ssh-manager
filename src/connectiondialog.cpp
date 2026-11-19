@@ -310,7 +310,7 @@ void ConnectionDialog::populateFolders()
 {
     const QString current = folder_->currentData().toString();
     folder_->clear();
-    folder_->addItem(tr("Radice"), store_.root.id);
+    folder_->addItem(tr("Livello principale"), store_.root.id);
 
     std::function<void(const Node &, const QString &)> walk = [&](const Node &node,
                                                                  const QString &prefix) {

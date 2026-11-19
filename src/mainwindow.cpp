@@ -18,6 +18,10 @@
 #include "tunnelprobe.h"
 #include "tunnelservice.h"
 
+#include <QComboBox>
+#include <QDialogButtonBox>
+#include <QFormLayout>
+#include <QMouseEvent>
 #include <QPointer>
 #include <QPushButton>
 #include <QRegularExpression>
@@ -1072,8 +1076,17 @@ void MainWindow::createDocks()
         if (locked_)
             return;
         QTreeWidgetItem *item = tree_->itemAt(pos);
-        if (!item)
+        if (!item) {
+            // Empty area: actions at the top level.
+            tree_->clearSelection();
+            tree_->setCurrentItem(nullptr);
+            updateNodeActions();
+            QMenu menu(this);
+            menu.addAction(newConnectionAction_);
+            menu.addAction(newFolderAction_);
+            menu.exec(tree_->viewport()->mapToGlobal(pos));
             return;
+        }
         tree_->setCurrentItem(item);
         const Node *node = store_.findNode(item->data(0, Qt::UserRole).toString());
         if (!node)
@@ -3369,17 +3382,44 @@ void MainWindow::newFolder(const QString &parentId)
             targetParent = parent->id;
     }
 
-    bool ok = false;
-    const QString name = QInputDialog::getText(this, tr("Nuova cartella"), tr("Nome della cartella:"),
-                                               QLineEdit::Normal,
-                                               tr("Nuovo gruppo %1").arg(++unnamedCounter_), &ok);
-    if (!ok || name.trimmed().isEmpty())
+    // Name plus an explicit position: the selection only suggests the parent,
+    // so a top-level folder is one choice away whatever is selected.
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Nuova cartella"));
+    auto *form = new QFormLayout(&dialog);
+    auto *nameEdit = new QLineEdit(tr("Nuovo gruppo %1").arg(unnamedCounter_ + 1), &dialog);
+    nameEdit->selectAll();
+    nameEdit->setMinimumWidth(300);
+    auto *position = new QComboBox(&dialog);
+    position->addItem(style()->standardIcon(QStyle::SP_DirHomeIcon), tr("Livello principale"),
+                      store_.root.id);
+    std::function<void(const Node &, const QString &)> addFolders = [&](const Node &node,
+                                                                       const QString &prefix) {
+        for (const Node &child : node.children) {
+            if (child.kind != Node::Kind::Folder)
+                continue;
+            const QString label = prefix.isEmpty() ? child.name : prefix + QStringLiteral(" / ") + child.name;
+            position->addItem(style()->standardIcon(QStyle::SP_DirIcon), label, child.id);
+            addFolders(child, label);
+        }
+    };
+    addFolders(store_.root, QString());
+    position->setCurrentIndex(qMax(0, position->findData(targetParent)));
+    form->addRow(tr("Nome"), nameEdit);
+    form->addRow(tr("Posizione"), position);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    form->addRow(buttons);
+    if (dialog.exec() != QDialog::Accepted || nameEdit->text().trimmed().isEmpty())
         return;
+    ++unnamedCounter_;
+    targetParent = position->currentData().toString();
 
     Node folder;
     folder.kind = Node::Kind::Folder;
     folder.id = ConnectionStore::newId();
-    folder.name = name.trimmed();
+    folder.name = nameEdit->text().trimmed();
 
     Node *parent = store_.findFolder(targetParent);
     if (!parent)
@@ -3619,6 +3659,17 @@ void MainWindow::closeEvent(QCloseEvent *event)
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 {
+    // A click on the empty part of the connection tree drops the selection,
+    // so that "new folder/connection" go to the top level.
+    if (tree_ && watched == tree_->viewport() && event->type() == QEvent::MouseButtonPress) {
+        const auto *mouse = static_cast<QMouseEvent *>(event);
+        if (!tree_->itemAt(mouse->position().toPoint())) {
+            tree_->clearSelection();
+            tree_->setCurrentItem(nullptr);
+            updateNodeActions();
+        }
+    }
+
     if (!locked_) {
         switch (event->type()) {
         case QEvent::KeyPress:

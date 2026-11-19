@@ -429,6 +429,11 @@
             <source>Eseguito sul server all'apertura della sessione, poi si apre la shell interattiva. Puoi usare ${host}, ${user}, ${port} e ${name}.</source>
             <translation>Run on the server when the session opens, then the interactive shell starts. You can use ${host}, ${user}, ${port} and ${name}.</translation>
         </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Livello principale</source>
+            <translation>Top level</translation>
+        </message>
     </context>
     <context>
         <name>FileTransferDialog</name>
@@ -2533,6 +2538,16 @@ If you remove the saved key, the new fingerprint will be shown for confirmation 
             <location filename="../src/mainwindow.cpp" line="0" />
             <source>Variabili</source>
             <translation>Variables</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Livello principale</source>
+            <translation>Top level</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Posizione</source>
+            <translation>Location</translation>
         </message>
     </context>
     <context>
