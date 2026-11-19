@@ -1840,6 +1840,16 @@ Retrying in %2 s.</translation>
             <source>Chiudendo la finestra con tunnel in background attivi, l'app resta nella tray invece di fermarli</source>
             <translation>When the window is closed with background tunnels running, the app stays in the tray instead of stopping them</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Trasferisci file</source>
+            <translation>Transfer files</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Blocca l'archivio dopo un periodo di inattività</source>
+            <translation>Lock the archive after a period of inactivity</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>

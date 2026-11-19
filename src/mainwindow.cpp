@@ -352,7 +352,7 @@ void MainWindow::createActions()
     connect(terminalAction_, &QAction::triggered, this, &MainWindow::customizeActiveTerminal);
 
     transferAction_ = new QAction(tr("Trasferisci file…"), this);
-    transferAction_->setIconText(tr("File"));
+    transferAction_->setIconText(tr("Trasferisci file"));
     transferAction_->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+F")));
     transferAction_->setToolTip(tr("Invia o ricevi file dalla connessione attiva"));
     connect(transferAction_, &QAction::triggered, this, &MainWindow::transferFiles);
@@ -631,16 +631,25 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
         return button;
     };
 
-    // Lays small buttons out column by column, two per column.
-    auto makeStack = [&](const QList<QAction *> &actions, QWidget *parentWidget) {
+    // Lays small items out column by column, two per column, top aligned.
+    auto makeStackOf = [](const QList<QWidget *> &items, QWidget *parentWidget) {
         auto *stack = new QWidget(parentWidget);
         auto *grid = new QGridLayout(stack);
         grid->setContentsMargins(0, 0, 0, 0);
         grid->setHorizontalSpacing(2);
         grid->setVerticalSpacing(0);
-        for (int i = 0; i < actions.size(); ++i)
-            grid->addWidget(makeSmallButton(actions.at(i), stack), i % 2, i / 2);
+        for (int i = 0; i < items.size(); ++i) {
+            items.at(i)->setParent(stack);
+            grid->addWidget(items.at(i), i % 2, i / 2, Qt::AlignLeft | Qt::AlignTop);
+        }
+        grid->setRowStretch(2, 1);
         return stack;
+    };
+    auto makeStack = [&](const QList<QAction *> &actions, QWidget *parentWidget) {
+        QList<QWidget *> buttons;
+        for (QAction *action : actions)
+            buttons << makeSmallButton(action, parentWidget);
+        return makeStackOf(buttons, parentWidget);
     };
 
     auto makeGroup = [&](const QString &caption, const QList<QWidget *> &items,
@@ -674,16 +683,17 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
         return separator;
     };
 
+    // Small button with the auto-lock delay menu.
     auto makeAutoLockButton = [this](QWidget *parentWidget) {
         auto *button = new QToolButton(parentWidget);
         button->setText(tr("Blocco automatico"));
-        button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+        button->setToolTip(tr("Blocca l'archivio dopo un periodo di inattività"));
+        button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
         button->setIcon(QIcon::fromTheme(QStringLiteral("preferences-system-time"),
                                           style()->standardIcon(QStyle::SP_MessageBoxInformation)));
-        button->setIconSize(QSize(20, 20));
+        button->setIconSize(QSize(16, 16));
         button->setAutoRaise(true);
-        button->setMinimumWidth(qMax(64, button->sizeHint().width()));
-        button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+        button->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
         button->setPopupMode(QToolButton::InstantPopup);
 
         auto *menu = new QMenu(button);
@@ -732,35 +742,30 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
         tabs->addTab(scroll, name);
     };
 
+    // Frequent actions are large buttons; occasional ones are small, stacked
+    // two per column.
     addTab(tr("Connessioni"),
-           {            makeGroup(tr("Gestione"),
-                      {makeButton(newConnectionAction_, tabs), makeButton(newFolderAction_, tabs),
-                       makeButton(editAction_, tabs), makeButton(duplicateAction_, tabs),
-                       makeButton(renameAction_, tabs), makeButton(deleteAction_, tabs)},
+           {makeGroup(tr("Connetti"),
+                      {makeButton(connectAction_, tabs), makeButton(quickAction_, tabs),
+                       makeStack({localTerminalAction_, transferAction_}, tabs)},
                       tabs),
-            makeGroup(tr("Sessione"),
-                      {makeButton(quickAction_, tabs), makeButton(connectAction_, tabs),
-                       makeButton(localTerminalAction_, tabs),
-                       makeButton(startTunnelsAction_, tabs)},
-                      tabs)});
-
-    addTab(tr("Archivio"),
-           {makeGroup(tr("Dati"),
-                      {makeButton(saveAction_, tabs), makeButton(exportAction_, tabs),
-                       makeButton(importAction_, tabs), makeButton(backupAction_, tabs)},
-                      tabs),
-            makeGroup(tr("Sicurezza"),
-                      {makeButton(unlockAction_, tabs), makeButton(lockAction_, tabs),
-                       makeButton(changePasswordAction_, tabs), makeAutoLockButton(tabs)},
+            makeGroup(tr("Tunnel"), {makeButton(startTunnelsAction_, tabs)}, tabs),
+            makeGroup(tr("Gestione"),
+                      {makeButton(newConnectionAction_, tabs),
+                       makeStack({newFolderAction_, editAction_, duplicateAction_, renameAction_,
+                                  favoriteAction_, deleteAction_},
+                                 tabs)},
                       tabs)});
 
     addTab(tr("Sessioni"),
            {makeGroup(tr("Input"),
-                      {makeButton(broadcastAction_, tabs), makeButton(includeAction_, tabs)}, tabs),
+                      {makeButton(broadcastAction_, tabs), makeStack({includeAction_}, tabs)},
+                      tabs),
             makeGroup(tr("Terminale"), {makeButton(terminalAction_, tabs)}, tabs),
-            makeGroup(tr("File"), {makeButton(transferAction_, tabs)}, tabs),
-            makeGroup(tr("Finestre"),
-                      {makeButton(closeSessionAction_, tabs), makeButton(closeAllAction_, tabs)},
+            makeGroup(tr("Navigazione"),
+                      {makeStack({previousSessionAction_, nextSessionAction_,
+                                  closeSessionAction_, closeAllAction_},
+                                 tabs)},
                       tabs)});
 
     addTab(tr("Visualizza"),
@@ -770,15 +775,26 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
                                   tileHorizontalAction_, cascadeAction_},
                                  tabs)},
                       tabs),
-            makeGroup(tr("Finestre"),
-                      {makeStack({maximizeSessionAction_, restoreSessionAction_,
-                                  previousSessionAction_, nextSessionAction_},
-                                 tabs)},
-                      tabs),
+            makeGroup(tr("Finestra attiva"),
+                      {makeStack({maximizeSessionAction_, restoreSessionAction_}, tabs)}, tabs),
             makeGroup(tr("Pannelli"),
-                      {makeButton(connectionsDock_->toggleViewAction(), tabs),
-                       makeButton(sessionDock_->toggleViewAction(), tabs),
-                       makeButton(tunnelDock_->toggleViewAction(), tabs)},
+                      {makeStack({connectionsDock_->toggleViewAction(),
+                                  sessionDock_->toggleViewAction(),
+                                  tunnelDock_->toggleViewAction()},
+                                 tabs)},
+                      tabs)});
+
+    addTab(tr("Archivio"),
+           {makeGroup(tr("Dati"),
+                      {makeButton(saveAction_, tabs),
+                       makeStack({exportAction_, importAction_, backupAction_}, tabs)},
+                      tabs),
+            makeGroup(tr("Sicurezza"),
+                      {makeButton(lockAction_, tabs),
+                       makeStackOf({makeSmallButton(unlockAction_, tabs),
+                                    makeSmallButton(changePasswordAction_, tabs),
+                                    makeAutoLockButton(tabs)},
+                                   tabs)},
                       tabs)});
 
     addTab(tr("Aiuto"),
