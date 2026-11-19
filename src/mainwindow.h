@@ -56,6 +56,7 @@ private:
     void changeMasterPassword();
     void setAutoLockMinutes(int minutes);
     void cycleSession(int direction);
+    void setTabbedView(bool tabbed);
     void arrangeSessions(SessionLayout layout);
     void customizeActiveTerminal();
     void exportArchive();
@@ -141,6 +142,7 @@ private:
     QAction *tileHorizontalAction_ = nullptr;
     QAction *gridAction_ = nullptr;
     QAction *cascadeAction_ = nullptr;
+    QAction *tabbedViewAction_ = nullptr;
     QAction *maximizeSessionAction_ = nullptr;
     QAction *restoreSessionAction_ = nullptr;
     QAction *previousSessionAction_ = nullptr;
@@ -150,6 +152,7 @@ private:
     QTimer *autoLockTimer_ = nullptr;
     int autoLockMinutes_ = 15;
     bool favoritesOnly_ = false;
+    bool tabbedView_ = false;
     QString tagFilter_;
     bool locked_ = true;
     int unnamedCounter_ = 0;

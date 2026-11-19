@@ -837,6 +837,21 @@
             <translation>Sovrapponi</translation>
         </message>
         <message>
+            <location filename="../src/mainwindow.cpp" line="386" />
+            <source>Vista a schede</source>
+            <translation>Vista a schede</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="387" />
+            <source>Schede</source>
+            <translation>Schede</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="388" />
+            <source>Mostra le sessioni come schede invece che come finestre</source>
+            <translation>Mostra le sessioni come schede invece che come finestre</translation>
+        </message>
+        <message>
             <location filename="../src/mainwindow.cpp" line="381" />
             <source>Massimizza finestra</source>
             <translation>Massimizza finestra</translation>

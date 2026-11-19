@@ -22,6 +22,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFrame>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QIcon>
@@ -109,6 +110,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 
     createActions();
     createDocks();
+    if (tabbedView_)
+        setTabbedView(true);
 
     // No menu bar: a borderless top dock holds the ribbon at full width, above
     // the side docks. Hiding the menu bar also stops styles (e.g. Breeze) from
@@ -217,6 +220,7 @@ void MainWindow::loadSettings()
     if (autoLockMinutes_ < 0)
         autoLockMinutes_ = 0;
     favoritesOnly_ = settings.value(QStringLiteral("view/favoritesOnly"), false).toBool();
+    tabbedView_ = settings.value(QStringLiteral("view/tabbed"), false).toBool();
 }
 
 void MainWindow::createActions()
@@ -378,6 +382,13 @@ void MainWindow::createActions()
     cascadeAction_->setIconText(tr("Sovrapponi"));
     connect(cascadeAction_, &QAction::triggered, this, [this] { mdi_->cascadeSubWindows(); });
 
+    tabbedViewAction_ = new QAction(tr("Vista a schede"), this);
+    tabbedViewAction_->setIconText(tr("Schede"));
+    tabbedViewAction_->setToolTip(tr("Mostra le sessioni come schede invece che come finestre"));
+    tabbedViewAction_->setCheckable(true);
+    tabbedViewAction_->setChecked(tabbedView_);
+    connect(tabbedViewAction_, &QAction::toggled, this, &MainWindow::setTabbedView);
+
     maximizeSessionAction_ = new QAction(style()->standardIcon(QStyle::SP_TitleBarMaxButton),
                                          tr("Massimizza finestra"), this);
     maximizeSessionAction_->setIconText(tr("Massimizza"));
@@ -484,6 +495,15 @@ void MainWindow::createActions()
             painter.drawRoundedRect(QRectF(12.5, 4, 8.5, 7), r, r);
             painter.drawRoundedRect(QRectF(3, 13, 8.5, 7), r, r);
             painter.drawRoundedRect(QRectF(12.5, 13, 8.5, 7), r, r);
+        } else if (kind == 5) { // tabs: a tab strip over one pane
+            QColor back = color;
+            back.setAlphaF(0.30);
+            painter.setBrush(back);
+            painter.drawRoundedRect(QRectF(10, 3.5, 5.5, 4), 1, 1);
+            painter.drawRoundedRect(QRectF(16.5, 3.5, 4.5, 4), 1, 1);
+            painter.setBrush(color);
+            painter.drawRoundedRect(QRectF(3, 3.5, 6, 4), 1, 1);
+            painter.drawRoundedRect(QRectF(3, 8, 18, 12.5), r, r);
         } else if (kind == 4) { // cascade
             QColor back = color;
             back.setAlphaF(0.30);
@@ -505,6 +525,7 @@ void MainWindow::createActions()
     tileHorizontalAction_->setIcon(layoutIcon(2));
     gridAction_->setIcon(layoutIcon(3));
     cascadeAction_->setIcon(layoutIcon(4));
+    tabbedViewAction_->setIcon(layoutIcon(5));
 
     // Keep shortcuts working now that there is no menu bar: actions must be
     // registered on the window itself.
@@ -520,7 +541,7 @@ void MainWindow::createActions()
         closeSessionAction_,     closeAllAction_,
         tileAction_,             tileVerticalAction_,
         tileHorizontalAction_,   gridAction_,           cascadeAction_,
-        maximizeSessionAction_,  restoreSessionAction_, previousSessionAction_,
+        tabbedViewAction_,       maximizeSessionAction_,  restoreSessionAction_, previousSessionAction_,
         nextSessionAction_,
     };
     for (QAction *action : globalActions)
@@ -552,6 +573,30 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
         button->setMinimumWidth(qMax(64, button->sizeHint().width()));
         button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
         return button;
+    };
+
+    // Compact variant: small icon beside the label, so two of them stack in
+    // the height of one large button.
+    auto makeSmallButton = [](QAction *action, QWidget *parentWidget) {
+        auto *button = new QToolButton(parentWidget);
+        button->setDefaultAction(action);
+        button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        button->setIconSize(QSize(16, 16));
+        button->setAutoRaise(true);
+        button->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+        return button;
+    };
+
+    // Lays small buttons out column by column, two per column.
+    auto makeStack = [&](const QList<QAction *> &actions, QWidget *parentWidget) {
+        auto *stack = new QWidget(parentWidget);
+        auto *grid = new QGridLayout(stack);
+        grid->setContentsMargins(0, 0, 0, 0);
+        grid->setHorizontalSpacing(2);
+        grid->setVerticalSpacing(0);
+        for (int i = 0; i < actions.size(); ++i)
+            grid->addWidget(makeSmallButton(actions.at(i), stack), i % 2, i / 2);
+        return stack;
     };
 
     auto makeGroup = [&](const QString &caption, const QList<QWidget *> &items,
@@ -675,17 +720,15 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
 
     addTab(tr("Visualizza"),
            {makeGroup(tr("Disposizione"),
-                      {makeButton(tileAction_, tabs), makeButton(tileVerticalAction_, tabs),
-                       makeButton(tileHorizontalAction_, tabs), makeButton(gridAction_, tabs),
-                       makeButton(cascadeAction_, tabs)},
+                      {makeButton(tabbedViewAction_, tabs),
+                       makeStack({tileAction_, gridAction_, tileVerticalAction_,
+                                  tileHorizontalAction_, cascadeAction_},
+                                 tabs)},
                       tabs),
-            makeGroup(tr("Finestra attiva"),
-                      {makeButton(maximizeSessionAction_, tabs),
-                       makeButton(restoreSessionAction_, tabs)},
-                      tabs),
-            makeGroup(tr("Navigazione"),
-                      {makeButton(previousSessionAction_, tabs),
-                       makeButton(nextSessionAction_, tabs)},
+            makeGroup(tr("Finestre"),
+                      {makeStack({maximizeSessionAction_, restoreSessionAction_,
+                                  previousSessionAction_, nextSessionAction_},
+                                 tabs)},
                       tabs),
             makeGroup(tr("Pannelli"),
                       {makeButton(connectionsDock_->toggleViewAction(), tabs),
@@ -739,9 +782,56 @@ void MainWindow::arrangeSessions(SessionLayout layout)
     }
 }
 
+void MainWindow::setTabbedView(bool tabbed)
+{
+    tabbedView_ = tabbed;
+    QSettings().setValue(QStringLiteral("view/tabbed"), tabbed);
+
+    if (tabbed) {
+        // A tab shows its window maximized: QMdiArea does that on activation
+        // only without DontMaximizeSubWindowOnActivation, and windows that
+        // are already open must be maximized here.
+        mdi_->setOption(QMdiArea::DontMaximizeSubWindowOnActivation, false);
+        mdi_->setViewMode(QMdiArea::TabbedView);
+        QMdiSubWindow *active = mdi_->activeSubWindow();
+        const auto windows = mdi_->subWindowList();
+        for (QMdiSubWindow *sub : windows)
+            sub->showMaximized();
+        if (active)
+            mdi_->setActiveSubWindow(active);
+        mdi_->setDocumentMode(true);
+        mdi_->setTabsClosable(true);
+        mdi_->setTabsMovable(true);
+        // The tab bar exists only once the view mode is tabbed.
+        if (auto *bar = mdi_->findChild<QTabBar *>()) {
+            bar->setExpanding(false);
+            bar->setElideMode(Qt::ElideMiddle);
+            bar->setUsesScrollButtons(true);
+        }
+    } else {
+        mdi_->setOption(QMdiArea::DontMaximizeSubWindowOnActivation, true);
+        mdi_->setViewMode(QMdiArea::SubWindowView);
+        // Tabs leave every window maximized: lay them out side by side again.
+        const auto windows = mdi_->subWindowList();
+        for (QMdiSubWindow *sub : windows)
+            sub->showNormal();
+        if (!windows.isEmpty())
+            mdi_->tileSubWindows();
+    }
+
+    {
+        const QSignalBlocker blocker(tabbedViewAction_);
+        tabbedViewAction_->setChecked(tabbed);
+    }
+    updateSessionAction();
+}
+
 void MainWindow::cycleSession(int direction)
 {
-    const auto windows = mdi_->subWindowList(QMdiArea::StackingOrder);
+    // In tabbed view follow the tab order (QMdiArea keeps its creation order
+    // in sync with moved tabs), otherwise the window stacking order.
+    const auto windows = mdi_->subWindowList(tabbedView_ ? QMdiArea::CreationOrder
+                                                         : QMdiArea::StackingOrder);
     if (windows.isEmpty())
         return;
 
@@ -1647,17 +1737,19 @@ void MainWindow::updateSessionAction()
     includeAction_->setEnabled(session != nullptr);
     terminalAction_->setEnabled(session != nullptr);
     closeSessionAction_->setEnabled(session != nullptr);
-    maximizeSessionAction_->setEnabled(session != nullptr);
-    restoreSessionAction_->setEnabled(session != nullptr);
+    // Window geometry commands make no sense when every session is a tab.
+    maximizeSessionAction_->setEnabled(session != nullptr && !tabbedView_);
+    restoreSessionAction_->setEnabled(session != nullptr && !tabbedView_);
     nextSessionAction_->setEnabled(sessions_.size() > 1);
     previousSessionAction_->setEnabled(sessions_.size() > 1);
     const bool hasSessions = !locked_ && !sessions_.isEmpty();
     closeAllAction_->setEnabled(hasSessions);
-    tileAction_->setEnabled(hasSessions);
-    tileVerticalAction_->setEnabled(hasSessions);
-    tileHorizontalAction_->setEnabled(hasSessions);
-    gridAction_->setEnabled(hasSessions);
-    cascadeAction_->setEnabled(hasSessions);
+    const bool canArrange = hasSessions && !tabbedView_;
+    tileAction_->setEnabled(canArrange);
+    tileVerticalAction_->setEnabled(canArrange);
+    tileHorizontalAction_->setEnabled(canArrange);
+    gridAction_->setEnabled(canArrange);
+    cascadeAction_->setEnabled(canArrange);
     if (session) {
         const QSignalBlocker blocker(includeAction_);
         includeAction_->setChecked(session->isIncludedInBroadcast());
@@ -2036,8 +2128,21 @@ void MainWindow::startSession(const Connection &connection, const SshPlan &plan)
     sub->setAttribute(Qt::WA_DeleteOnClose);
     sub->setWindowTitle(session->title());
     sub->setWindowIcon(style()->standardIcon(QStyle::SP_ComputerIcon));
-    sub->resize(940, 580);
-    sub->show();
+    if (tabbedView_) {
+        // showMaximized() on a hidden subwindow sets the state but keeps the
+        // initial size: show it first, then maximize again once the tab
+        // and the area layout have settled.
+        sub->setGeometry(mdi_->viewport()->rect());
+        sub->show();
+        sub->showMaximized();
+        QTimer::singleShot(0, sub, [this, sub] {
+            if (tabbedView_)
+                sub->showMaximized();
+        });
+    } else {
+        sub->resize(940, 580);
+        sub->show();
+    }
 
     sessions_.append(session);
     session->setBroadcastActive(broadcastAction_->isChecked());

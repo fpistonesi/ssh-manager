@@ -837,6 +837,21 @@
             <translation>Cascade</translation>
         </message>
         <message>
+            <location filename="../src/mainwindow.cpp" line="386" />
+            <source>Vista a schede</source>
+            <translation>Tabbed view</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="387" />
+            <source>Schede</source>
+            <translation>Tabs</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="388" />
+            <source>Mostra le sessioni come schede invece che come finestre</source>
+            <translation>Show sessions as tabs instead of windows</translation>
+        </message>
+        <message>
             <location filename="../src/mainwindow.cpp" line="381" />
             <source>Massimizza finestra</source>
             <translation>Maximize window</translation>
