@@ -53,6 +53,7 @@
 #include <QSettings>
 #include <QStatusBar>
 #include <QStyle>
+#include <QSystemTrayIcon>
 #include <QTimer>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
@@ -214,8 +215,13 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
             modal->close();
         lockVault();
         statusBar()->showMessage(tr("Archivio bloccato per inattività"), 8000);
-        QTimer::singleShot(0, this, &MainWindow::requestUnlock);
+        // Hidden in the tray: ask for the password when the window is shown
+        // again, not with a dialog popping up out of nowhere.
+        if (isVisible())
+            QTimer::singleShot(0, this, &MainWindow::requestUnlock);
     });
+
+    createTray();
 
     qApp->installEventFilter(this);
 
@@ -248,6 +254,7 @@ void MainWindow::loadSettings()
         autoLockMinutes_ = 0;
     favoritesOnly_ = settings.value(QStringLiteral("view/favoritesOnly"), false).toBool();
     tabbedView_ = settings.value(QStringLiteral("view/tabbed"), false).toBool();
+    keepInTray_ = settings.value(QStringLiteral("view/keepInTray"), true).toBool();
 }
 
 void MainWindow::createActions()
@@ -322,7 +329,7 @@ void MainWindow::createActions()
 
     quitAction_ = new QAction(tr("Esci"), this);
     quitAction_->setShortcut(QKeySequence::Quit);
-    connect(quitAction_, &QAction::triggered, this, &QWidget::close);
+    connect(quitAction_, &QAction::triggered, this, &MainWindow::quitApplication);
 
     broadcastAction_ = new QAction(tr("Trasmetti input"), this);
     broadcastAction_->setCheckable(true);
@@ -1458,7 +1465,10 @@ void MainWindow::startTunnelService(const QString &id)
 
     auto *service = new TunnelService(effective, plan, this);
     tunnelServices_.append(service);
-    connect(service, &TunnelService::stateChanged, this, &MainWindow::refreshTunnelStatus);
+    connect(service, &TunnelService::stateChanged, this, [this, service] {
+        refreshTunnelStatus();
+        handleTunnelServiceState(service);
+    });
     service->start();
 
     rebuildTunnelList();
@@ -1473,11 +1483,240 @@ void MainWindow::stopTunnelService(TunnelService *service)
     if (!tunnelServices_.removeAll(service))
         return;
     const QString name = service->connection().displayName();
+    serviceStates_.remove(service);
+    droppedServices_.remove(service);
+    service->disconnect(this);
     service->stop();
     service->deleteLater(); // also deletes its key/askpass files
     rebuildTunnelList();
     updateNodeActions();
+    updateTray();
     statusBar()->showMessage(tr("Tunnel di %1 fermati").arg(name), 5000);
+}
+
+void MainWindow::handleTunnelServiceState(TunnelService *service)
+{
+    using State = TunnelService::State;
+    const State state = service->state();
+    const State previous = static_cast<State>(serviceStates_.value(service, int(State::Stopped)));
+    serviceStates_.insert(service, int(state));
+
+    // Notify transitions only: a drop of a working tunnel, a give-up, and
+    // the recovery of a tunnel that had dropped.
+    if (tray_ && state != previous) {
+        const QString name = service->connection().displayName();
+        if (state == State::Retrying && previous == State::Running) {
+            droppedServices_.insert(service);
+            tray_->showMessage(tr("Tunnel di %1 interrotto").arg(name),
+                               tr("%1\nNuovo tentativo tra %2 s.")
+                                   .arg(service->lastError())
+                                   .arg(service->secondsToRetry()),
+                               QSystemTrayIcon::Warning, 8000);
+        } else if (state == State::Failed) {
+            droppedServices_.remove(service);
+            tray_->showMessage(tr("Tunnel di %1 in errore").arg(name), service->lastError(),
+                               QSystemTrayIcon::Critical, 10000);
+        } else if (state == State::Running && droppedServices_.remove(service)) {
+            tray_->showMessage(tr("Tunnel di %1 di nuovo attivo").arg(name), QString(),
+                               QSystemTrayIcon::Information, 5000);
+        }
+    }
+    updateTray();
+}
+
+void MainWindow::createTray()
+{
+    // Application icon: a terminal prompt on a dark rounded square.
+    const auto drawBase = [](int size) {
+        QPixmap pixmap(size, size);
+        pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.scale(size / 32.0, size / 32.0);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(0x2d, 0x33, 0x3b));
+        painter.drawRoundedRect(QRectF(1, 3, 30, 26), 5, 5);
+        QPen pen(QColor(0xe6, 0xed, 0xf3), 2.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+        painter.setPen(pen);
+        painter.drawPolyline(QPolygonF({QPointF(7.5, 10), QPointF(13, 15.5), QPointF(7.5, 21)}));
+        painter.drawLine(QPointF(15.5, 21.5), QPointF(23.5, 21.5));
+        return pixmap;
+    };
+    for (int size : {16, 24, 32, 48, 64, 128})
+        appIcon_.addPixmap(drawBase(size));
+    setWindowIcon(appIcon_);
+
+    if (!QSystemTrayIcon::isSystemTrayAvailable())
+        return;
+
+    tray_ = new QSystemTrayIcon(this);
+    trayMenu_ = new QMenu(this);
+    tray_->setContextMenu(trayMenu_);
+    connect(trayMenu_, &QMenu::aboutToShow, this, &MainWindow::rebuildTrayMenu);
+    connect(tray_, &QSystemTrayIcon::activated, this,
+            [this](QSystemTrayIcon::ActivationReason reason) {
+                if (reason == QSystemTrayIcon::Trigger
+                    || reason == QSystemTrayIcon::DoubleClick)
+                    showFromTray();
+            });
+    connect(tray_, &QSystemTrayIcon::messageClicked, this, [this] {
+        showFromTray();
+        tunnelDock_->show();
+        tunnelDock_->raise();
+    });
+    // Windows needs a menu at creation time to show it on the first click.
+    rebuildTrayMenu();
+    updateTray();
+    tray_->show();
+}
+
+void MainWindow::updateTray()
+{
+    if (!tray_)
+        return;
+
+    using State = TunnelService::State;
+    int running = 0;
+    int pending = 0;
+    int failed = 0;
+    for (TunnelService *service : tunnelServices_) {
+        switch (service->state()) {
+        case State::Running:
+            ++running;
+            break;
+        case State::Starting:
+        case State::Retrying:
+            ++pending;
+            break;
+        case State::Failed:
+            ++failed;
+            break;
+        case State::Stopped:
+            break;
+        }
+    }
+
+    QColor dot;
+    if (failed > 0)
+        dot = QColor(QStringLiteral("#f85149"));
+    else if (pending > 0)
+        dot = QColor(QStringLiteral("#d29922"));
+    else if (running > 0)
+        dot = QColor(QStringLiteral("#3fb950"));
+
+    if (!dot.isValid()) {
+        tray_->setIcon(appIcon_);
+    } else {
+        QIcon icon;
+        for (int size : {16, 24, 32, 48, 64}) {
+            QPixmap pixmap = appIcon_.pixmap(size, size);
+            QPainter painter(&pixmap);
+            painter.setRenderHint(QPainter::Antialiasing, true);
+            const qreal d = size * 0.5;
+            painter.setPen(QPen(Qt::white, qMax(1.0, size / 16.0)));
+            painter.setBrush(dot);
+            painter.drawEllipse(QRectF(size - d - 0.5, size - d - 0.5, d, d));
+            painter.end();
+            icon.addPixmap(pixmap);
+        }
+        tray_->setIcon(icon);
+    }
+
+    QStringList parts;
+    if (running > 0)
+        parts << tr("attivi: %1").arg(running);
+    if (pending > 0)
+        parts << tr("in riconnessione: %1").arg(pending);
+    if (failed > 0)
+        parts << tr("in errore: %1").arg(failed);
+    tray_->setToolTip(parts.isEmpty()
+                          ? tr("SSH Manager")
+                          : tr("SSH Manager — tunnel: %1").arg(parts.join(QStringLiteral(", "))));
+}
+
+void MainWindow::rebuildTrayMenu()
+{
+    if (!trayMenu_)
+        return;
+    trayMenu_->clear();
+
+    QAction *show = trayMenu_->addAction(tr("Mostra SSH Manager"), this, &MainWindow::showFromTray);
+    QFont bold = show->font();
+    bold.setBold(true);
+    show->setFont(bold);
+    trayMenu_->addSeparator();
+
+    if (tunnelServices_.isEmpty()) {
+        trayMenu_->addAction(tr("Nessun tunnel in background"))->setEnabled(false);
+    } else {
+        trayMenu_->addSection(tr("Tunnel in background"));
+        for (TunnelService *service : tunnelServices_) {
+            QString state;
+            switch (service->state()) {
+            case TunnelService::State::Starting:
+                state = tr("in avvio");
+                break;
+            case TunnelService::State::Running:
+                state = tr("attivo");
+                break;
+            case TunnelService::State::Retrying:
+                state = tr("riconnessione tra %1 s").arg(service->secondsToRetry());
+                break;
+            case TunnelService::State::Failed:
+                state = tr("errore");
+                break;
+            case TunnelService::State::Stopped:
+                state = tr("fermato");
+                break;
+            }
+            QMenu *sub = trayMenu_->addMenu(
+                tr("%1 — %2").arg(service->connection().displayName(), state));
+            sub->addAction(tr("Riavvia"), this, [this, service] {
+                if (tunnelServices_.contains(service))
+                    service->restart();
+            });
+            sub->addAction(tr("Ferma"), this, [this, service] {
+                if (tunnelServices_.contains(service))
+                    stopTunnelService(service);
+            });
+        }
+    }
+
+    trayMenu_->addSeparator();
+    QAction *keep = trayMenu_->addAction(tr("Resta nella tray alla chiusura"));
+    keep->setCheckable(true);
+    keep->setChecked(keepInTray_);
+    keep->setToolTip(tr("Chiudendo la finestra con tunnel in background attivi, "
+                        "l'app resta nella tray invece di fermarli"));
+    connect(keep, &QAction::toggled, this, [this](bool on) {
+        keepInTray_ = on;
+        QSettings().setValue(QStringLiteral("view/keepInTray"), on);
+    });
+    trayMenu_->addAction(tr("Esci"), this, &MainWindow::quitApplication);
+}
+
+void MainWindow::showFromTray()
+{
+    if (isMinimized())
+        showNormal();
+    else
+        show();
+    raise();
+    activateWindow();
+    if (locked_)
+        QTimer::singleShot(0, this, &MainWindow::requestUnlock);
+}
+
+void MainWindow::quitApplication()
+{
+    quitting_ = true;
+    if (!close()) {
+        quitting_ = false;
+        return;
+    }
+    // A window already hidden in the tray does not trigger "last window
+    // closed": quit explicitly.
+    QCoreApplication::quit();
 }
 
 void MainWindow::rebuildSessionList()
@@ -2835,13 +3074,35 @@ void MainWindow::setupResizableHeader(QTreeWidget *view, const QString &key, int
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+    // With background tunnels running, closing the window keeps the app in
+    // the tray; "Esci" (tray menu or Ctrl+Q) really quits.
+    if (!quitting_ && tray_ && tray_->isVisible() && keepInTray_ && !tunnelServices_.isEmpty()) {
+        persist();
+        hide();
+        event->ignore();
+        if (!trayHintShown_) {
+            trayHintShown_ = true;
+            tray_->showMessage(tr("SSH Manager è ancora attivo"),
+                               tr("I tunnel in background continuano a funzionare. "
+                                  "Usa Esci dal menu della tray per chiudere l'app."),
+                               QSystemTrayIcon::Information, 6000);
+        }
+        return;
+    }
+
     persist();
 
     // Background tunnels end with the application; their destructors kill
     // ssh and delete the key/askpass files.
     const QList<TunnelService *> services = tunnelServices_;
     tunnelServices_.clear();
+    serviceStates_.clear();
+    droppedServices_.clear();
+    for (TunnelService *service : services)
+        service->disconnect(this);
     qDeleteAll(services);
+    if (tray_)
+        tray_->hide();
 
     const auto windows = mdi_->subWindowList();
     for (QMdiSubWindow *sub : windows)

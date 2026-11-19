@@ -91,8 +91,10 @@ i tunnel delle sessioni e dei servizi; "Avvia tunnel" esegue `ssh -N -o ExitOnFo
 senza terminale, con stato in avvio/attivo/riconnessione/errore ricavato dall'output di `ssh -v`
 e dalla tabella dei socket, riavvio automatico con attesa crescente (5–60 s) e stop sugli errori
 di autenticazione o di chiave host. I servizi restano attivi con l'archivio bloccato.
-Restano: indicatore e menu nella tray, notifiche di caduta (vedi punto 10), avvio automatico
-dei servizi all'apertura dell'app.
+Icona nella tray con lo stato complessivo (verde/arancio/rosso), menu con i tunnel
+(riavvia/ferma), notifiche di interruzione, errore e ripristino; chiudendo la finestra con
+tunnel attivi l'app resta nella tray (disattivabile), Esci la chiude davvero.
+Resta: avvio automatico dei servizi all'apertura dell'app.
 
 ### 8. Registrazione e audit delle sessioni
 Log in formato asciicast (o testo con timestamp), cifrati nel vault o su file con policy per

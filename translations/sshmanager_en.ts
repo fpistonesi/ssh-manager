@@ -1753,6 +1753,93 @@ Sessions already open will stay active. Continue?</translation>
             <source>Tunnel di %1 fermati</source>
             <translation>Tunnels of %1 stopped</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>SSH Manager è ancora attivo</source>
+            <translation>SSH Manager is still running</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>I tunnel in background continuano a funzionare. Usa Esci dal menu della tray per chiudere l'app.</source>
+            <translation>Background tunnels keep running. Use Quit from the tray menu to close the app.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tunnel di %1 interrotto</source>
+            <translation>Tunnels of %1 interrupted</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>%1
+Nuovo tentativo tra %2 s.</source>
+            <translation>%1
+Retrying in %2 s.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tunnel di %1 in errore</source>
+            <translation>Tunnels of %1 failed</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tunnel di %1 di nuovo attivo</source>
+            <translation>Tunnels of %1 are up again</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>attivi: %1</source>
+            <translation>running: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>in riconnessione: %1</source>
+            <translation>reconnecting: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>in errore: %1</source>
+            <translation>failed: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>SSH Manager — tunnel: %1</source>
+            <translation>SSH Manager — tunnels: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Mostra SSH Manager</source>
+            <translation>Show SSH Manager</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Nessun tunnel in background</source>
+            <translation>No background tunnels</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tunnel in background</source>
+            <translation>Background tunnels</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>%1 — %2</source>
+            <translation>%1 — %2</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ferma</source>
+            <translation>Stop</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Resta nella tray alla chiusura</source>
+            <translation>Keep in tray when closed</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Chiudendo la finestra con tunnel in background attivi, l'app resta nella tray invece di fermarli</source>
+            <translation>When the window is closed with background tunnels running, the app stays in the tray instead of stopping them</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>

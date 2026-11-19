@@ -5,6 +5,7 @@
 
 #include <QHash>
 #include <QIcon>
+#include <QSet>
 #include <QList>
 #include <QMainWindow>
 
@@ -15,6 +16,8 @@ class QLabel;
 class QLineEdit;
 class QMdiArea;
 class QMdiSubWindow;
+class QMenu;
+class QSystemTrayIcon;
 class QTimer;
 class QToolButton;
 class QTreeWidget;
@@ -98,6 +101,13 @@ private:
     TunnelService *tunnelServiceFor(const QString &connectionId) const;
     void startTunnelService(const QString &id);
     void stopTunnelService(TunnelService *service);
+    void handleTunnelServiceState(TunnelService *service);
+
+    void createTray();
+    void updateTray();
+    void rebuildTrayMenu();
+    void showFromTray();
+    void quitApplication();
     void highlightActiveSession();
     void activateSession(SessionView *session);
 
@@ -118,6 +128,16 @@ private:
     QTimer *tunnelTimer_ = nullptr;
     QList<TunnelService *> tunnelServices_;
     QAction *startTunnelsAction_ = nullptr;
+    // Last state seen per service, to notify transitions (drop, recovery).
+    QHash<TunnelService *, int> serviceStates_;
+    QSet<TunnelService *> droppedServices_;
+
+    QSystemTrayIcon *tray_ = nullptr;
+    QMenu *trayMenu_ = nullptr;
+    QIcon appIcon_;
+    bool keepInTray_ = true;
+    bool trayHintShown_ = false;
+    bool quitting_ = false;
     QLineEdit *filter_ = nullptr;
     QToolButton *filterButton_ = nullptr;
     QIcon filterIcon_;
