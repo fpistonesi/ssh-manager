@@ -35,6 +35,7 @@ public:
 
 protected:
     void closeEvent(QCloseEvent *event) override;
+    void showEvent(QShowEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
@@ -116,6 +117,9 @@ private:
                               TunnelService *service);
     void showKnownHosts(const QString &filter = QString());
 
+    void saveLayout();
+    void resetLayout();
+
     void createTray();
     void updateTray();
     void rebuildTrayMenu();
@@ -143,6 +147,11 @@ private:
     QAction *startTunnelsAction_ = nullptr;
     QAction *knownHostsAction_ = nullptr;
     QAction *newSnippetAction_ = nullptr;
+    QAction *resetLayoutAction_ = nullptr;
+    // Bump when the set of docks changes in a way old layouts cannot handle.
+    static constexpr int kLayoutVersion = 1;
+    QByteArray defaultLayout_;
+    bool defaultLayoutCaptured_ = false;
     QDockWidget *snippetDock_ = nullptr;
     QTreeWidget *snippetList_ = nullptr;
     QLineEdit *snippetFilter_ = nullptr;

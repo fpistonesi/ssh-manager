@@ -253,7 +253,45 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     applyLockedState();
     updateStatus();
 
+    // Window size and position come back before the first show; the dock
+    // layout after it (see showEvent).
+    const QByteArray geometry = QSettings().value(QStringLiteral("window/geometry")).toByteArray();
+    if (!geometry.isEmpty())
+        restoreGeometry(geometry);
+
     QTimer::singleShot(0, this, &MainWindow::initializeVault);
+}
+
+void MainWindow::showEvent(QShowEvent *event)
+{
+    QMainWindow::showEvent(event);
+    if (defaultLayoutCaptured_)
+        return;
+    defaultLayoutCaptured_ = true;
+    // The layout as built in code, laid out at the real window size: what
+    // "Ripristina layout" goes back to.
+    defaultLayout_ = saveState(kLayoutVersion);
+    const QByteArray saved = QSettings().value(QStringLiteral("window/state")).toByteArray();
+    if (!saved.isEmpty())
+        restoreState(saved, kLayoutVersion);
+}
+
+void MainWindow::saveLayout()
+{
+    if (!defaultLayoutCaptured_)
+        return;
+    QSettings settings;
+    settings.setValue(QStringLiteral("window/geometry"), saveGeometry());
+    settings.setValue(QStringLiteral("window/state"), saveState(kLayoutVersion));
+}
+
+void MainWindow::resetLayout()
+{
+    if (defaultLayout_.isEmpty())
+        return;
+    restoreState(defaultLayout_, kLayoutVersion);
+    saveLayout();
+    statusBar()->showMessage(tr("Layout dei pannelli ripristinato"), 4000);
 }
 
 MainWindow::~MainWindow()
@@ -439,6 +477,12 @@ void MainWindow::createActions()
     connect(startTunnelsAction_, &QAction::triggered, this,
             [this] { startTunnelService(selectedId()); });
 
+    resetLayoutAction_ = new QAction(tr("Ripristina layout predefinito"), this);
+    resetLayoutAction_->setIconText(tr("Ripristina layout"));
+    resetLayoutAction_->setToolTip(
+        tr("Riporta pannelli e schede nella posizione e dimensione iniziali"));
+    connect(resetLayoutAction_, &QAction::triggered, this, &MainWindow::resetLayout);
+
     newSnippetAction_ = new QAction(tr("Nuovo snippet…"), this);
     newSnippetAction_->setIconText(tr("Nuovo snippet"));
     newSnippetAction_->setToolTip(tr("Salva un comando da riusare, con variabili"));
@@ -533,6 +577,7 @@ void MainWindow::createActions()
     startTunnelsAction_->setIcon(themed(QStringLiteral("network-connect"), QStyle::SP_DriveNetIcon));
     knownHostsAction_->setIcon(themed(QStringLiteral("security-high"), QStyle::SP_DialogYesButton));
     newSnippetAction_->setIcon(themed(QStringLiteral("list-add"), QStyle::SP_FileDialogNewFolder));
+    resetLayoutAction_->setIcon(themed(QStringLiteral("view-restore"), QStyle::SP_BrowserReload));
     favoriteAction_->setIcon(themed(QStringLiteral("starred"), QStyle::SP_DialogApplyButton));
     favoritesOnlyAction_->setIcon(
         themed(QStringLiteral("starred"), QStyle::SP_DialogApplyButton));
@@ -816,7 +861,7 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
                                   sessionDock_->toggleViewAction(),
                                   tunnelDock_->toggleViewAction(),
                                   snippetDock_->toggleViewAction(),
-                                  historyDock_->toggleViewAction()},
+                                  historyDock_->toggleViewAction(), resetLayoutAction_},
                                  tabs)},
                       tabs)});
 
@@ -3619,6 +3664,7 @@ void MainWindow::closeEvent(QCloseEvent *event)
 {
     // With background tunnels running, closing the window keeps the app in
     // the tray; "Esci" (tray menu or Ctrl+Q) really quits.
+    saveLayout();
     if (!quitting_ && tray_ && tray_->isVisible() && keepInTray_ && !tunnelServices_.isEmpty()) {
         persist();
         hide();

@@ -2549,6 +2549,26 @@ Rimuovendo la chiave salvata, alla riconnessione verrà mostrato il nuovo finger
             <source>Posizione</source>
             <translation>Posizione</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ripristina layout predefinito</source>
+            <translation>Ripristina layout predefinito</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ripristina layout</source>
+            <translation>Ripristina layout</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riporta pannelli e schede nella posizione e dimensione iniziali</source>
+            <translation>Riporta pannelli e schede nella posizione e dimensione iniziali</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Layout dei pannelli ripristinato</source>
+            <translation>Layout dei pannelli ripristinato</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>

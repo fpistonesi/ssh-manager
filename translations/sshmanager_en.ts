@@ -2549,6 +2549,26 @@ If you remove the saved key, the new fingerprint will be shown for confirmation 
             <source>Posizione</source>
             <translation>Location</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ripristina layout predefinito</source>
+            <translation>Restore default layout</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ripristina layout</source>
+            <translation>Restore layout</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riporta pannelli e schede nella posizione e dimensione iniziali</source>
+            <translation>Put panels and tabs back in their initial position and size</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Layout dei pannelli ripristinato</source>
+            <translation>Panel layout restored</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
