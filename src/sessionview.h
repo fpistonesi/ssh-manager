@@ -43,6 +43,9 @@ protected:
 
 private:
     void refreshStatus();
+    void copySelection();
+    void pasteClipboard();
+    void showContextMenu(const QPoint &pos);
     void cleanupFiles();
     void terminateSession();
 

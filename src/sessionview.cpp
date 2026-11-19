@@ -6,7 +6,9 @@
 #include <QFile>
 #include <QFontDatabase>
 #include <QKeyEvent>
+#include <QIcon>
 #include <QLabel>
+#include <QMenu>
 #include <QVBoxLayout>
 
 #include <qtermwidget.h>
@@ -53,6 +55,11 @@ SessionView::SessionView(const Connection &connection, const SshPlan &plan, QWid
     terminal_->installEventFilter(this);
     if (QWidget *proxy = terminal_->focusProxy())
         proxy->installEventFilter(this);
+
+    // qtermwidget has no context menu of its own: right clicks on the display
+    // propagate to the QTermWidget, which reports them here.
+    terminal_->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(terminal_, &QWidget::customContextMenuRequested, this, &SessionView::showContextMenu);
 
     connect(terminal_, &QTermWidget::finished, this, [this] {
         finished_ = true;
@@ -158,25 +165,87 @@ void SessionView::sendText(const QString &text)
     terminal_->sendText(normalized);
 }
 
+void SessionView::copySelection()
+{
+    if (terminal_ && !terminal_->selectedText().isEmpty())
+        terminal_->copyClipboard();
+}
+
+void SessionView::pasteClipboard()
+{
+    if (!terminal_)
+        return;
+    const QString text = QGuiApplication::clipboard()->text();
+    if (text.isEmpty())
+        return;
+    terminal_->pasteClipboard();
+    // Broadcast the clipboard text to the other sessions, not the shortcut.
+    emit pasteRequested(this, text);
+}
+
+void SessionView::showContextMenu(const QPoint &pos)
+{
+    QMenu menu(this);
+
+    QAction *copy = menu.addAction(
+        QIcon::fromTheme(QStringLiteral("edit-copy")), tr("Copia"), this, &SessionView::copySelection);
+    copy->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+C")));
+    copy->setEnabled(!terminal_->selectedText().isEmpty());
+
+    QAction *paste = menu.addAction(
+        QIcon::fromTheme(QStringLiteral("edit-paste")), tr("Incolla"), this, &SessionView::pasteClipboard);
+    paste->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+V")));
+    paste->setEnabled(!finished_ && !QGuiApplication::clipboard()->text().isEmpty());
+
+    // Link actions ("Apri link", "Copia indirizzo link") for the text under
+    // the pointer; positions are in the display's coordinates.
+    QWidget *display = terminal_->focusProxy();
+    const QPoint displayPos = display ? display->mapFrom(terminal_, pos) : pos;
+    const QList<QAction *> linkActions = terminal_->filterActions(displayPos);
+    if (!linkActions.isEmpty()) {
+        menu.addSeparator();
+        menu.addActions(linkActions);
+    }
+
+    menu.addSeparator();
+    menu.addAction(QIcon::fromTheme(QStringLiteral("edit-clear")), tr("Pulisci terminale"),
+                   terminal_, &QTermWidget::clear);
+
+    menu.exec(terminal_->mapToGlobal(pos));
+    terminal_->setFocus();
+}
+
 bool SessionView::eventFilter(QObject *watched, QEvent *event)
 {
     if (event->type() == QEvent::KeyPress) {
         auto *key = static_cast<QKeyEvent *>(event);
+        const Qt::KeyboardModifiers mods =
+            key->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier | Qt::AltModifier
+                                | Qt::MetaModifier);
+
+        // Clipboard shortcuts are handled here and swallowed, so they reach
+        // neither the remote shell nor the broadcast. Ctrl+C stays SIGINT.
+        const bool copyKey =
+            (mods == (Qt::ControlModifier | Qt::ShiftModifier) && key->key() == Qt::Key_C)
+            || (mods == Qt::ControlModifier && key->key() == Qt::Key_Insert);
+        const bool pasteKey =
+            (mods == (Qt::ControlModifier | Qt::ShiftModifier) && key->key() == Qt::Key_V)
+            || (mods == Qt::ShiftModifier && key->key() == Qt::Key_Insert);
+        if (copyKey) {
+            copySelection();
+            return true;
+        }
+        if (pasteKey) {
+            if (!finished_)
+                pasteClipboard();
+            return true;
+        }
+
         const bool ctrlShift =
             key->modifiers().testFlag(Qt::ControlModifier)
             && key->modifiers().testFlag(Qt::ShiftModifier);
-
-        if (ctrlShift) {
-            // Ctrl+Shift+V is qtermwidget's paste: broadcast the clipboard text
-            // instead of the shortcut itself.
-            if (key->key() == Qt::Key_V) {
-                const QString text = QGuiApplication::clipboard()->text();
-                if (!text.isEmpty())
-                    emit pasteRequested(this, text);
-            }
-        } else if (!key->modifiers().testFlag(Qt::MetaModifier)) {
+        if (!ctrlShift && !key->modifiers().testFlag(Qt::MetaModifier))
             emit keyPressed(this, key);
-        }
     }
     return QWidget::eventFilter(watched, event);
 }

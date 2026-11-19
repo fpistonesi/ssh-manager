@@ -1051,6 +1051,21 @@
             <translation>Connection filters</translation>
         </message>
         <message>
+            <location filename="../src/mainwindow.cpp" line="1142" />
+            <source>solo preferiti</source>
+            <translation>favorites only</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="1144" />
+            <source>tag: %1</source>
+            <translation>tag: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="1166" />
+            <source>Filtri connessioni — attivi: %1</source>
+            <translation>Connection filters — active: %1</translation>
+        </message>
+        <message>
             <location filename="../src/mainwindow.cpp" line="789" />
             <source>Tutti</source>
             <translation>All</translation>
@@ -1555,6 +1570,21 @@ Sessions already open will stay active. Continue?</translation>
             <location filename="../src/sessionview.cpp" line="97" />
             <source>sessione locale</source>
             <translation>local session</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="191" />
+            <source>Copia</source>
+            <translation>Copy</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="196" />
+            <source>Incolla</source>
+            <translation>Paste</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="211" />
+            <source>Pulisci terminale</source>
+            <translation>Clear terminal</translation>
         </message>
     </context>
     <context>
