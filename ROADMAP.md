@@ -229,7 +229,7 @@ dialoghi standard; lingua scelta da Visualizza > Aspetto > Lingua (sistema/itali
 applicata al riavvio. Tema chiaro/scuro con contrasto curato (vedi "Fatto fuori roadmap").
 Resta: navigazione completa da tastiera, nomi accessibili, cambio lingua senza riavvio.
 
-### 16. Packaging, CI e test automatici
+### 16. Packaging, CI e test automatici — IN PARTE
 PKGBUILD per Arch/Manjaro, AppImage o Flatpak, GitHub Actions con build headless, test del
 vault e del parser SFTP, ASan/UBSan.
 
@@ -237,6 +237,11 @@ vault e del parser SFTP, ASan/UBSan.
 in cui una regressione silenziosa costa cara.
 
 **Sforzo:** M.
+
+Stato: packaging Windows con `packaging/windows/package.ps1` (build Release, `windeployqt`,
+licenze, verifica delle DLL e dell'avvio dal pacchetto, zip portabile, installer Inno Setup
+facoltativo) e icona/versione nell'eseguibile. Restano i pacchetti Linux, la CI e i test
+automatici.
 
 ### 17. Rifinitura del terminale — COMPLETATO
 Ricerca nello scrollback (da verificare rispetto a quanto già offre QTermWidget), link/IP

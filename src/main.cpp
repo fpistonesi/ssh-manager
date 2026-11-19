@@ -13,6 +13,7 @@
 #include <QSettings>
 #include <QStringList>
 #include <QStyleHints>
+#include <QTimer>
 #include <QTranslator>
 
 #include <cstdio>
@@ -86,9 +87,12 @@ void setupApplication(QApplication &app)
                        : QStringLiteral("en");
     }
     // Qt's own strings (standard buttons, dialogs) follow the same language.
+    // windeployqt merges them into qt_<lang>.qm next to the executable; a Qt
+    // installation has qtbase_<lang>.qm as well.
     auto *qtTranslator = new QTranslator(&app);
-    if (qtTranslator->load(QStringLiteral("qtbase_%1").arg(language),
-                           QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
+    const QString qtTranslations = QLibraryInfo::path(QLibraryInfo::TranslationsPath);
+    if (qtTranslator->load(QStringLiteral("qt_%1").arg(language), qtTranslations)
+        || qtTranslator->load(QStringLiteral("qtbase_%1").arg(language), qtTranslations))
         app.installTranslator(qtTranslator);
 
     auto *translator = new QTranslator(&app);
@@ -143,5 +147,19 @@ int main(int argc, char *argv[])
 
     MainWindow window;
     window.show();
+
+    // Packaging check (packaging/windows/package.ps1): once the event loop
+    // runs, write what was loaded and quit. Nothing is saved.
+    const QString probe = qEnvironmentVariable("SSHMANAGER_STARTUP_PROBE");
+    if (!probe.isEmpty()) {
+        QTimer::singleShot(500, &app, [probe] {
+            QFile file(probe);
+            if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+                const QString qtSample = QCoreApplication::translate("QPlatformTheme", "Cancel");
+                file.write(QStringLiteral("started\nqt-translation-sample=%1\n").arg(qtSample).toUtf8());
+            }
+            QCoreApplication::exit(0);
+        });
+    }
     return app.exec();
 }

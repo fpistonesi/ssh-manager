@@ -134,6 +134,11 @@ if(WIN32)
   # hands its pipes to the helper through the standard handles.
   set_target_properties(sshmanager PROPERTIES WIN32_EXECUTABLE ON)
 
+  # Executable icon and version information (Explorer, taskbar, Properties).
+  enable_language(RC)
+  configure_file(resources/sshmanager.rc.in "${CMAKE_CURRENT_BINARY_DIR}/sshmanager.rc" @ONLY)
+  target_sources(sshmanager PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/sshmanager.rc")
+
   # GetExtendedTcpTable, for the tunnel listening state.
   target_link_libraries(sshmanager PRIVATE iphlpapi ws2_32)
 
