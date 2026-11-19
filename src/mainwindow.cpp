@@ -54,6 +54,7 @@
 
 #include <qtermwidget.h>
 
+#include <algorithm>
 #include <cmath>
 #include <functional>
 
@@ -774,8 +775,10 @@ void MainWindow::createDocks()
     filterButton->setAutoRaise(true);
     filterButton->setPopupMode(QToolButton::InstantPopup);
     filterButton->setToolTip(tr("Filtri connessioni"));
-    filterButton->setIcon(QIcon::fromTheme(
-        QStringLiteral("view-filter"), style()->standardIcon(QStyle::SP_FileDialogDetailedView)));
+    filterIcon_ = QIcon::fromTheme(
+        QStringLiteral("view-filter"), style()->standardIcon(QStyle::SP_FileDialogDetailedView));
+    filterButton->setIcon(filterIcon_);
+    filterButton_ = filterButton;
 
     auto *filterMenu = new QMenu(filterButton);
     filterMenu->addAction(favoritesOnlyAction_);
@@ -1123,6 +1126,44 @@ void MainWindow::applyFilter()
 
     for (int i = 0; i < tree_->topLevelItemCount(); ++i)
         apply(tree_->topLevelItem(i));
+
+    updateFilterIndicator();
+}
+
+void MainWindow::updateFilterIndicator()
+{
+    if (!filterButton_)
+        return;
+
+    // Only the filters hidden behind the menu count: the text filter is
+    // already visible in the line edit next to the button.
+    QStringList active;
+    if (favoritesOnly_)
+        active << tr("solo preferiti");
+    if (!tagFilter_.isEmpty())
+        active << tr("tag: %1").arg(tagFilter_);
+
+    if (active.isEmpty()) {
+        filterButton_->setIcon(filterIcon_);
+        filterButton_->setToolTip(tr("Filtri connessioni"));
+        return;
+    }
+
+    const QSize size = filterButton_->iconSize();
+    const qreal dpr = filterButton_->devicePixelRatioF();
+    QPixmap pixmap = filterIcon_.pixmap(size, dpr);
+    {
+        const QSizeF logical = pixmap.deviceIndependentSize();
+        QPainter painter(&pixmap);
+        painter.setRenderHint(QPainter::Antialiasing);
+        const qreal diameter = std::max<qreal>(5.0, logical.width() * 0.45);
+        const QRectF badge(logical.width() - diameter, 0, diameter, diameter);
+        painter.setPen(QPen(filterButton_->palette().color(QPalette::Window), 1.2));
+        painter.setBrush(QColor(0xE5, 0x48, 0x4D));
+        painter.drawEllipse(badge.adjusted(0.6, 0.6, -0.6, -0.6));
+    }
+    filterButton_->setIcon(QIcon(pixmap));
+    filterButton_->setToolTip(tr("Filtri connessioni — attivi: %1").arg(active.join(QStringLiteral(", "))));
 }
 
 void MainWindow::updateStatus()

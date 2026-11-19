@@ -4,6 +4,7 @@
 #include "vault.h"
 
 #include <QHash>
+#include <QIcon>
 #include <QList>
 #include <QMainWindow>
 
@@ -15,6 +16,7 @@ class QLineEdit;
 class QMdiArea;
 class QMdiSubWindow;
 class QTimer;
+class QToolButton;
 class QTreeWidget;
 class QTreeWidgetItem;
 class SessionView;
@@ -41,6 +43,7 @@ private:
     void rebuildTree(const QString &selectId = QString());
     QTreeWidgetItem *addNodeItem(QTreeWidgetItem *parentItem, const Node &node);
     void applyFilter();
+    void updateFilterIndicator();
     void updateStatus();
     bool persist();
 
@@ -101,6 +104,8 @@ private:
     QTreeWidget *sessionList_ = nullptr;
     QDockWidget *sessionDock_ = nullptr;
     QLineEdit *filter_ = nullptr;
+    QToolButton *filterButton_ = nullptr;
+    QIcon filterIcon_;
     QLabel *statusInfo_ = nullptr;
     QHash<QString, QTreeWidgetItem *> itemById_;
     QList<SessionView *> sessions_;
