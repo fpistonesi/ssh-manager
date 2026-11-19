@@ -46,6 +46,7 @@ private:
     void copySelection();
     void pasteClipboard();
     void showContextMenu(const QPoint &pos);
+    void clearTerminal();
     void cleanupFiles();
     void terminateSession();
 
@@ -57,4 +58,7 @@ private:
     bool broadcastActive_ = false;
     bool started_ = false;
     bool finished_ = false;
+#ifdef _WIN32
+    bool clearPending_ = false;
+#endif
 };

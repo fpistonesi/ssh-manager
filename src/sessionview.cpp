@@ -9,6 +9,7 @@
 #include <QIcon>
 #include <QLabel>
 #include <QMenu>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <qtermwidget.h>
@@ -209,10 +210,60 @@ void SessionView::showContextMenu(const QPoint &pos)
 
     menu.addSeparator();
     menu.addAction(QIcon::fromTheme(QStringLiteral("edit-clear")), tr("Pulisci terminale"),
-                   terminal_, &QTermWidget::clear);
+                   this, &SessionView::clearTerminal);
 
     menu.exec(terminal_->mapToGlobal(pos));
     terminal_->setFocus();
+}
+
+void SessionView::clearTerminal()
+{
+#ifdef _WIN32
+    // QTermWidget::clear() resets the local screen and history, then nudges the
+    // window size to make the program redraw. Under ConPTY every resize makes
+    // the pseudo console repaint its own copy of the screen, which brings the
+    // old content straight back. So first let the program clear the screen
+    // (Ctrl+L), which empties ConPTY's buffer too, and only once its output
+    // has settled clear the local history: the repaint then shows the cleared
+    // screen.
+    if (!started_ || finished_) {
+        terminal_->clear();
+        return;
+    }
+    if (clearPending_)
+        return;
+    clearPending_ = true;
+
+    auto *quiet = new QTimer(this);
+    quiet->setSingleShot(true);
+    auto *deadline = new QTimer(this);
+    deadline->setSingleShot(true);
+
+    auto finish = [this, quiet, deadline] {
+        if (!clearPending_)
+            return;
+        quiet->stop();
+        deadline->stop();
+        quiet->deleteLater();
+        deadline->deleteLater();
+        clearPending_ = false;
+        terminal_->clear();
+    };
+    connect(quiet, &QTimer::timeout, this, finish);
+    connect(deadline, &QTimer::timeout, this, finish);
+    // Restart the quiet period on every chunk of output; disconnected
+    // automatically when the timer is deleted.
+    connect(terminal_, &QTermWidget::receivedData, quiet, [this, quiet] {
+        if (clearPending_)
+            quiet->start(200);
+    });
+
+    terminal_->sendText(QString(QChar(0x0c)));
+    quiet->start(500); // first wait covers the round trip to the remote host
+    deadline->start(2000);
+#else
+    terminal_->clear();
+#endif
 }
 
 bool SessionView::eventFilter(QObject *watched, QEvent *event)
