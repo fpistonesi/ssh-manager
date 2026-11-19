@@ -328,6 +328,7 @@ bool SessionView::eventFilter(QObject *watched, QEvent *event)
         // Enter at a shell prompt: record the command line before the
         // terminal processes the key. Full-screen programs (vim, less...)
         // and lines that do not look like a prompt are ignored.
+#ifdef SSHMANAGER_QTW_CURSOR_LINE
         const bool enter = (key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter)
                            && (mods & ~Qt::KeypadModifier) == Qt::NoModifier;
         QWidget *display = terminal_->focusProxy();
@@ -337,6 +338,7 @@ bool SessionView::eventFilter(QObject *watched, QEvent *event)
             if (!command.isEmpty())
                 emit commandEntered(this, command);
         }
+#endif
 
         const bool ctrlShift =
             key->modifiers().testFlag(Qt::ControlModifier)

@@ -58,6 +58,30 @@ target_link_libraries(sshmanager PRIVATE
   OpenSSL::Crypto
 )
 
+# The automatic command history needs QTermWidget::cursorLineText(), added by
+# patches/qtermwidget/0002-*.patch. Distribution packages lack it: build
+# without that part instead of failing.
+set(_qtw_cursor_line OFF)
+get_target_property(_qtw_includes qtermwidget6 INTERFACE_INCLUDE_DIRECTORIES)
+foreach(_dir IN LISTS _qtw_includes)
+  foreach(_header "${_dir}/qtermwidget.h" "${_dir}/qtermwidget6/qtermwidget.h")
+    if(EXISTS "${_header}")
+      file(READ "${_header}" _qtw_header)
+      string(FIND "${_qtw_header}" "cursorLineText" _qtw_found)
+      if(NOT _qtw_found EQUAL -1)
+        set(_qtw_cursor_line ON)
+      endif()
+    endif()
+  endforeach()
+endforeach()
+if(_qtw_cursor_line)
+  target_compile_definitions(sshmanager PRIVATE SSHMANAGER_QTW_CURSOR_LINE=1)
+  message(STATUS "qtermwidget: cursorLineText() available, command history enabled")
+else()
+  message(STATUS "qtermwidget: no cursorLineText(), typed commands are not recorded "
+                 "(see patches/qtermwidget)")
+endif()
+
 # Compile the translator catalogs and embed them under :/i18n.
 qt_add_lrelease(
   TS_FILES

@@ -47,6 +47,8 @@ Gestore di sessioni SSH per desktop Linux, scritto in C++ con **Qt 6 Widgets** e
 ## Requisiti
 
 - Qt 6 (Core, Gui, Widgets), Qt 6 LinguistTools e `qtermwidget6` con header di sviluppo
+  (con il pacchetto della distribuzione funziona tutto tranne la registrazione automatica dei
+  comandi digitati, che richiede la patch `0002` in [`patches/qtermwidget`](patches/qtermwidget/README.md))
 - Client OpenSSH (`/usr/bin/ssh`) e OpenSSL
 - CMake ≥ 3.16 e un compilatore C++17
 
@@ -68,6 +70,8 @@ cmake --build build -j"$(nproc)"
 
 Su Windows serve la versione di `qtermwidget` con il backend **ConPTY** (Windows 10 1809 o
 successivo) e il client OpenSSH incluso nel sistema (`C:\Windows\System32\OpenSSH\ssh.exe`).
+Le modifiche a `qtermwidget` sono in [`patches/qtermwidget`](patches/qtermwidget/README.md),
+da applicare con `git am` al commit upstream indicato lì.
 Toolchain e dipendenze si installano con `aqt` (Qt è compilato con MinGW 13.1):
 
 ```powershell
