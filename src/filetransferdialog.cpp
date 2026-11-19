@@ -74,6 +74,20 @@ QString parentPath(const QString &path)
     return trimmed.left(slash);
 }
 
+#ifdef _WIN32
+// Local paths on Windows: "C:/Users" -> "C:/" -> "" (the list of drives).
+// parentPath() above stays POSIX-only, it is still used for remote paths.
+QString localParentPath(const QString &path)
+{
+    if (path.isEmpty())
+        return QString();
+    const QString clean = QDir::cleanPath(path);
+    if (QDir(clean).isRoot())
+        return QString();
+    return QFileInfo(clean).absolutePath();
+}
+#endif
+
 } // namespace
 
 FileTransferDialog::FileTransferDialog(const Connection &connection, const SftpPlan &plan,
@@ -133,7 +147,12 @@ void FileTransferDialog::buildUi()
 
     localModel_ = new QFileSystemModel(this);
     localModel_->setFilter(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden);
+#ifdef _WIN32
+    // empty root: the model also lists every drive ("Computer" level)
+    localModel_->setRootPath(QString());
+#else
     localModel_->setRootPath(QDir::rootPath());
+#endif
 
     localView_ = new QTreeView(localBox);
     localView_->setObjectName(QStringLiteral("localView"));
@@ -277,7 +296,12 @@ void FileTransferDialog::buildUi()
     connect(remoteView_->selectionModel(), &QItemSelectionModel::selectionChanged, this,
             [this] { updateControls(); });
 
+#ifdef _WIN32
+    connect(localUp, &QToolButton::clicked, this,
+            [this] { navigateLocal(localParentPath(localDir_)); });
+#else
     connect(localUp, &QToolButton::clicked, this, [this] { navigateLocal(parentPath(localDir_)); });
+#endif
     connect(remoteUp, &QToolButton::clicked, this,
             [this] { navigateRemote(parentPath(remoteDir_)); });
     connect(remoteHome, &QToolButton::clicked, this, [this] {
@@ -331,6 +355,16 @@ void FileTransferDialog::finishSession()
 
 void FileTransferDialog::navigateLocal(const QString &path)
 {
+#ifdef _WIN32
+    if (path.trimmed().isEmpty()) {
+        // drive list: nothing can be downloaded here (downloadSelection checks it)
+        localDir_.clear();
+        localView_->setRootIndex(QModelIndex());
+        localPathEdit_->clear();
+        updateControls();
+        return;
+    }
+#endif
     QString clean = QDir::cleanPath(path.trimmed());
     const QFileInfo info(clean);
     if (!info.isDir())
@@ -593,7 +627,12 @@ void FileTransferDialog::updateControls()
     localPathEdit_->setEnabled(idle);
     remotePathEdit_->setEnabled(idle);
     uploadButton_->setEnabled(idle && !selectedLocalPaths().isEmpty());
+#ifdef _WIN32
+    // no download target while the local pane shows the list of drives
+    downloadButton_->setEnabled(idle && !localDir_.isEmpty() && !selectedRemotePaths().isEmpty());
+#else
     downloadButton_->setEnabled(idle && !selectedRemotePaths().isEmpty());
+#endif
     cancelButton_->setEnabled(busy_);
     closeButton_->setEnabled(!busy_);
 }

@@ -63,3 +63,31 @@ qt_add_resources(sshmanager "translations"
 )
 
 install(TARGETS sshmanager RUNTIME DESTINATION bin)
+
+if(WIN32)
+  # GUI subsystem: no console window. The askpass mode still works, OpenSSH
+  # hands its pipes to the helper through the standard handles.
+  set_target_properties(sshmanager PROPERTIES WIN32_EXECUTABLE ON)
+
+  # Runtime files next to the executable, so the build directory can be run
+  # directly (Qt itself is added with windeployqt, see README):
+  #  - libqtermwidget6.dll and its keyboard layouts / color schemes
+  #  - the OpenSSL libcrypto DLL
+  get_filename_component(_qtw_prefix "${qtermwidget6_DIR}/../../.." ABSOLUTE)
+  set(_qtw_data "${_qtw_prefix}/share/qtermwidget6")
+
+  get_filename_component(_ossl_root "${OPENSSL_INCLUDE_DIR}/.." ABSOLUTE)
+  file(GLOB _ossl_dlls "${_ossl_root}/bin/libcrypto-*.dll")
+
+  add_custom_command(TARGET sshmanager POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            $<TARGET_FILE:qtermwidget6> ${_ossl_dlls} $<TARGET_FILE_DIR:sshmanager>
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${_qtw_data}/kb-layouts" "$<TARGET_FILE_DIR:sshmanager>/kb-layouts"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${_qtw_data}/color-schemes" "$<TARGET_FILE_DIR:sshmanager>/color-schemes"
+    VERBATIM)
+
+  install(FILES $<TARGET_FILE:qtermwidget6> ${_ossl_dlls} DESTINATION bin)
+  install(DIRECTORY "${_qtw_data}/kb-layouts" "${_qtw_data}/color-schemes" DESTINATION bin)
+endif()

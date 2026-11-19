@@ -11,7 +11,17 @@
 
 #include <qtermwidget.h>
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#else
 #include <csignal>
+#endif
 
 SessionView::SessionView(const Connection &connection, const SshPlan &plan, QWidget *parent)
     : QWidget(parent), connection_(connection), plan_(plan)
@@ -183,8 +193,21 @@ void SessionView::terminateSession()
     if (!terminal_)
         return;
     const int pid = terminal_->getShellPID();
+#ifdef _WIN32
+    // No SIGHUP on Windows: end ssh.exe right away, so that the temporary key
+    // and askpass files can be deleted. The pseudo console (and any jump host
+    // process attached to it) is closed when the QTermWidget is destroyed.
+    if (pid > 0) {
+        if (HANDLE process = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, DWORD(pid))) {
+            TerminateProcess(process, 1);
+            WaitForSingleObject(process, 2000);
+            CloseHandle(process);
+        }
+    }
+#else
     if (pid > 0)
         ::kill(pid, SIGHUP);
+#endif
 }
 
 void SessionView::cleanupFiles()

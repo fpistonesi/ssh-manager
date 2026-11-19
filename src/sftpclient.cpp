@@ -295,7 +295,13 @@ void SftpSession::stopProcess()
     if (!process_)
         return;
     if (process_->state() != QProcess::NotRunning) {
+#ifdef _WIN32
+        // terminate() only posts WM_CLOSE, which console programs like ssh.exe
+        // ignore: close stdin instead (ssh ends the SFTP channel on EOF).
+        process_->closeWriteChannel();
+#else
         process_->terminate();
+#endif
         if (!process_->waitForFinished(1000))
             process_->kill();
         process_->waitForFinished(1000);

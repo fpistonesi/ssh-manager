@@ -64,6 +64,48 @@ cmake --build build -j"$(nproc)"
 ./build/sshmanager
 ```
 
+### Windows 10/11 (MinGW)
+
+Su Windows serve la versione di `qtermwidget` con il backend **ConPTY** (Windows 10 1809 o
+successivo) e il client OpenSSH incluso nel sistema (`C:\Windows\System32\OpenSSH\ssh.exe`).
+Toolchain e dipendenze si installano con `aqt` (Qt è compilato con MinGW 13.1):
+
+```powershell
+aqt install-qt windows desktop 6.10.3 win64_mingw
+aqt install-tool windows desktop tools_mingw1310 qt.tools.win64_mingw1310
+aqt install-tool windows desktop tools_cmake qt.tools.cmake
+aqt install-tool windows desktop tools_ninja qt.tools.ninja
+aqt install-tool windows desktop tools_opensslv3_x64 qt.tools.opensslv3.win_x64
+```
+
+Con `qtermwidget` (e `lxqt2-build-tools`) installati in un prefisso, ad esempio `deps\prefix`:
+
+```powershell
+$R = "<cartella con 6.10.3, Tools e deps>"
+$env:PATH = "$R\Tools\mingw1310_64\bin;$R\Tools\CMake_64\bin;$R\Tools\Ninja;$R\6.10.3\mingw_64\bin;$env:PATH"
+cmake -S . -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release `
+      -DCMAKE_PREFIX_PATH="$R/6.10.3/mingw_64;$R/deps/prefix" `
+      -DOPENSSL_ROOT_DIR="$R/Tools/OpenSSLv3/Win_x64"
+cmake --build build-win
+windeployqt --release --compiler-runtime build-win\sshmanager.exe
+build-win\sshmanager.exe
+```
+
+La build copia accanto all'eseguibile `libqtermwidget6.dll`, `libcrypto-3-x64.dll`,
+`kb-layouts` e `color-schemes`; `windeployqt` aggiunge Qt e il runtime MinGW, quindi la
+cartella è autosufficiente.
+
+Differenze su Windows:
+
+- i dati sono in `%LOCALAPPDATA%\sshmanager` (stessi file della tabella sotto); le impostazioni
+  non segrete (incluso `ui/language`) sono nel registro, in `HKCU\Software\sshmanager\sshmanager`;
+- i permessi `0600`/`0700` non esistono: la protezione è data dall'ACL del profilo utente
+  (`%LOCALAPPDATA%` è accessibile solo all'utente, a SYSTEM e agli amministratori), che è anche
+  ciò che OpenSSH per Windows richiede per i file di chiave;
+- il terminale locale apre `%COMSPEC%` (cmd.exe);
+- `ProxyCommand` è costruito con il quoting di Windows, perché OpenSSH per Windows lo esegue
+  senza shell.
+
 Al primo avvio viene chiesto di creare la master password. Se esiste un archivio delle
 versioni precedenti (`connections.json` con chiave locale) viene proposta la migrazione: dopo
 l'importazione i vecchi file vengono eliminati.

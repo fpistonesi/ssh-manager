@@ -6,6 +6,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -15,6 +16,57 @@
 
 namespace {
 
+#ifdef _WIN32
+// OpenSSH for Windows does not run ProxyCommand through a shell: the expanded
+// string is handed to CreateProcessW as a command line, so arguments follow
+// the CommandLineToArgvW rules (double quotes, backslash escaping) and single
+// quotes are not special.
+QString shellQuote(const QString &value)
+{
+    if (!value.isEmpty()
+        && !value.contains(QRegularExpression(QStringLiteral("[\\s\"]"))))
+        return value;
+
+    QString quoted = QStringLiteral("\"");
+    int backslashes = 0;
+    for (const QChar c : value) {
+        if (c == QLatin1Char('\\')) {
+            ++backslashes;
+            continue;
+        }
+        if (c == QLatin1Char('"'))
+            quoted += QString(backslashes * 2 + 1, QLatin1Char('\\'));
+        else
+            quoted += QString(backslashes, QLatin1Char('\\'));
+        quoted += c;
+        backslashes = 0;
+    }
+    quoted += QString(backslashes * 2, QLatin1Char('\\'));
+    quoted += QLatin1Char('"');
+    return quoted;
+}
+
+// Path values inside "-o Option=value": OpenSSH splits some of them (e.g.
+// UserKnownHostsFile accepts a list) on whitespace, and Windows profile paths
+// may contain spaces ("C:/Users/Mario Rossi/...").
+QString optionPath(const QString &path)
+{
+    return path.contains(QLatin1Char(' ')) ? QLatin1Char('"') + path + QLatin1Char('"') : path;
+}
+
+QString sshExecutable()
+{
+    // OpenSSH client shipped with Windows 10/11 (optional feature, on by default).
+    QString exe = QStandardPaths::findExecutable(QStringLiteral("ssh"));
+    if (exe.isEmpty()) {
+        const QString builtin = qEnvironmentVariable("SystemRoot", QStringLiteral("C:\\Windows"))
+                                + QStringLiteral("\\System32\\OpenSSH\\ssh.exe");
+        if (QFileInfo::exists(builtin))
+            exe = builtin;
+    }
+    return exe.isEmpty() ? QStringLiteral("ssh.exe") : QDir::toNativeSeparators(exe);
+}
+#else
 QString shellQuote(const QString &value)
 {
     QString escaped = value;
@@ -22,11 +74,17 @@ QString shellQuote(const QString &value)
     return QLatin1Char('\'') + escaped + QLatin1Char('\'');
 }
 
+QString optionPath(const QString &path)
+{
+    return path;
+}
+
 QString sshExecutable()
 {
     const QString exe = QStandardPaths::findExecutable(QStringLiteral("ssh"));
     return exe.isEmpty() ? QStringLiteral("/usr/bin/ssh") : exe;
 }
+#endif
 
 bool safeHostToken(const QString &value)
 {
@@ -68,7 +126,7 @@ QStringList authOptions(const Connection &connection)
 QStringList commonOptions()
 {
     return {QStringLiteral("-o"),
-            QStringLiteral("UserKnownHostsFile=") + paths::knownHostsFile(),
+            QStringLiteral("UserKnownHostsFile=") + optionPath(paths::knownHostsFile()),
             QStringLiteral("-o"), QStringLiteral("StrictHostKeyChecking=accept-new"),
             QStringLiteral("-o"), QStringLiteral("ConnectTimeout=20"),
             QStringLiteral("-o"), QStringLiteral("NumberOfPasswordPrompts=1"),
@@ -91,7 +149,12 @@ QString hopCommand(const QString &ssh, const Connection &hop, const QString &nes
     quoted.reserve(args.size());
     for (const QString &arg : args)
         quoted << shellQuote(arg);
+#ifdef _WIN32
+    // the ssh path itself may contain spaces (e.g. C:\Program Files\OpenSSH)
+    return shellQuote(ssh) + QLatin1Char(' ') + quoted.join(QLatin1Char(' '));
+#else
     return ssh + QLatin1Char(' ') + quoted.join(QLatin1Char(' '));
+#endif
 }
 
 QString tunnelSpec(const TunnelConfig &tunnel)
@@ -227,11 +290,19 @@ QString proxyOption(const QString &ssh, const QVector<Connection> &hops)
 QStringList askpassEnvironment(const QString &askpassFile)
 {
     QStringList environment;
+#ifdef _WIN32
+    // OpenSSH for Windows honours SSH_ASKPASS(_REQUIRE) and needs no DISPLAY.
+    environment << QStringLiteral("SSH_ASKPASS=")
+                       + QDir::toNativeSeparators(QCoreApplication::applicationFilePath())
+                << QStringLiteral("SSH_ASKPASS_REQUIRE=force")
+                << QStringLiteral("SSHMANAGER_ASKPASS_FILE=") + QDir::toNativeSeparators(askpassFile);
+#else
     environment << QStringLiteral("SSH_ASKPASS=") + QCoreApplication::applicationFilePath()
                 << QStringLiteral("SSH_ASKPASS_REQUIRE=force")
                 << QStringLiteral("SSHMANAGER_ASKPASS_FILE=") + askpassFile;
     if (qEnvironmentVariableIsEmpty("DISPLAY"))
         environment << QStringLiteral("DISPLAY=:0");
+#endif
     return environment;
 }
 
@@ -244,6 +315,10 @@ QString expandUserPath(const QString &path)
         return QDir::homePath();
     if (trimmed.startsWith(QLatin1String("~/")))
         return QDir::homePath() + trimmed.mid(1);
+#ifdef _WIN32
+    if (trimmed.startsWith(QLatin1String("~\\")))
+        return QDir::homePath() + QLatin1Char('/') + trimmed.mid(2);
+#endif
     return trimmed;
 }
 
@@ -331,7 +406,7 @@ SshPlan buildQuickSshPlan(const QString &user, const QString &host, quint16 port
     // No askpass file here and no PreferredAuthentications restriction: ssh can
     // use the agent, a key, or ask for a password directly in the terminal.
     plan.args << QStringLiteral("-o")
-              << QStringLiteral("UserKnownHostsFile=") + paths::knownHostsFile()
+              << QStringLiteral("UserKnownHostsFile=") + optionPath(paths::knownHostsFile())
               << QStringLiteral("-o") << QStringLiteral("StrictHostKeyChecking=accept-new")
               << QStringLiteral("-o") << QStringLiteral("ConnectTimeout=20")
               << QStringLiteral("-o") << QStringLiteral("ServerAliveInterval=30")
