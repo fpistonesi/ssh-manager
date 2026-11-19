@@ -83,4 +83,5 @@ private:
     QComboBox *jump_ = nullptr;
     QTableWidget *tunnels_ = nullptr;
     QPlainTextEdit *notes_ = nullptr;
+    QLineEdit *startupCommand_ = nullptr;
 };

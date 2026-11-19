@@ -1,6 +1,7 @@
 #include "sessionview.h"
 
 #include "knownhosts.h"
+#include "snippets.h"
 
 #include <QRegularExpression>
 #include <QApplication>
@@ -322,6 +323,19 @@ bool SessionView::eventFilter(QObject *watched, QEvent *event)
             if (!finished_)
                 pasteClipboard();
             return true;
+        }
+
+        // Enter at a shell prompt: record the command line before the
+        // terminal processes the key. Full-screen programs (vim, less...)
+        // and lines that do not look like a prompt are ignored.
+        const bool enter = (key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter)
+                           && (mods & ~Qt::KeypadModifier) == Qt::NoModifier;
+        QWidget *display = terminal_->focusProxy();
+        if (enter && started_ && !finished_ && !connection_.local
+            && (watched == display || !display) && !terminal_->isAlternateScreen()) {
+            const QString command = snippets::commandFromPromptLine(terminal_->cursorLineText());
+            if (!command.isEmpty())
+                emit commandEntered(this, command);
         }
 
         const bool ctrlShift =

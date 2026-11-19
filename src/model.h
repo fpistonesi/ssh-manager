@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QHash>
 #include <QJsonObject>
 #include <QString>
 #include <QStringList>
@@ -59,6 +60,8 @@ struct Connection {
     QStringList tags;
     QVector<TunnelConfig> tunnels;
     TerminalProfile terminal;
+    // Run on the server when the session opens, then an interactive shell.
+    QString startupCommand;
     bool local = false;  // transient local shell, never saved in the vault
 
     QString displayName() const { return name.isEmpty() ? host : name; }
@@ -70,6 +73,16 @@ struct Connection {
     }
 
     void clearSensitive();
+};
+
+// A reusable command. ${host}, ${user}, ${port} and ${name} are filled in
+// from the target session; any other ${variable} is asked when sending.
+struct Snippet {
+    QString id;
+    QString name;
+    QString command;
+    QString description;
+    bool runImmediately = true; // send Enter after the text
 };
 
 struct Node {
@@ -88,8 +101,14 @@ public:
     ConnectionStore();
 
     Node root;
+    QVector<Snippet> snippets;
+    // Commands typed per connection id, most recent first.
+    QHash<QString, QStringList> history;
+    static constexpr int kHistoryLimit = 200;
 
     void reset();
+    void addHistory(const QString &connectionId, const QString &command);
+    Snippet *findSnippet(const QString &id);
 
     // Plaintext JSON of the whole store; only ever handed to the encrypted vault.
     QJsonObject toJson() const;

@@ -98,6 +98,8 @@ QJsonObject connectionToJson(const Connection &c)
     o[QStringLiteral("keyName")] = c.keyName;
     o[QStringLiteral("jumpId")] = c.jumpId;
     o[QStringLiteral("notes")] = c.notes;
+    if (!c.startupCommand.isEmpty())
+        o[QStringLiteral("startupCommand")] = c.startupCommand;
     o[QStringLiteral("favorite")] = c.favorite;
     QJsonArray tags;
     for (const QString &tag : c.tags)
@@ -130,6 +132,7 @@ Connection connectionFromJson(const QJsonObject &o, bool legacy)
     c.keyName = o.value(QStringLiteral("keyName")).toString();
     c.jumpId = o.value(QStringLiteral("jumpId")).toString();
     c.notes = o.value(QStringLiteral("notes")).toString();
+    c.startupCommand = o.value(QStringLiteral("startupCommand")).toString();
     c.favorite = o.value(QStringLiteral("favorite")).toBool(false);
     for (const QJsonValue &tag : o.value(QStringLiteral("tags")).toArray()) {
         const QString value = tag.toString().trimmed();
@@ -250,6 +253,8 @@ ConnectionStore::ConnectionStore()
 void ConnectionStore::reset()
 {
     clearSensitive();
+    snippets.clear();
+    history.clear();
     root = Node{};
     root.kind = Node::Kind::Folder;
     root.id = QStringLiteral("root");
@@ -267,7 +272,46 @@ QJsonObject ConnectionStore::toJson() const
     QJsonObject document;
     document[QStringLiteral("version")] = 2;
     document[QStringLiteral("root")] = nodeToJson(root);
+
+    QJsonArray snippetArray;
+    for (const Snippet &snippet : snippets) {
+        QJsonObject o;
+        o[QStringLiteral("id")] = snippet.id;
+        o[QStringLiteral("name")] = snippet.name;
+        o[QStringLiteral("command")] = snippet.command;
+        o[QStringLiteral("description")] = snippet.description;
+        o[QStringLiteral("runImmediately")] = snippet.runImmediately;
+        snippetArray.append(o);
+    }
+    document[QStringLiteral("snippets")] = snippetArray;
+
+    QJsonObject historyObject;
+    for (auto it = history.begin(); it != history.end(); ++it) {
+        if (!it.value().isEmpty())
+            historyObject[it.key()] = QJsonArray::fromStringList(it.value());
+    }
+    document[QStringLiteral("history")] = historyObject;
     return document;
+}
+
+void ConnectionStore::addHistory(const QString &connectionId, const QString &command)
+{
+    if (connectionId.isEmpty() || command.isEmpty())
+        return;
+    QStringList &list = history[connectionId];
+    list.removeAll(command);
+    list.prepend(command);
+    while (list.size() > kHistoryLimit)
+        list.removeLast();
+}
+
+Snippet *ConnectionStore::findSnippet(const QString &id)
+{
+    for (Snippet &snippet : snippets) {
+        if (snippet.id == id)
+            return &snippet;
+    }
+    return nullptr;
 }
 
 bool ConnectionStore::fromJson(const QJsonObject &document, QString *error)
@@ -289,6 +333,30 @@ bool ConnectionStore::fromJson(const QJsonObject &document, QString *error)
     if (loaded.id.isEmpty())
         loaded.id = QStringLiteral("root");
     root = loaded;
+
+    // Archives written before snippets and history simply lack these keys.
+    for (const QJsonValue &value : document.value(QStringLiteral("snippets")).toArray()) {
+        const QJsonObject o = value.toObject();
+        Snippet snippet;
+        snippet.id = o.value(QStringLiteral("id")).toString();
+        if (snippet.id.isEmpty())
+            snippet.id = newId();
+        snippet.name = o.value(QStringLiteral("name")).toString();
+        snippet.command = o.value(QStringLiteral("command")).toString();
+        snippet.description = o.value(QStringLiteral("description")).toString();
+        snippet.runImmediately = o.value(QStringLiteral("runImmediately")).toBool(true);
+        if (!snippet.command.isEmpty())
+            snippets.append(snippet);
+    }
+    const QJsonObject historyObject = document.value(QStringLiteral("history")).toObject();
+    for (auto it = historyObject.begin(); it != historyObject.end(); ++it) {
+        QStringList commands;
+        for (const QJsonValue &command : it.value().toArray())
+            commands << command.toString();
+        commands.removeAll(QString());
+        if (!commands.isEmpty())
+            history.insert(it.key(), commands.mid(0, kHistoryLimit));
+    }
     return true;
 }
 

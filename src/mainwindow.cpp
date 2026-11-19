@@ -11,6 +11,10 @@
 #include "terminaldialog.h"
 #include "knownhosts.h"
 #include "knownhostsdialog.h"
+#include "snippetdialog.h"
+#include "snippets.h"
+
+#include <QFontDatabase>
 #include "tunnelprobe.h"
 #include "tunnelservice.h"
 
@@ -234,6 +238,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     connect(mdi_, &QMdiArea::subWindowActivated, this, [this](QMdiSubWindow *) {
         updateSessionAction();
         highlightActiveSession();
+        rebuildHistoryList();
         if (!locked_) {
             if (SessionView *session = activeSession())
                 session->terminal()->setFocus();
@@ -430,6 +435,11 @@ void MainWindow::createActions()
     connect(startTunnelsAction_, &QAction::triggered, this,
             [this] { startTunnelService(selectedId()); });
 
+    newSnippetAction_ = new QAction(tr("Nuovo snippet…"), this);
+    newSnippetAction_->setIconText(tr("Nuovo snippet"));
+    newSnippetAction_->setToolTip(tr("Salva un comando da riusare, con variabili"));
+    connect(newSnippetAction_, &QAction::triggered, this, [this] { newSnippet(Snippet()); });
+
     knownHostsAction_ = new QAction(tr("Chiavi host…"), this);
     knownHostsAction_->setIconText(tr("Chiavi host"));
     knownHostsAction_->setToolTip(
@@ -518,6 +528,7 @@ void MainWindow::createActions()
     transferAction_->setIcon(themed(QStringLiteral("folder-remote"), QStyle::SP_DriveNetIcon));
     startTunnelsAction_->setIcon(themed(QStringLiteral("network-connect"), QStyle::SP_DriveNetIcon));
     knownHostsAction_->setIcon(themed(QStringLiteral("security-high"), QStyle::SP_DialogYesButton));
+    newSnippetAction_->setIcon(themed(QStringLiteral("list-add"), QStyle::SP_FileDialogNewFolder));
     favoriteAction_->setIcon(themed(QStringLiteral("starred"), QStyle::SP_DialogApplyButton));
     favoritesOnlyAction_->setIcon(
         themed(QStringLiteral("starred"), QStyle::SP_DialogApplyButton));
@@ -594,7 +605,7 @@ void MainWindow::createActions()
         importAction_,           backupAction_,         quitAction_,
         broadcastAction_,        includeAction_,        terminalAction_,
         transferAction_,         favoriteAction_,       favoritesOnlyAction_,
-        startTunnelsAction_,     knownHostsAction_,
+        startTunnelsAction_,     knownHostsAction_,     newSnippetAction_,
         closeSessionAction_,     closeAllAction_,
         tileAction_,             tileVerticalAction_,
         tileHorizontalAction_,   gridAction_,           cascadeAction_,
@@ -775,6 +786,12 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
                       {makeButton(broadcastAction_, tabs), makeStack({includeAction_}, tabs)},
                       tabs),
             makeGroup(tr("Terminale"), {makeButton(terminalAction_, tabs)}, tabs),
+            makeGroup(tr("Comandi"),
+                      {makeButton(newSnippetAction_, tabs),
+                       makeStack({snippetDock_->toggleViewAction(),
+                                  historyDock_->toggleViewAction()},
+                                 tabs)},
+                      tabs),
             makeGroup(tr("Navigazione"),
                       {makeStack({previousSessionAction_, nextSessionAction_,
                                   closeSessionAction_, closeAllAction_},
@@ -793,7 +810,9 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
             makeGroup(tr("Pannelli"),
                       {makeStack({connectionsDock_->toggleViewAction(),
                                   sessionDock_->toggleViewAction(),
-                                  tunnelDock_->toggleViewAction()},
+                                  tunnelDock_->toggleViewAction(),
+                                  snippetDock_->toggleViewAction(),
+                                  historyDock_->toggleViewAction()},
                                  tabs)},
                       tabs)});
 
@@ -1251,6 +1270,332 @@ void MainWindow::createDocks()
             tunnelTimer_->stop();
         }
     });
+
+    createCommandDocks();
+}
+
+void MainWindow::createCommandDocks()
+{
+    // --- Snippets -------------------------------------------------------
+    snippetDock_ = new QDockWidget(tr("Snippet"), this);
+    snippetDock_->setObjectName(QStringLiteral("snippetsDock"));
+    snippetDock_->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea
+                                  | Qt::BottomDockWidgetArea);
+    auto *snippetPanel = new QWidget(snippetDock_);
+    auto *snippetLayout = new QVBoxLayout(snippetPanel);
+    snippetLayout->setContentsMargins(6, 6, 6, 6);
+    snippetLayout->setSpacing(6);
+
+    auto *snippetTop = new QHBoxLayout();
+    snippetTop->setSpacing(4);
+    snippetFilter_ = new QLineEdit(snippetPanel);
+    snippetFilter_->setPlaceholderText(tr("Filtra snippet…"));
+    snippetFilter_->setClearButtonEnabled(true);
+    auto *addSnippet = new QToolButton(snippetPanel);
+    addSnippet->setDefaultAction(newSnippetAction_);
+    addSnippet->setAutoRaise(true);
+    snippetTop->addWidget(snippetFilter_, 1);
+    snippetTop->addWidget(addSnippet);
+    snippetLayout->addLayout(snippetTop);
+
+    snippetList_ = new QTreeWidget(snippetPanel);
+    snippetList_->setColumnCount(2);
+    snippetList_->setHeaderLabels({tr("Nome"), tr("Comando")});
+    snippetList_->setRootIsDecorated(false);
+    snippetList_->setAlternatingRowColors(true);
+    snippetList_->setUniformRowHeights(true);
+    snippetList_->setContextMenuPolicy(Qt::CustomContextMenu);
+    setupResizableHeader(snippetList_, QStringLiteral("snippets"), 140);
+    snippetLayout->addWidget(snippetList_, 1);
+    snippetDock_->setWidget(snippetPanel);
+    snippetDock_->toggleViewAction()->setIcon(
+        QIcon::fromTheme(QStringLiteral("insert-text"),
+                         style()->standardIcon(QStyle::SP_FileDialogContentsView)));
+    addDockWidget(Qt::LeftDockWidgetArea, snippetDock_);
+    tabifyDockWidget(tunnelDock_, snippetDock_);
+
+    connect(snippetFilter_, &QLineEdit::textChanged, this, &MainWindow::rebuildSnippetList);
+    connect(snippetList_, &QTreeWidget::itemActivated, this, [this](QTreeWidgetItem *item, int) {
+        if (Snippet *snippet = item ? store_.findSnippet(item->data(0, Qt::UserRole).toString())
+                                    : nullptr)
+            sendCommand(snippet->command, snippet->runImmediately, false, snippet->name);
+    });
+    connect(snippetList_, &QTreeWidget::customContextMenuRequested, this, [this](const QPoint &pos) {
+        if (locked_)
+            return;
+        QTreeWidgetItem *item = snippetList_->itemAt(pos);
+        const QString id = item ? item->data(0, Qt::UserRole).toString() : QString();
+        QMenu menu(this);
+        QAction *sendActive = nullptr;
+        QAction *sendAll = nullptr;
+        QAction *edit = nullptr;
+        QAction *duplicate = nullptr;
+        QAction *remove = nullptr;
+        if (!id.isEmpty()) {
+            sendActive = menu.addAction(tr("Invia alla sessione attiva"));
+            sendActive->setEnabled(activeSession() != nullptr);
+            sendAll = menu.addAction(tr("Invia alle sessioni incluse nella trasmissione"));
+            sendAll->setEnabled(!sessions_.isEmpty());
+            menu.addSeparator();
+            edit = menu.addAction(tr("Modifica…"));
+            duplicate = menu.addAction(tr("Duplica"));
+            remove = menu.addAction(tr("Elimina"));
+            menu.addSeparator();
+        }
+        menu.addAction(newSnippetAction_);
+        QAction *chosen = menu.exec(snippetList_->viewport()->mapToGlobal(pos));
+        Snippet *snippet = chosen && !id.isEmpty() ? store_.findSnippet(id) : nullptr;
+        if (!snippet)
+            return;
+        if (chosen == sendActive || chosen == sendAll) {
+            const Snippet copy = *snippet;
+            sendCommand(copy.command, copy.runImmediately, chosen == sendAll, copy.name);
+        } else if (chosen == edit) {
+            editSnippet(id);
+        } else if (chosen == duplicate) {
+            Snippet copy = *snippet;
+            copy.id = ConnectionStore::newId();
+            copy.name += tr(" (copia)");
+            store_.snippets.append(copy);
+            persist();
+            rebuildSnippetList();
+        } else if (chosen == remove) {
+            if (QMessageBox::question(this, tr("Elimina snippet"),
+                                      tr("Eliminare lo snippet \"%1\"?").arg(snippet->name))
+                != QMessageBox::Yes)
+                return;
+            for (int i = 0; i < store_.snippets.size(); ++i) {
+                if (store_.snippets.at(i).id == id) {
+                    store_.snippets.removeAt(i);
+                    break;
+                }
+            }
+            persist();
+            rebuildSnippetList();
+        }
+    });
+
+    // --- Command history of the active session's connection -------------
+    historyDock_ = new QDockWidget(tr("Cronologia"), this);
+    historyDock_->setObjectName(QStringLiteral("historyDock"));
+    historyDock_->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea
+                                  | Qt::BottomDockWidgetArea);
+    historyList_ = new QTreeWidget(historyDock_);
+    historyList_->setColumnCount(1);
+    historyList_->setHeaderHidden(true);
+    historyList_->setRootIsDecorated(false);
+    historyList_->setAlternatingRowColors(true);
+    historyList_->setUniformRowHeights(true);
+    historyList_->setContextMenuPolicy(Qt::CustomContextMenu);
+    historyList_->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    historyDock_->setWidget(historyList_);
+    historyDock_->toggleViewAction()->setIcon(
+        QIcon::fromTheme(QStringLiteral("document-open-recent"),
+                         style()->standardIcon(QStyle::SP_BrowserReload)));
+    addDockWidget(Qt::LeftDockWidgetArea, historyDock_);
+    tabifyDockWidget(snippetDock_, historyDock_);
+    sessionDock_->raise();
+
+    connect(historyList_, &QTreeWidget::itemActivated, this, [this](QTreeWidgetItem *item, int) {
+        if (item)
+            sendCommand(item->text(0), true, false, QString());
+    });
+    connect(historyList_, &QTreeWidget::customContextMenuRequested, this, [this](const QPoint &pos) {
+        if (locked_ || historyConnectionId_.isEmpty())
+            return;
+        QTreeWidgetItem *item = historyList_->itemAt(pos);
+        const QString command = item ? item->text(0) : QString();
+        QMenu menu(this);
+        QAction *run = nullptr;
+        QAction *insert = nullptr;
+        QAction *save = nullptr;
+        QAction *copy = nullptr;
+        QAction *remove = nullptr;
+        if (!command.isEmpty()) {
+            const bool canSend = activeSession() != nullptr;
+            run = menu.addAction(tr("Esegui nella sessione attiva"));
+            run->setEnabled(canSend);
+            insert = menu.addAction(tr("Inserisci senza eseguire"));
+            insert->setEnabled(canSend);
+            save = menu.addAction(tr("Salva come snippet…"));
+            copy = menu.addAction(tr("Copia"));
+            menu.addSeparator();
+            remove = menu.addAction(tr("Elimina dalla cronologia"));
+        }
+        QAction *clear = menu.addAction(tr("Svuota cronologia"));
+        clear->setEnabled(historyList_->topLevelItemCount() > 0);
+        QAction *chosen = menu.exec(historyList_->viewport()->mapToGlobal(pos));
+        if (!chosen)
+            return;
+        if (chosen == run || chosen == insert) {
+            sendCommand(command, chosen == run, false, QString());
+        } else if (chosen == save) {
+            Snippet snippet;
+            snippet.command = command;
+            newSnippet(snippet);
+        } else if (chosen == copy) {
+            QGuiApplication::clipboard()->setText(command);
+        } else if (chosen == remove) {
+            store_.history[historyConnectionId_].removeAll(command);
+            historySaveTimer_->start();
+            rebuildHistoryList();
+        } else if (chosen == clear) {
+            if (QMessageBox::question(this, tr("Svuota cronologia"),
+                                      tr("Eliminare tutti i comandi registrati per %1?")
+                                          .arg(historyDock_->windowTitle()))
+                != QMessageBox::Yes)
+                return;
+            store_.history.remove(historyConnectionId_);
+            historySaveTimer_->start();
+            rebuildHistoryList();
+        }
+    });
+
+    // History changes often: save it shortly after the last command instead
+    // of re-encrypting the vault on every Enter.
+    historySaveTimer_ = new QTimer(this);
+    historySaveTimer_->setSingleShot(true);
+    historySaveTimer_->setInterval(5000);
+    connect(historySaveTimer_, &QTimer::timeout, this, [this] { persist(); });
+}
+
+void MainWindow::rebuildSnippetList()
+{
+    if (!snippetList_)
+        return;
+    snippetList_->clear();
+    const QString needle = snippetFilter_->text().trimmed();
+    for (const Snippet &snippet : store_.snippets) {
+        if (!needle.isEmpty() && !snippet.name.contains(needle, Qt::CaseInsensitive)
+            && !snippet.command.contains(needle, Qt::CaseInsensitive)
+            && !snippet.description.contains(needle, Qt::CaseInsensitive))
+            continue;
+        auto *item = new QTreeWidgetItem(snippetList_);
+        item->setText(0, snippet.name);
+        item->setText(1, QString(snippet.command).replace(QLatin1Char('\n'), QStringLiteral(" ⏎ ")));
+        QString tip = snippet.command.toHtmlEscaped();
+        if (!snippet.description.isEmpty())
+            tip = QStringLiteral("<b>%1</b><br>").arg(snippet.description.toHtmlEscaped()) + tip;
+        item->setToolTip(0, QStringLiteral("<pre style=\"white-space:pre-wrap\">%1</pre>").arg(tip));
+        item->setToolTip(1, item->toolTip(0));
+        item->setData(0, Qt::UserRole, snippet.id);
+    }
+    snippetList_->sortItems(0, Qt::AscendingOrder);
+}
+
+void MainWindow::rebuildHistoryList()
+{
+    if (!historyList_)
+        return;
+
+    // The active session's connection, else the host selected in the tree.
+    QString id;
+    QString name;
+    if (!locked_) {
+        if (SessionView *session = activeSession(); session && !session->connection().local) {
+            id = session->connection().id;
+            name = session->connection().displayName();
+        } else if (const Node *node = store_.findNode(selectedId());
+                   node && node->kind == Node::Kind::Host) {
+            id = node->id;
+            name = node->conn.displayName();
+        }
+    }
+    historyConnectionId_ = id;
+    historyDock_->setWindowTitle(name.isEmpty() ? tr("Cronologia")
+                                                : tr("Cronologia — %1").arg(name));
+    historyList_->clear();
+    for (const QString &command : store_.history.value(id)) {
+        auto *item = new QTreeWidgetItem(historyList_);
+        item->setText(0, command);
+        item->setToolTip(0, command);
+    }
+}
+
+void MainWindow::recordCommand(SessionView *session, const QString &command)
+{
+    if (locked_ || !session)
+        return;
+    const QString id = session->connection().id;
+    if (!store_.findConnection(id))
+        return; // quick connections are not saved, neither is their history
+    store_.addHistory(id, command);
+    historySaveTimer_->start();
+    if (id == historyConnectionId_)
+        rebuildHistoryList();
+}
+
+void MainWindow::sendCommand(const QString &text, bool execute, bool toBroadcast,
+                             const QString &title)
+{
+    if (locked_ || text.isEmpty())
+        return;
+
+    QList<SessionView *> targets;
+    if (toBroadcast) {
+        for (SessionView *session : sessions_) {
+            if (!session->isFinished() && session->isIncludedInBroadcast())
+                targets << session;
+        }
+    } else if (SessionView *session = activeSession(); session && !session->isFinished()) {
+        targets << session;
+    }
+    if (targets.isEmpty()) {
+        statusBar()->showMessage(toBroadcast ? tr("Nessuna sessione inclusa nella trasmissione")
+                                             : tr("Nessuna sessione attiva"),
+                                 5000);
+        return;
+    }
+
+    // Custom ${variables} are asked once and shared by every target.
+    QString command = text;
+    const QStringList variables = snippets::customVariables(command);
+    if (!variables.isEmpty()) {
+        if (!askSnippetVariables(this, title.isEmpty() ? tr("Variabili") : title, variables,
+                                 &snippetValues_))
+            return;
+        command = snippets::applyVariables(command, snippetValues_);
+    }
+
+    for (SessionView *session : targets) {
+        const QString expanded = snippets::expandBuiltins(command, session->connection());
+        session->sendText(execute ? expanded + QLatin1Char('\n') : expanded);
+        if (execute && !expanded.contains(QLatin1Char('\n')))
+            recordCommand(session, expanded);
+    }
+    if (SessionView *active = activeSession())
+        active->terminal()->setFocus();
+}
+
+void MainWindow::newSnippet(const Snippet &prefill)
+{
+    if (locked_)
+        return;
+    SnippetDialog dialog(prefill, this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    Snippet snippet = dialog.snippet();
+    snippet.id = ConnectionStore::newId();
+    store_.snippets.append(snippet);
+    persist();
+    rebuildSnippetList();
+    snippetDock_->show();
+    snippetDock_->raise();
+}
+
+void MainWindow::editSnippet(const QString &id)
+{
+    Snippet *existing = locked_ ? nullptr : store_.findSnippet(id);
+    if (!existing)
+        return;
+    SnippetDialog dialog(*existing, this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    if (Snippet *current = store_.findSnippet(id)) {
+        *current = dialog.snippet();
+        persist();
+        rebuildSnippetList();
+    }
 }
 
 SessionView *MainWindow::tunnelRowSession(QTreeWidgetItem *item) const
@@ -1957,6 +2302,11 @@ QTreeWidgetItem *MainWindow::addNodeItem(QTreeWidgetItem *parentItem, const Node
 
 void MainWindow::rebuildTree(const QString &selectId)
 {
+    // Snippets and history live in the same archive: refresh them on
+    // unlock, lock and import too.
+    rebuildSnippetList();
+    rebuildHistoryList();
+
     itemById_.clear();
     tree_->clear();
     for (const Node &child : store_.root.children)
@@ -2199,6 +2549,12 @@ void MainWindow::lockVault()
     if (locked_)
         return;
 
+    // Save the command history still waiting for its delayed save.
+    if (historySaveTimer_ && historySaveTimer_->isActive()) {
+        historySaveTimer_->stop();
+        persist();
+    }
+
     const auto windows = mdi_->subWindowList();
     for (QMdiSubWindow *sub : windows)
         sub->close();
@@ -2264,7 +2620,9 @@ void MainWindow::updateNodeActions()
             hasTunnels = hasTunnels || tunnel.enabled;
     }
     startTunnelsAction_->setEnabled(hasTunnels);
+    newSnippetAction_->setEnabled(!locked_);
     updateTransferAction();
+    rebuildHistoryList();
 }
 
 void MainWindow::toggleFavorite(bool favorite)
@@ -2911,6 +3269,7 @@ void MainWindow::startSession(const Connection &connection, const SshPlan &plan)
             [this](SessionView *from, const QString &hostName, const QString &fingerprint) {
                 handleHostKeyChanged(hostName, fingerprint, from->connection().id, from, nullptr);
             });
+    connect(session, &SessionView::commandEntered, this, &MainWindow::recordCommand);
     connect(session, &SessionView::stateChanged, this, &MainWindow::rebuildSessionList);
     connect(session, &QObject::destroyed, this, [this, session] {
         sessions_.removeAll(session);

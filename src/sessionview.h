@@ -35,6 +35,9 @@ public:
 signals:
     void keyPressed(SessionView *self, QKeyEvent *event);
     void pasteRequested(SessionView *self, const QString &text);
+    // A command line was submitted at a shell prompt (read from the screen,
+    // so text the terminal does not echo, like passwords, never shows up).
+    void commandEntered(SessionView *self, const QString &command);
     // ssh refused the connection because the stored key of `hostName`
     // ("host" or "[host]:port", possibly a jump host) no longer matches.
     // `newFingerprint` is the key the server sent, when ssh printed it.

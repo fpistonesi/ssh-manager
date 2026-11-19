@@ -11,6 +11,7 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFontDatabase>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -195,6 +196,21 @@ ConnectionDialog::ConnectionDialog(const ConnectionStore &store, QWidget *parent
     notes_ = new QPlainTextEdit(notesGroup);
     notes_->setMaximumHeight(70);
     notesLayout->addWidget(notes_);
+
+    auto *startupGroup = new QGroupBox(tr("Comando all'avvio"), this);
+    auto *startupLayout = new QVBoxLayout(startupGroup);
+    startupCommand_ = new QLineEdit(startupGroup);
+    startupCommand_->setPlaceholderText(tr("es. cd /var/www && git status"));
+    startupCommand_->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    startupLayout->addWidget(startupCommand_);
+    auto *startupHint = new QLabel(
+        tr("Eseguito sul server all'apertura della sessione, poi si apre la shell interattiva. "
+           "Puoi usare ${host}, ${user}, ${port} e ${name}."),
+        startupGroup);
+    startupHint->setWordWrap(true);
+    startupHint->setEnabled(false);
+    startupLayout->addWidget(startupHint);
+    terminalPageLayout->addWidget(startupGroup);
     terminalPageLayout->addWidget(notesGroup);
     terminalPageLayout->addStretch(1);
 
@@ -478,6 +494,7 @@ void ConnectionDialog::setConnection(const Connection &connection)
     keyName_ = connection.keyName;
     updateKeyStatus();
     notes_->setPlainText(connection.notes);
+    startupCommand_->setText(connection.startupCommand);
     favorite_->setChecked(connection.favorite);
     tags_->setText(connection.tags.join(QStringLiteral(", ")));
     terminal_ = connection.terminal;
@@ -527,6 +544,7 @@ Connection ConnectionDialog::connection() const
     connection.keyName = keyName_;
     connection.jumpId = jump_->currentData().toString();
     connection.notes = notes_->toPlainText();
+    connection.startupCommand = startupCommand_->text().trimmed();
     connection.favorite = favorite_->isChecked();
     for (const QString &tag : tags_->text().split(QLatin1Char(','), Qt::SkipEmptyParts)) {
         const QString trimmed = tag.trimmed();

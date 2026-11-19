@@ -414,6 +414,21 @@
             <source>Controlla la riga %1 dei tunnel: %2.</source>
             <translation>Check tunnel row %1: %2.</translation>
         </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Comando all'avvio</source>
+            <translation>Startup command</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>es. cd /var/www &amp;&amp; git status</source>
+            <translation>e.g. cd /var/www &amp;&amp; git status</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Eseguito sul server all'apertura della sessione, poi si apre la shell interattiva. Puoi usare ${host}, ${user}, ${port} e ${name}.</source>
+            <translation>Run on the server when the session opens, then the interactive shell starts. You can use ${host}, ${user}, ${port} and ${name}.</translation>
+        </message>
     </context>
     <context>
         <name>FileTransferDialog</name>
@@ -2039,6 +2054,121 @@ If you remove the saved key, the new fingerprint will be shown for confirmation 
             <source>Impossibile aggiornare il file delle chiavi: %1</source>
             <translation>Cannot update the key file: %1</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Nuovo snippet…</source>
+            <translation>New snippet…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Nuovo snippet</source>
+            <translation>New snippet</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Salva un comando da riusare, con variabili</source>
+            <translation>Save a reusable command, with variables</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Comandi</source>
+            <translation>Commands</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Snippet</source>
+            <translation>Snippets</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Filtra snippet…</source>
+            <translation>Filter snippets…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Comando</source>
+            <translation>Command</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Invia alla sessione attiva</source>
+            <translation>Send to the active session</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Invia alle sessioni incluse nella trasmissione</source>
+            <translation>Send to the sessions included in the broadcast</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Elimina snippet</source>
+            <translation>Delete snippet</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Eliminare lo snippet &quot;%1&quot;?</source>
+            <translation>Delete the snippet &quot;%1&quot;?</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Cronologia</source>
+            <translation>History</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Esegui nella sessione attiva</source>
+            <translation>Run in the active session</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Inserisci senza eseguire</source>
+            <translation>Insert without running</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Salva come snippet…</source>
+            <translation>Save as snippet…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Copia</source>
+            <translation>Copy</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Elimina dalla cronologia</source>
+            <translation>Remove from history</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Svuota cronologia</source>
+            <translation>Clear history</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Eliminare tutti i comandi registrati per %1?</source>
+            <translation>Delete every command recorded for %1?</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Cronologia — %1</source>
+            <translation>History — %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Nessuna sessione inclusa nella trasmissione</source>
+            <translation>No session included in the broadcast</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Nessuna sessione attiva</source>
+            <translation>No active session</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Variabili</source>
+            <translation>Variables</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -2191,6 +2321,11 @@ If you remove the saved key, the new fingerprint will be shown for confirmation 
             <location filename="../src/knownhostsdialog.cpp" line="0" />
             <source>Copia fingerprint</source>
             <translation>Copy fingerprint</translation>
+        </message>
+        <message>
+            <location filename="../src/snippetdialog.cpp" line="0" />
+            <source>Valori per le variabili dello snippet:</source>
+            <translation>Values for the snippet variables:</translation>
         </message>
     </context>
     <context>
@@ -2367,6 +2502,59 @@ If you remove the saved key, the new fingerprint will be shown for confirmation 
             <location filename="../src/sftpclient.cpp" line="1087" />
             <source>Impossibile creare la cartella %1.</source>
             <translation>Could not create the folder %1.</translation>
+        </message>
+    </context>
+    <context>
+        <name>SnippetDialog</name>
+        <message>
+            <location filename="../src/snippetdialog.cpp" line="0" />
+            <source>Nuovo snippet</source>
+            <translation>New snippet</translation>
+        </message>
+        <message>
+            <location filename="../src/snippetdialog.cpp" line="0" />
+            <source>Modifica snippet</source>
+            <translation>Edit snippet</translation>
+        </message>
+        <message>
+            <location filename="../src/snippetdialog.cpp" line="0" />
+            <source>es. Spazio su disco</source>
+            <translation>e.g. Disk space</translation>
+        </message>
+        <message>
+            <location filename="../src/snippetdialog.cpp" line="0" />
+            <source>Nome</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <location filename="../src/snippetdialog.cpp" line="0" />
+            <source>es. df -h ${path}</source>
+            <translation>e.g. df -h ${path}</translation>
+        </message>
+        <message>
+            <location filename="../src/snippetdialog.cpp" line="0" />
+            <source>Comando</source>
+            <translation>Command</translation>
+        </message>
+        <message>
+            <location filename="../src/snippetdialog.cpp" line="0" />
+            <source>Descrizione</source>
+            <translation>Description</translation>
+        </message>
+        <message>
+            <location filename="../src/snippetdialog.cpp" line="0" />
+            <source>Esegui subito (invia anche Invio)</source>
+            <translation>Run immediately (also send Enter)</translation>
+        </message>
+        <message>
+            <location filename="../src/snippetdialog.cpp" line="0" />
+            <source>Variabili: ${host}, ${user}, ${port} e ${name} vengono dalla sessione di destinazione; ogni altra ${variabile} viene chiesta all'invio. Più righe vengono eseguite una dopo l'altra.</source>
+            <translation>Variables: ${host}, ${user}, ${port} and ${name} come from the target session; any other ${variable} is asked when sending. Several lines run one after the other.</translation>
+        </message>
+        <message>
+            <location filename="../src/snippetdialog.cpp" line="0" />
+            <source>Il comando non può essere vuoto.</source>
+            <translation>The command cannot be empty.</translation>
         </message>
     </context>
     <context>

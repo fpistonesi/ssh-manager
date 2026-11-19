@@ -2,6 +2,7 @@
 
 #include "crypto.h"
 #include "paths.h"
+#include "snippets.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -507,8 +508,18 @@ static SshPlan buildPlan(const Connection &connection, const QVector<Connection>
     if (!hops.isEmpty())
         plan.args << QStringLiteral("-o") << QStringLiteral("ProxyCommand=") + proxyOption(ssh, hops);
 
+    // Startup command: run it, then hand over to the user's login shell, so
+    // the session stays interactive even if the command fails or exits.
+    const QString startup = tunnelsOnly ? QString()
+                                        : snippets::expandBuiltins(effective.startupCommand.trimmed(),
+                                                                   effective);
+    if (!startup.isEmpty())
+        plan.args << QStringLiteral("-t");
+
     plan.args << QStringLiteral("-p") << QString::number(effective.port);
     plan.args << effective.user + QLatin1Char('@') + effective.host;
+    if (!startup.isEmpty())
+        plan.args << startup + QStringLiteral("; exec \"${SHELL:-/bin/sh}\" -l");
 
     plan.askpassFile = askpassFile;
     if (!tunnelsOnly)

@@ -94,6 +94,15 @@ private:
     void updateTransferAction();
     void toggleFavorite(bool favorite);
     void rebuildSessionList();
+    void createCommandDocks();
+    void rebuildSnippetList();
+    void rebuildHistoryList();
+    void recordCommand(SessionView *session, const QString &command);
+    // Sends text to the active session, or to every session included in the
+    // broadcast; asks custom ${variables} first.
+    void sendCommand(const QString &text, bool execute, bool toBroadcast, const QString &title);
+    void newSnippet(const Snippet &prefill);
+    void editSnippet(const QString &id);
     void rebuildTunnelList();
     void refreshTunnelStatus();
     SessionView *tunnelRowSession(QTreeWidgetItem *item) const;
@@ -133,6 +142,15 @@ private:
     QList<TunnelService *> tunnelServices_;
     QAction *startTunnelsAction_ = nullptr;
     QAction *knownHostsAction_ = nullptr;
+    QAction *newSnippetAction_ = nullptr;
+    QDockWidget *snippetDock_ = nullptr;
+    QTreeWidget *snippetList_ = nullptr;
+    QLineEdit *snippetFilter_ = nullptr;
+    QDockWidget *historyDock_ = nullptr;
+    QTreeWidget *historyList_ = nullptr;
+    QString historyConnectionId_;
+    QTimer *historySaveTimer_ = nullptr;
+    QHash<QString, QString> snippetValues_; // last values of custom variables
     // Last state seen per service, to notify transitions (drop, recovery).
     QHash<TunnelService *, int> serviceStates_;
     QSet<TunnelService *> droppedServices_;

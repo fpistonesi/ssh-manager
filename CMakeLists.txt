@@ -45,6 +45,10 @@ add_executable(sshmanager
   src/knownhosts.h
   src/knownhostsdialog.cpp
   src/knownhostsdialog.h
+  src/snippets.cpp
+  src/snippets.h
+  src/snippetdialog.cpp
+  src/snippetdialog.h
 )
 
 target_include_directories(sshmanager PRIVATE src)

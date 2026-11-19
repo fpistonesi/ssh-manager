@@ -62,7 +62,7 @@ voci con nome cifrato (HashKnownHosts) e importazione da `~/.ssh/known_hosts`. S
 cambiata, sessioni e tunnel mostrano un avviso con il nuovo fingerprint e "Rimuovi la chiave
 salvata e riconnetti". Le chiavi accettate prima di questa versione non hanno data.
 
-### 5. Snippet e cronologia comandi per host
+### 5. Snippet e cronologia comandi per host — COMPLETATO
 Libreria di comandi con variabili (`${host}`, `${user}`, `${path}`), invio alla sessione
 attiva o a tutte quelle selezionate; cronologia dei comandi digitati per host con “riesegui”;
 comando di avvio automatico per connessione.
@@ -71,6 +71,14 @@ comando di avvio automatico per connessione.
 strumento operativo. Riduce errori su comandi ripetuti.
 
 **Sforzo:** S/M.
+
+Stato: pannello Snippet (nel vault) con `${host}`, `${user}`, `${port}`, `${name}` e variabili
+libere chieste all'invio; invio alla sessione attiva o alle sessioni incluse nella
+trasmissione, con o senza Invio. Pannello Cronologia per connessione (ultimi 200 comandi, nel
+vault): la riga viene letta dallo schermo all'Invio, quindi le password non mostrate non
+vengono mai registrate; esclusi i programmi a schermo intero, le righe senza prompt e i
+comandi preceduti da uno spazio. Comando all'avvio per connessione (`ssh -t host 'cmd; exec
+$SHELL -l'`). Resta: snippet nella palette Ctrl+K.
 
 ### 6. Trasferimento file completo, non solo copia
 Crea cartella, rinomina, elimina, permessi; drag & drop tra i due pannelli; ripresa/retry
