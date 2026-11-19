@@ -2,6 +2,7 @@
 
 #include "hostprobe.h"
 #include "model.h"
+#include "sshcommand.h"
 #include "vault.h"
 
 #include <QSystemTrayIcon>
@@ -123,6 +124,11 @@ private:
     void saveLayout();
     void resetLayout();
 
+    SshPlan commandPlan(const QString &id);
+    QStringList selectedHostIds() const;
+    void runBatch();
+    void showHostHealth(const QString &id);
+
     void handleSessionEnded(SessionView *session, const QString &reason, bool unexpected);
     void reconnectSession(SessionView *old);
     void notify(const QString &title, const QString &body, QSystemTrayIcon::MessageIcon icon);
@@ -158,6 +164,8 @@ private:
     QAction *knownHostsAction_ = nullptr;
     QAction *newSnippetAction_ = nullptr;
     QAction *resetLayoutAction_ = nullptr;
+    QAction *batchAction_ = nullptr;
+    QAction *healthAction_ = nullptr;
     QAction *reachabilityAction_ = nullptr;
     QAction *checkReachabilityAction_ = nullptr;
     HostProbe *probe_ = nullptr;

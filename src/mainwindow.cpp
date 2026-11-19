@@ -9,6 +9,8 @@
 #include "sessionview.h"
 #include "sshcommand.h"
 #include "terminaldialog.h"
+#include "batchdialog.h"
+#include "hosthealth.h"
 #include "knownhosts.h"
 #include "knownhostsdialog.h"
 #include "snippetdialog.h"
@@ -504,6 +506,17 @@ void MainWindow::createActions()
     checkReachabilityAction_->setToolTip(tr("Verifica subito tutti gli host salvati"));
     connect(checkReachabilityAction_, &QAction::triggered, this, [this] { checkReachability(); });
 
+    batchAction_ = new QAction(tr("Esegui su più host…"), this);
+    batchAction_->setIconText(tr("Esegui su più host"));
+    batchAction_->setToolTip(tr("Esegui un comando sugli host selezionati e raccogli l'esito di ciascuno"));
+    batchAction_->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+E")));
+    connect(batchAction_, &QAction::triggered, this, [this] { runBatch(); });
+
+    healthAction_ = new QAction(tr("Stato dell'host…"), this);
+    healthAction_->setIconText(tr("Stato host"));
+    healthAction_->setToolTip(tr("Carico, memoria, dischi, servizi in errore e processi dell'host selezionato"));
+    connect(healthAction_, &QAction::triggered, this, [this] { showHostHealth(selectedId()); });
+
     resetLayoutAction_ = new QAction(tr("Ripristina layout predefinito"), this);
     resetLayoutAction_->setIconText(tr("Ripristina layout"));
     resetLayoutAction_->setToolTip(
@@ -606,6 +619,8 @@ void MainWindow::createActions()
     newSnippetAction_->setIcon(themed(QStringLiteral("list-add"), QStyle::SP_FileDialogNewFolder));
     resetLayoutAction_->setIcon(themed(QStringLiteral("view-restore"), QStyle::SP_BrowserReload));
     reachabilityAction_->setIcon(themed(QStringLiteral("network-wireless"), QStyle::SP_DriveNetIcon));
+    batchAction_->setIcon(themed(QStringLiteral("system-run"), QStyle::SP_MediaPlay));
+    healthAction_->setIcon(themed(QStringLiteral("utilities-system-monitor"), QStyle::SP_ComputerIcon));
     checkReachabilityAction_->setIcon(themed(QStringLiteral("view-refresh"), QStyle::SP_BrowserReload));
     favoriteAction_->setIcon(themed(QStringLiteral("starred"), QStyle::SP_DialogApplyButton));
     favoritesOnlyAction_->setIcon(
@@ -684,6 +699,7 @@ void MainWindow::createActions()
         broadcastAction_,        includeAction_,        terminalAction_,
         transferAction_,         favoriteAction_,       favoritesOnlyAction_,
         startTunnelsAction_,     knownHostsAction_,     newSnippetAction_,
+        batchAction_,            healthAction_,
         closeSessionAction_,     closeAllAction_,
         tileAction_,             tileVerticalAction_,
         tileHorizontalAction_,   gridAction_,           cascadeAction_,
@@ -852,6 +868,8 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
                        makeStack({localTerminalAction_, transferAction_}, tabs)},
                       tabs),
             makeGroup(tr("Tunnel"), {makeButton(startTunnelsAction_, tabs)}, tabs),
+            makeGroup(tr("Strumenti"),
+                      {makeStack({batchAction_, healthAction_}, tabs)}, tabs),
             makeGroup(tr("Stato"),
                       {makeStack({reachabilityAction_, checkReachabilityAction_}, tabs)}, tabs),
             makeGroup(tr("Gestione"),
@@ -1106,6 +1124,9 @@ void MainWindow::createDocks()
     tree_->setColumnCount(2);
     tree_->setHeaderLabels({tr("Nome"), tr("Destinazione")});
     tree_->setContextMenuPolicy(Qt::CustomContextMenu);
+    // Several hosts (Ctrl/Shift+click) for "run on several hosts"; the other
+    // actions keep working on the current item.
+    tree_->setSelectionMode(QAbstractItemView::ExtendedSelection);
     tree_->setAlternatingRowColors(true);
     tree_->setUniformRowHeights(true);
     tree_->setAnimated(true);
@@ -1163,7 +1184,11 @@ void MainWindow::createDocks()
             menu.exec(tree_->viewport()->mapToGlobal(pos));
             return;
         }
-        tree_->setCurrentItem(item);
+        // Keep a multiple selection when the click lands inside it.
+        if (item->isSelected())
+            tree_->setCurrentItem(item, 0, QItemSelectionModel::NoUpdate);
+        else
+            tree_->setCurrentItem(item);
         const Node *node = store_.findNode(item->data(0, Qt::UserRole).toString());
         if (!node)
             return;
@@ -1174,6 +1199,8 @@ void MainWindow::createDocks()
             menu.addAction(newConnectionAction_);
             menu.addAction(newFolderAction_);
             menu.addSeparator();
+            menu.addAction(batchAction_);
+            menu.addSeparator();
             menu.addAction(renameAction_);
             menu.addAction(deleteAction_);
         } else {
@@ -1181,6 +1208,8 @@ void MainWindow::createDocks()
             if (startTunnelsAction_->isEnabled())
                 menu.addAction(startTunnelsAction_);
             menu.addAction(transferAction_);
+            menu.addAction(healthAction_);
+            menu.addAction(batchAction_);
             QAction *probeOne = menu.addAction(tr("Verifica raggiungibilità"));
             probeOne->setEnabled(node->conn.jumpId.isEmpty());
             if (!node->conn.jumpId.isEmpty())
@@ -2444,6 +2473,86 @@ void MainWindow::applyReachability(QTreeWidgetItem *item)
     item->setToolTip(1, tip);
 }
 
+SshPlan MainWindow::commandPlan(const QString &id)
+{
+    SshPlan plan;
+    Connection effective;
+    QVector<Connection> chain;
+    if (locked_ || !store_.findConnection(id)) {
+        plan.error = tr("Archivio bloccato: credenziali non disponibili.");
+        return plan;
+    }
+    if (!resolveConnection(id, &effective, &chain)) {
+        plan.error = tr("Password non inserita.");
+        return plan;
+    }
+    plan = buildCommandPlan(effective, chain, paths::runtimeDir());
+    effective.clearSensitive();
+    for (Connection &hop : chain)
+        hop.clearSensitive();
+    return plan;
+}
+
+QStringList MainWindow::selectedHostIds() const
+{
+    QStringList ids;
+    std::function<void(const Node &)> collect = [&](const Node &node) {
+        if (node.kind == Node::Kind::Host) {
+            if (!ids.contains(node.id))
+                ids << node.id;
+            return;
+        }
+        for (const Node &child : node.children)
+            collect(child);
+    };
+    for (QTreeWidgetItem *item : tree_->selectedItems()) {
+        if (const Node *node = store_.findNode(item->data(0, Qt::UserRole).toString()))
+            collect(*node); // a folder stands for every host inside it
+    }
+    return ids;
+}
+
+void MainWindow::runBatch()
+{
+    if (locked_)
+        return;
+    QVector<BatchDialog::Host> hosts;
+    QVector<const Connection *> connections;
+    store_.collectConnections(connections);
+    for (const Connection *connection : connections) {
+        BatchDialog::Host host;
+        host.id = connection->id;
+        host.name = connection->displayName();
+        host.connection = *connection;
+        host.connection.clearSensitive();
+        hosts.append(host);
+    }
+    auto *dialog = new BatchDialog(hosts, selectedHostIds(), store_.snippets,
+                                   [this](const QString &id) { return commandPlan(id); }, this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->show();
+}
+
+void MainWindow::showHostHealth(const QString &id)
+{
+    const Connection *connection = locked_ ? nullptr : store_.findConnection(id);
+    if (!connection)
+        return;
+    const QString name = connection->displayName();
+    const QString target = connection->target();
+    const SshPlan plan = commandPlan(id);
+    if (!plan.valid) {
+        for (const QString &path : plan.temporaryFiles)
+            QFile::remove(path);
+        if (!plan.error.isEmpty())
+            QMessageBox::warning(this, tr("Stato dell'host"), plan.error);
+        return;
+    }
+    auto *dialog = new HostHealthDialog(name, target, plan, this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->show();
+}
+
 void MainWindow::notify(const QString &title, const QString &body, QSystemTrayIcon::MessageIcon icon)
 {
     if (tray_ && tray_->isVisible())
@@ -2881,6 +2990,8 @@ void MainWindow::updateNodeActions()
     }
     startTunnelsAction_->setEnabled(hasTunnels);
     newSnippetAction_->setEnabled(!locked_);
+    batchAction_->setEnabled(!locked_);
+    healthAction_->setEnabled(isHost);
     updateTransferAction();
     rebuildHistoryList();
 }

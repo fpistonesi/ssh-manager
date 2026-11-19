@@ -1,6 +1,250 @@
 <?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1" language="en_US">
     <context>
+        <name>BatchDialog</name>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Esecuzione su più host</source>
+            <translation>Run on several hosts</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Host</source>
+            <translation>Hosts</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Connessione</source>
+            <translation>Connection</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Destinazione</source>
+            <translation>Target</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Tutti</source>
+            <translation>All</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Nessuno</source>
+            <translation>None</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Comando</source>
+            <translation>Command</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Inserisci uno snippet…</source>
+            <translation>Insert a snippet…</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>es. uptime &amp;&amp; df -h /</source>
+            <translation>e.g. uptime &amp;&amp; df -h /</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Eseguito dalla shell dell'utente su ogni host, senza terminale. ${host}, ${user}, ${port} e ${name} valgono per ciascun host; le altre ${variabili} vengono chieste una volta.</source>
+            <translation>Run by the user's shell on every host, without a terminal. ${host}, ${user}, ${port} and ${name} are per host; other ${variables} are asked once.</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>In parallelo:</source>
+            <translation>In parallel:</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Timeout:</source>
+            <translation>Timeout:</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source> s</source>
+            <translation> s</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Esegui</source>
+            <translation>Run</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Interrompi</source>
+            <translation>Stop</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Risultati</source>
+            <translation>Results</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Stato</source>
+            <translation>State</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Codice</source>
+            <translation>Code</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Durata</source>
+            <translation>Duration</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Seleziona un host per vederne l'output.</source>
+            <translation>Select a host to see its output.</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Riesegui sui non riusciti</source>
+            <translation>Run again on failed</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Copia output</source>
+            <translation>Copy output</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Salva risultati…</source>
+            <translation>Save results…</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Chiudi</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Scrivi il comando da eseguire.</source>
+            <translation>Write the command to run.</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Seleziona almeno un host.</source>
+            <translation>Select at least one host.</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Eseguire il comando su %1 host?</source>
+            <translation>Run the command on %1 hosts?</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>In attesa</source>
+            <translation>Waiting</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>In corso</source>
+            <translation>Running</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Non avviato</source>
+            <translation>Not started</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Interrotto</source>
+            <translation>Stopped</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Timeout</source>
+            <translation>Timeout</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Errore di connessione</source>
+            <translation>Connection error</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Uscito con errore</source>
+            <translation>Exited with error</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Completato</source>
+            <translation>Completed</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>In esecuzione…</source>
+            <translation>Running…</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>In attesa…</source>
+            <translation>Waiting…</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>--- stderr ---
+</source>
+            <translation>--- stderr ---
+</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>
+[output troncato a 1 MB]</source>
+            <translation>
+[output truncated at 1 MB]</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>
+[interrotto dopo il timeout]</source>
+            <translation>
+[stopped after the timeout]</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>(nessun output)</source>
+            <translation>(no output)</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Scegli gli host, scrivi il comando e premi Esegui.</source>
+            <translation>Choose the hosts, write the command and press Run.</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Completati: %1 · non riusciti: %2 · in corso: %3 · in attesa: %4</source>
+            <translation>Completed: %1 · failed: %2 · running: %3 · waiting: %4</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Salva risultati</source>
+            <translation>Save results</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Testo (*.txt);;JSON (*.json)</source>
+            <translation>Text (*.txt);;JSON (*.json)</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>codice %1</source>
+            <translation>code %1</translation>
+        </message>
+        <message>
+            <location filename="../src/batchdialog.cpp" line="0" />
+            <source>Ci sono comandi ancora in esecuzione. Interromperli e chiudere?</source>
+            <translation>Commands are still running. Stop them and close?</translation>
+        </message>
+    </context>
+    <context>
         <name>CommandPalette</name>
         <message>
             <location filename="../src/commandpalette.cpp" line="94" />
@@ -1030,6 +1274,184 @@ drag</translation>
             <location filename="../src/filetransferdialog.cpp" line="0" />
             <source>Errore: %1</source>
             <translation>Error: %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>HostHealthDialog</name>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Stato di %1</source>
+            <translation>Status of %1</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Aggiorna ogni 30 s</source>
+            <translation>Refresh every 30 s</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Aggiorna</source>
+            <translation>Refresh</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Sistema</source>
+            <translation>System</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Uptime</source>
+            <translation>Uptime</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Carico</source>
+            <translation>Load</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Memoria</source>
+            <translation>Memory</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Swap</source>
+            <translation>Swap</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Dischi</source>
+            <translation>Disks</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Punto di montaggio</source>
+            <translation>Mount point</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Uso</source>
+            <translation>Use</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Usato</source>
+            <translation>Used</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Totale</source>
+            <translation>Total</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Dispositivo</source>
+            <translation>Device</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Servizi systemd non riusciti</source>
+            <translation>Failed systemd services</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Unità</source>
+            <translation>Unit</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Processi più attivi</source>
+            <translation>Busiest processes</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>PID</source>
+            <translation>PID</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Utente</source>
+            <translation>User</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>CPU %</source>
+            <translation>CPU %</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Mem %</source>
+            <translation>Mem %</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Comando</source>
+            <translation>Command</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Lettura in corso…</source>
+            <translation>Reading…</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Nessuna risposta entro 30 s</source>
+            <translation>No answer within 30 s</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Il server non ha restituito i dati (codice %1)</source>
+            <translation>The server returned no data (code %1)</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Aggiornato alle %1 (%2 ms)</source>
+            <translation>Updated at %1 (%2 ms)</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>kernel %1</source>
+            <translation>kernel %1</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>CPU: %1</source>
+            <translation>CPUs: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>%1 giorni, %2 h %3 min</source>
+            <translation>%1 days, %2 h %3 min</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>%1 h %2 min</source>
+            <translation>%1 h %2 min</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>%1 · %2 · %3 (1, 5, 15 min)</source>
+            <translation>%1 · %2 · %3 (1, 5, 15 min)</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>%1 usati di %2</source>
+            <translation>%1 used of %2</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>nessuno swap</source>
+            <translation>no swap</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>systemd non presente su questo host</source>
+            <translation>systemd not present on this host</translation>
+        </message>
+        <message>
+            <location filename="../src/hosthealth.cpp" line="0" />
+            <source>Nessun servizio in errore</source>
+            <translation>No failed services</translation>
         </message>
     </context>
     <context>
@@ -2677,6 +3099,56 @@ The server still records these connections in its logs. On hosts protected by fa
             <source>Il terminale non produce output da 10 secondi.</source>
             <translation>The terminal has produced no output for 10 seconds.</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Esegui su più host…</source>
+            <translation>Run on several hosts…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Esegui su più host</source>
+            <translation>Run on several hosts</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Esegui un comando sugli host selezionati e raccogli l'esito di ciascuno</source>
+            <translation>Run a command on the selected hosts and collect each result</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Stato dell'host…</source>
+            <translation>Host status…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Stato host</source>
+            <translation>Host status</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Carico, memoria, dischi, servizi in errore e processi dell'host selezionato</source>
+            <translation>Load, memory, disks, failed services and processes of the selected host</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Strumenti</source>
+            <translation>Tools</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Archivio bloccato: credenziali non disponibili.</source>
+            <translation>Archive locked: credentials not available.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Password non inserita.</source>
+            <translation>Password not entered.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Stato dell'host</source>
+            <translation>Host status</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -2834,6 +3306,19 @@ The server still records these connections in its logs. On hosts protected by fa
             <location filename="../src/snippetdialog.cpp" line="0" />
             <source>Valori per le variabili dello snippet:</source>
             <translation>Values for the snippet variables:</translation>
+        </message>
+    </context>
+    <context>
+        <name>RemoteRun</name>
+        <message>
+            <location filename="../src/remoterun.cpp" line="0" />
+            <source>Il client &quot;ssh&quot; non è stato trovato in %1.</source>
+            <translation>The &quot;ssh&quot; client was not found in %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/remoterun.cpp" line="0" />
+            <source>Impossibile avviare %1.</source>
+            <translation>Cannot start %1.</translation>
         </message>
     </context>
     <context>

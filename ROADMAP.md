@@ -157,7 +157,7 @@ Raggiungibilità: pallino verde/rosso nell'albero con latenza e versione del ser
 manuale per host e verifica periodica (5 min) disattivata per default perché finisce nei log del
 server; gli host dietro jump host non vengono verificati.
 
-### 11. Esecuzione batch su host selezionati
+### 11. Esecuzione batch su host selezionati — COMPLETATO
 Selezione multipla nell'albero, comando da eseguire su tutti, output aggregato per host con
 exit code, salvataggio del risultato.
 
@@ -166,13 +166,23 @@ raccogliendone l'esito.
 
 **Sforzo:** M.
 
-### 12. Dashboard di salute dell'host
+Stato: selezione multipla nell'albero (una cartella vale per tutti i suoi host); finestra con
+elenco di host spuntabili, comando o snippet con variabili per host, parallelismo e timeout;
+per ogni host stato, codice di uscita, durata, stdout e stderr; riesegui sui non riusciti,
+salvataggio in testo o JSON. Esecuzione `ssh -T` con la stessa autenticazione delle sessioni.
+
+### 12. Dashboard di salute dell'host — COMPLETATO
 Pannello con load, memoria, disco, uptime, servizi systemd falliti e processi principali, letto
 via una singola esecuzione SSH o riusando la sessione.
 
 **Perché:** evita di aprire cinque terminali per capire cosa sta succedendo, senza agent remoti.
 
 **Sforzo:** M.
+
+Stato: "Stato dell'host" esegue uno script POSIX in sola lettura con `sh -s` (una sola
+connessione) e mostra sistema, uptime, carico rispetto ai core, memoria e swap, dischi con uso
+colorato, unità systemd fallite e processi più attivi; aggiornamento manuale o ogni 30 s. Le
+sezioni il cui strumento manca sul server restano vuote senza errori.
 
 ## Priorità più bassa, ma con valore reale
 

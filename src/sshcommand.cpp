@@ -464,19 +464,23 @@ SshPlan buildQuickSshPlan(const QString &user, const QString &host, quint16 port
     return plan;
 }
 
+enum class PlanMode { Session, Tunnels, Command };
+
 static SshPlan buildPlan(const Connection &connection, const QVector<Connection> &jumpChain,
-                         const QString &runtimeDir, bool tunnelsOnly)
+                         const QString &runtimeDir, PlanMode mode)
 {
     SshPlan plan;
     const QString ssh = sshExecutable();
+    const bool tunnelsOnly = mode == PlanMode::Tunnels;
 
     if (!validTargets(connection, jumpChain, &plan.error))
         return plan;
 
-    // Validate the tunnels before any credential touches the disk.
+    // Validate the tunnels before any credential touches the disk. A remote
+    // command runs without them: it must not fight a session over the ports.
     QStringList tunnelArgs;
     for (const TunnelConfig &tunnel : connection.tunnels) {
-        if (tunnel.enabled
+        if (mode != PlanMode::Command && tunnel.enabled
             && !appendTunnel(tunnel, connection.displayName(), &tunnelArgs, &plan.error))
             return plan;
     }
@@ -502,6 +506,9 @@ static SshPlan buildPlan(const Connection &connection, const QVector<Connection>
         // forward cannot be set up instead of running half-broken.
         plan.args << QStringLiteral("-N") << QStringLiteral("-T")
                   << QStringLiteral("-o") << QStringLiteral("ExitOnForwardFailure=yes");
+    } else if (mode == PlanMode::Command) {
+        // No terminal: plain stdout/stderr and the remote exit status.
+        plan.args << QStringLiteral("-T");
     }
     plan.args << tunnelArgs;
 
@@ -510,9 +517,10 @@ static SshPlan buildPlan(const Connection &connection, const QVector<Connection>
 
     // Startup command: run it, then hand over to the user's login shell, so
     // the session stays interactive even if the command fails or exits.
-    const QString startup = tunnelsOnly ? QString()
-                                        : snippets::expandBuiltins(effective.startupCommand.trimmed(),
-                                                                   effective);
+    const QString startup = mode != PlanMode::Session
+                                ? QString()
+                                : snippets::expandBuiltins(effective.startupCommand.trimmed(),
+                                                           effective);
     if (!startup.isEmpty())
         plan.args << QStringLiteral("-t");
 
@@ -522,7 +530,7 @@ static SshPlan buildPlan(const Connection &connection, const QVector<Connection>
         plan.args << startup + QStringLiteral("; exec \"${SHELL:-/bin/sh}\" -l");
 
     plan.askpassFile = askpassFile;
-    if (!tunnelsOnly)
+    if (mode == PlanMode::Session)
         plan.environment << QStringLiteral("TERM=xterm-256color");
     plan.environment << askpassEnvironment(askpassFile);
 
@@ -533,13 +541,19 @@ static SshPlan buildPlan(const Connection &connection, const QVector<Connection>
 SshPlan buildSshPlan(const Connection &connection, const QVector<Connection> &jumpChain,
                      const QString &runtimeDir)
 {
-    return buildPlan(connection, jumpChain, runtimeDir, false);
+    return buildPlan(connection, jumpChain, runtimeDir, PlanMode::Session);
 }
 
 SshPlan buildTunnelPlan(const Connection &connection, const QVector<Connection> &jumpChain,
                         const QString &runtimeDir)
 {
-    return buildPlan(connection, jumpChain, runtimeDir, true);
+    return buildPlan(connection, jumpChain, runtimeDir, PlanMode::Tunnels);
+}
+
+SshPlan buildCommandPlan(const Connection &connection, const QVector<Connection> &jumpChain,
+                         const QString &runtimeDir)
+{
+    return buildPlan(connection, jumpChain, runtimeDir, PlanMode::Command);
 }
 
 SftpPlan buildSftpPlan(const Connection &connection, const QVector<Connection> &jumpChain,

@@ -53,6 +53,12 @@ add_executable(sshmanager
   src/sessionend.h
   src/hostprobe.cpp
   src/hostprobe.h
+  src/remoterun.cpp
+  src/remoterun.h
+  src/batchdialog.cpp
+  src/batchdialog.h
+  src/hosthealth.cpp
+  src/hosthealth.h
 )
 
 target_include_directories(sshmanager PRIVATE src)
