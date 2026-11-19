@@ -1,5 +1,8 @@
 #include "sessionview.h"
 
+#include "knownhosts.h"
+
+#include <QRegularExpression>
 #include <QApplication>
 #include <QClipboard>
 #include <QCloseEvent>
@@ -62,9 +65,38 @@ SessionView::SessionView(const Connection &connection, const SshPlan &plan, QWid
     terminal_->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(terminal_, &QWidget::customContextMenuRequested, this, &SessionView::showContextMenu);
 
+    // Keep the last few KB of output: when ssh stops on a changed host key,
+    // the main window explains it instead of leaving only ssh's warning.
+    connect(terminal_, &QTermWidget::receivedData, this, [this](const QString &text) {
+        if (finished_)
+            return;
+        recentOutput_ += text;
+        if (recentOutput_.size() > 8192)
+            recentOutput_.remove(0, recentOutput_.size() - 8192);
+    });
     connect(terminal_, &QTermWidget::finished, this, [this] {
         finished_ = true;
         refreshStatus();
+        // Drop terminal control sequences the pseudo console mixes in.
+        QString output = recentOutput_;
+        output.remove(QRegularExpression(QStringLiteral("\\x1b\\[[0-9;?]*[ -/]*[@-~]")));
+        output.remove(QRegularExpression(QStringLiteral("\\x1b\\][^\\x07\\x1b]*(\\x07|\\x1b\\\\)")));
+        if (output.contains(QLatin1String("REMOTE HOST IDENTIFICATION HAS CHANGED"))) {
+            // "Host key for <name> has changed and you have requested strict
+            // checking." names the host (a jump host too); the terminal may
+            // have wrapped the line, so match across whitespace.
+            QString name = knownhosts::hostName(connection_.host, connection_.port);
+            const QRegularExpressionMatch match =
+                QRegularExpression(QStringLiteral("Host key for\\s+(\\S+)\\s+has\\s+changed"))
+                    .match(output);
+            if (match.hasMatch())
+                name = match.captured(1);
+            const QRegularExpressionMatch key =
+                QRegularExpression(QStringLiteral("sent by the remote host is\\s+(SHA256:[A-Za-z0-9+/=]+)"))
+                    .match(output);
+            emit hostKeyChanged(this, name, key.hasMatch() ? key.captured(1) : QString());
+        }
+        recentOutput_.clear();
     });
 
     refreshStatus();

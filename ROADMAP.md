@@ -43,7 +43,7 @@ cercabili nella palette.
 Resta opzionale una sezione “Recenti” dedicata nell'albero: oggi i recenti sono nella
 palette.
 
-### 4. Gestore di known_hosts e verifica delle chiavi host
+### 4. Gestore di known_hosts e verifica delle chiavi host — COMPLETATO
 Finestra con host, fingerprint SHA-256, data di primo contatto; rimozione o aggiornamento di
 una chiave; verifica esplicita al primo collegamento; messaggio leggibile quando la chiave
 cambia.
@@ -53,6 +53,14 @@ correggere ciò che è stato accettato. In caso di mismatch l'utente vede solo l
 `ssh`. È un buco di sicurezza e un problema di assistenza molto comune.
 
 **Sforzo:** S/M.
+
+Stato: `StrictHostKeyChecking=ask`; l'helper askpass riconosce la richiesta di conferma e mostra
+host, tipo e fingerprint SHA-256 (Annulla come scelta predefinita), anche per jump host, tunnel
+in background e trasferimenti. Gestore "Chiavi host" con fingerprint, data di primo contatto
+(registrata in `known_hosts.meta.json`), connessioni che usano la chiave, filtro, rimozione,
+voci con nome cifrato (HashKnownHosts) e importazione da `~/.ssh/known_hosts`. Su chiave
+cambiata, sessioni e tunnel mostrano un avviso con il nuovo fingerprint e "Rimuovi la chiave
+salvata e riconnetti". Le chiavi accettate prima di questa versione non hanno data.
 
 ### 5. Snippet e cronologia comandi per host
 Libreria di comandi con variabili (`${host}`, `${user}`, `${path}`), invio alla sessione

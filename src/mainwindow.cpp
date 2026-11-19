@@ -9,8 +9,14 @@
 #include "sessionview.h"
 #include "sshcommand.h"
 #include "terminaldialog.h"
+#include "knownhosts.h"
+#include "knownhostsdialog.h"
 #include "tunnelprobe.h"
 #include "tunnelservice.h"
+
+#include <QPointer>
+#include <QPushButton>
+#include <QRegularExpression>
 
 #include <QAction>
 #include <QActionGroup>
@@ -424,6 +430,12 @@ void MainWindow::createActions()
     connect(startTunnelsAction_, &QAction::triggered, this,
             [this] { startTunnelService(selectedId()); });
 
+    knownHostsAction_ = new QAction(tr("Chiavi host…"), this);
+    knownHostsAction_->setIconText(tr("Chiavi host"));
+    knownHostsAction_->setToolTip(
+        tr("Elenco delle chiavi dei server accettate, con fingerprint e data del primo contatto"));
+    connect(knownHostsAction_, &QAction::triggered, this, [this] { showKnownHosts(); });
+
     tabbedViewAction_ = new QAction(tr("Vista a schede"), this);
     tabbedViewAction_->setIconText(tr("Schede"));
     tabbedViewAction_->setToolTip(tr("Mostra le sessioni come schede invece che come finestre"));
@@ -505,6 +517,7 @@ void MainWindow::createActions()
         themed(QStringLiteral("preferences-desktop-font"), QStyle::SP_FileDialogDetailedView));
     transferAction_->setIcon(themed(QStringLiteral("folder-remote"), QStyle::SP_DriveNetIcon));
     startTunnelsAction_->setIcon(themed(QStringLiteral("network-connect"), QStyle::SP_DriveNetIcon));
+    knownHostsAction_->setIcon(themed(QStringLiteral("security-high"), QStyle::SP_DialogYesButton));
     favoriteAction_->setIcon(themed(QStringLiteral("starred"), QStyle::SP_DialogApplyButton));
     favoritesOnlyAction_->setIcon(
         themed(QStringLiteral("starred"), QStyle::SP_DialogApplyButton));
@@ -581,7 +594,7 @@ void MainWindow::createActions()
         importAction_,           backupAction_,         quitAction_,
         broadcastAction_,        includeAction_,        terminalAction_,
         transferAction_,         favoriteAction_,       favoritesOnlyAction_,
-        startTunnelsAction_,
+        startTunnelsAction_,     knownHostsAction_,
         closeSessionAction_,     closeAllAction_,
         tileAction_,             tileVerticalAction_,
         tileHorizontalAction_,   gridAction_,           cascadeAction_,
@@ -793,7 +806,8 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
                       {makeButton(lockAction_, tabs),
                        makeStackOf({makeSmallButton(unlockAction_, tabs),
                                     makeSmallButton(changePasswordAction_, tabs),
-                                    makeAutoLockButton(tabs)},
+                                    makeAutoLockButton(tabs),
+                                    makeSmallButton(knownHostsAction_, tabs)},
                                    tabs)},
                       tabs)});
 
@@ -1516,6 +1530,7 @@ void MainWindow::handleTunnelServiceState(TunnelService *service)
     const State state = service->state();
     const State previous = static_cast<State>(serviceStates_.value(service, int(State::Stopped)));
     serviceStates_.insert(service, int(state));
+    bool hostKeyFailure = !tray_ && state == State::Failed && state != previous;
 
     // Notify transitions only: a drop of a working tunnel, a give-up, and
     // the recovery of a tunnel that had dropped.
@@ -1532,12 +1547,109 @@ void MainWindow::handleTunnelServiceState(TunnelService *service)
             droppedServices_.remove(service);
             tray_->showMessage(tr("Tunnel di %1 in errore").arg(name), service->lastError(),
                                QSystemTrayIcon::Critical, 10000);
+            hostKeyFailure = true;
         } else if (state == State::Running && droppedServices_.remove(service)) {
             tray_->showMessage(tr("Tunnel di %1 di nuovo attivo").arg(name), QString(),
                                QSystemTrayIcon::Information, 5000);
         }
     }
     updateTray();
+
+    // A changed host key deserves an explanation, not just ssh's last line.
+    const QString log = service->log();
+    if (hostKeyFailure && log.contains(QLatin1String("REMOTE HOST IDENTIFICATION HAS CHANGED"))) {
+        QString hostName = knownhosts::hostName(service->connection().host,
+                                                service->connection().port);
+        const QRegularExpressionMatch match =
+            QRegularExpression(QStringLiteral("Host key for\\s+(\\S+)\\s+has\\s+changed")).match(log);
+        if (match.hasMatch())
+            hostName = match.captured(1);
+        const QRegularExpressionMatch key =
+            QRegularExpression(QStringLiteral("sent by the remote host is\\s+(SHA256:[A-Za-z0-9+/=]+)"))
+                .match(log);
+        // Hidden in the tray: the notification already told the user.
+        if (isVisible())
+            handleHostKeyChanged(hostName, key.hasMatch() ? key.captured(1) : QString(),
+                                 service->connection().id, nullptr, service);
+    }
+}
+
+void MainWindow::handleHostKeyChanged(const QString &hostName, const QString &newFingerprint,
+                                      const QString &connectionId, SessionView *session,
+                                      TunnelService *service)
+{
+    const QPointer<SessionView> guardedSession(session);
+    const QPointer<TunnelService> guardedService(service);
+
+    QMessageBox box(this);
+    box.setIcon(QMessageBox::Warning);
+    box.setWindowTitle(tr("Chiave host cambiata"));
+    box.setText(tr("<b>La chiave di %1 non corrisponde a quella salvata.</b>")
+                    .arg(hostName.toHtmlEscaped()));
+    box.setInformativeText(
+        tr("Succede quando il server viene reinstallato o la sua chiave rigenerata, ma può "
+           "anche indicare un attacco man-in-the-middle. Prima di accettare la nuova chiave, "
+           "verifica con l'amministratore del server che il cambio sia previsto.\n\n"
+           "Rimuovendo la chiave salvata, alla riconnessione verrà mostrato il nuovo "
+           "fingerprint da confermare."));
+    if (!newFingerprint.isEmpty())
+        box.setDetailedText(tr("Fingerprint della chiave presentata ora dal server:\n%1")
+                                .arg(newFingerprint));
+    QPushButton *reconnect = nullptr;
+    const bool canReconnect =
+        service || (!locked_ && !connectionId.isEmpty() && store_.findConnection(connectionId));
+    if (canReconnect)
+        reconnect = box.addButton(tr("Rimuovi la chiave salvata e riconnetti"),
+                                  QMessageBox::AcceptRole);
+    QPushButton *manage = box.addButton(tr("Gestisci chiavi host…"), QMessageBox::ActionRole);
+    box.addButton(QMessageBox::Close);
+    box.setDefaultButton(QMessageBox::Close);
+    box.exec();
+
+    if (box.clickedButton() == manage) {
+        showKnownHosts(hostName);
+        return;
+    }
+    if (!reconnect || box.clickedButton() != reconnect)
+        return;
+
+    QString error;
+    if (knownhosts::removeHost(paths::knownHostsFile(), hostName, &error) < 0) {
+        QMessageBox::warning(this, tr("Chiave host cambiata"),
+                             tr("Impossibile aggiornare il file delle chiavi: %1").arg(error));
+        return;
+    }
+    if (guardedService) {
+        if (tunnelServices_.contains(guardedService.data()))
+            guardedService->restart();
+        return;
+    }
+    // Replace the dead session window with a fresh connection.
+    if (guardedSession) {
+        const auto windows = mdi_->subWindowList();
+        for (QMdiSubWindow *sub : windows) {
+            if (sub->widget() == guardedSession.data()) {
+                sub->close();
+                break;
+            }
+        }
+    }
+    if (!locked_ && store_.findConnection(connectionId))
+        openConnection(connectionId);
+}
+
+void MainWindow::showKnownHosts(const QString &filter)
+{
+    QVector<QPair<QString, QString>> connections;
+    if (!locked_) {
+        QVector<const Connection *> all;
+        store_.collectConnections(all);
+        for (const Connection *connection : all)
+            connections.append({connection->displayName(),
+                                knownhosts::hostName(connection->host, connection->port)});
+    }
+    KnownHostsDialog dialog(connections, filter, this);
+    dialog.exec();
 }
 
 void MainWindow::createTray()
@@ -2795,6 +2907,10 @@ void MainWindow::startSession(const Connection &connection, const SshPlan &plan)
     auto *session = new SessionView(connection, plan);
     connect(session, &SessionView::keyPressed, this, &MainWindow::forwardKey);
     connect(session, &SessionView::pasteRequested, this, &MainWindow::forwardPaste);
+    connect(session, &SessionView::hostKeyChanged, this,
+            [this](SessionView *from, const QString &hostName, const QString &fingerprint) {
+                handleHostKeyChanged(hostName, fingerprint, from->connection().id, from, nullptr);
+            });
     connect(session, &SessionView::stateChanged, this, &MainWindow::rebuildSessionList);
     connect(session, &QObject::destroyed, this, [this, session] {
         sessions_.removeAll(session);

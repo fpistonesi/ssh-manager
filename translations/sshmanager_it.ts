@@ -648,6 +648,139 @@
         </message>
     </context>
     <context>
+        <name>KnownHostsDialog</name>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Chiavi host conosciute</source>
+            <translation>Chiavi host conosciute</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Chiavi accettate da SSH Manager, in %1. Rimuovere una chiave fa chiedere di nuovo la verifica alla prossima connessione.</source>
+            <translation>Chiavi accettate da SSH Manager, in %1. Rimuovere una chiave fa chiedere di nuovo la verifica alla prossima connessione.</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Filtra per host, connessione o fingerprint…</source>
+            <translation>Filtra per host, connessione o fingerprint…</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Host</source>
+            <translation>Host</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Tipo</source>
+            <translation>Tipo</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Fingerprint (SHA256)</source>
+            <translation>Fingerprint (SHA256)</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Prima connessione</source>
+            <translation>Prima connessione</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Connessioni</source>
+            <translation>Connessioni</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Rimuovi</source>
+            <translation>Rimuovi</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Copia fingerprint</source>
+            <translation>Copia fingerprint</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Importa da OpenSSH…</source>
+            <translation>Importa da OpenSSH…</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Aggiunge le chiavi di %1 non ancora presenti</source>
+            <translation>Aggiunge le chiavi di %1 non ancora presenti</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Chiudi</source>
+            <translation>Chiudi</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Impossibile leggere il file: %1</source>
+            <translation>Impossibile leggere il file: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>(nome cifrato)</source>
+            <translation>(nome cifrato)</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Voce scritta con HashKnownHosts: il nome dell'host non è leggibile</source>
+            <translation>Voce scritta con HashKnownHosts: il nome dell'host non è leggibile</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Chiave accettata prima che SSH Manager registrasse le date, o importata</source>
+            <translation>Chiave accettata prima che SSH Manager registrasse le date, o importata</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>la chiave di %1</source>
+            <translation>la chiave di %1</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>%1 chiavi</source>
+            <translation>%1 chiavi</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Rimuovi chiavi</source>
+            <translation>Rimuovi chiavi</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Rimuovere %1? Alla prossima connessione verrà chiesto di verificare di nuovo la chiave dell'host.</source>
+            <translation>Rimuovere %1? Alla prossima connessione verrà chiesto di verificare di nuovo la chiave dell'host.</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Impossibile aggiornare il file: %1</source>
+            <translation>Impossibile aggiornare il file: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Importa da OpenSSH</source>
+            <translation>Importa da OpenSSH</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Importazione non riuscita: %1</source>
+            <translation>Importazione non riuscita: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Nessuna chiave nuova da importare.</source>
+            <translation>Nessuna chiave nuova da importare.</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Chiavi importate: %1.</source>
+            <translation>Chiavi importate: %1.</translation>
+        </message>
+    </context>
+    <context>
         <name>MainWindow</name>
         <message>
             <location filename="../src/mainwindow.cpp" line="91" />
@@ -1850,6 +1983,62 @@ Nuovo tentativo tra %2 s.</translation>
             <source>Blocca l'archivio dopo un periodo di inattività</source>
             <translation>Blocca l'archivio dopo un periodo di inattività</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Chiavi host…</source>
+            <translation>Chiavi host…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Chiavi host</source>
+            <translation>Chiavi host</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Elenco delle chiavi dei server accettate, con fingerprint e data del primo contatto</source>
+            <translation>Elenco delle chiavi dei server accettate, con fingerprint e data del primo contatto</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Chiave host cambiata</source>
+            <translation>Chiave host cambiata</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>&lt;b&gt;La chiave di %1 non corrisponde a quella salvata.&lt;/b&gt;</source>
+            <translation>&lt;b&gt;La chiave di %1 non corrisponde a quella salvata.&lt;/b&gt;</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Succede quando il server viene reinstallato o la sua chiave rigenerata, ma può anche indicare un attacco man-in-the-middle. Prima di accettare la nuova chiave, verifica con l'amministratore del server che il cambio sia previsto.
+
+Rimuovendo la chiave salvata, alla riconnessione verrà mostrato il nuovo fingerprint da confermare.</source>
+            <translation>Succede quando il server viene reinstallato o la sua chiave rigenerata, ma può anche indicare un attacco man-in-the-middle. Prima di accettare la nuova chiave, verifica con l'amministratore del server che il cambio sia previsto.
+
+Rimuovendo la chiave salvata, alla riconnessione verrà mostrato il nuovo fingerprint da confermare.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Fingerprint della chiave presentata ora dal server:
+%1</source>
+            <translation>Fingerprint della chiave presentata ora dal server:
+%1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Rimuovi la chiave salvata e riconnetti</source>
+            <translation>Rimuovi la chiave salvata e riconnetti</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Gestisci chiavi host…</source>
+            <translation>Gestisci chiavi host…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Impossibile aggiornare il file delle chiavi: %1</source>
+            <translation>Impossibile aggiornare il file delle chiavi: %1</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -1969,6 +2158,39 @@ Nuovo tentativo tra %2 s.</translation>
             <location filename="../src/masterdialog.cpp" line="262" />
             <source>Inserisci la password attuale.</source>
             <translation>Inserisci la password attuale.</translation>
+        </message>
+    </context>
+    <context>
+        <name>QObject</name>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Verifica chiave host</source>
+            <translation>Verifica chiave host</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>&lt;b&gt;Prima connessione a %1&lt;/b&gt;&lt;br&gt;Il server si identifica con una chiave che non è ancora tra quelle conosciute. Prima di accettarla, confronta il fingerprint con quello fornito dall'amministratore del server.</source>
+            <translation>&lt;b&gt;Prima connessione a %1&lt;/b&gt;&lt;br&gt;Il server si identifica con una chiave che non è ancora tra quelle conosciute. Prima di accettarla, confronta il fingerprint con quello fornito dall'amministratore del server.</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>un host sconosciuto</source>
+            <translation>un host sconosciuto</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Chiave %1</source>
+            <translation>Chiave %1</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Accetta e connetti</source>
+            <translation>Accetta e connetti</translation>
+        </message>
+        <message>
+            <location filename="../src/knownhostsdialog.cpp" line="0" />
+            <source>Copia fingerprint</source>
+            <translation>Copia fingerprint</translation>
         </message>
     </context>
     <context>

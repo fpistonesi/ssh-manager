@@ -1,3 +1,4 @@
+#include "knownhostsdialog.h"
 #include "mainwindow.h"
 
 #include <QApplication>
@@ -64,38 +65,9 @@ int runAskpass(const QStringList &arguments)
     return 0;
 }
 
-bool hasAskpassFlag(int argc, char *argv[])
+// Names and translations shared by the main window and the askpass dialogs.
+void setupApplication(QApplication &app)
 {
-    for (int i = 1; i < argc; ++i) {
-        if (qstrcmp(argv[i], "--askpass") == 0)
-            return true;
-    }
-    return false;
-}
-
-} // namespace
-
-int main(int argc, char *argv[])
-{
-    // OpenSSH runs SSH_ASKPASS with only the prompt as argument, so the helper
-    // mode is also detected through the environment variable we pass to ssh.
-    const bool askpassMode =
-        hasAskpassFlag(argc, argv)
-        || (argc == 2 && !qEnvironmentVariableIsEmpty("SSHMANAGER_ASKPASS_FILE"));
-
-    if (askpassMode) {
-        QCoreApplication app(argc, argv);
-        QCoreApplication::setApplicationName(QStringLiteral("sshmanager"));
-
-        QStringList promptArguments;
-        for (int i = 1; i < argc; ++i) {
-            if (qstrcmp(argv[i], "--askpass") != 0)
-                promptArguments << QString::fromLocal8Bit(argv[i]);
-        }
-        return runAskpass(promptArguments);
-    }
-
-    QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("sshmanager"));
     QApplication::setApplicationDisplayName(QStringLiteral("SSH Manager"));
     QApplication::setOrganizationName(QStringLiteral("sshmanager"));
@@ -116,6 +88,52 @@ int main(int argc, char *argv[])
     auto *translator = new QTranslator(&app);
     if (translator->load(QStringLiteral(":/i18n/sshmanager_%1.qm").arg(language)))
         app.installTranslator(translator);
+}
+
+bool hasAskpassFlag(int argc, char *argv[])
+{
+    for (int i = 1; i < argc; ++i) {
+        if (qstrcmp(argv[i], "--askpass") == 0)
+            return true;
+    }
+    return false;
+}
+
+} // namespace
+
+int main(int argc, char *argv[])
+{
+    // OpenSSH runs SSH_ASKPASS with only the prompt as argument, so the helper
+    // mode is also detected through the environment variable we pass to ssh.
+    const bool askpassMode =
+        hasAskpassFlag(argc, argv)
+        || (argc == 2 && !qEnvironmentVariableIsEmpty("SSHMANAGER_ASKPASS_FILE"));
+
+    if (askpassMode) {
+        QStringList promptArguments;
+        for (int i = 1; i < argc; ++i) {
+            if (qstrcmp(argv[i], "--askpass") != 0)
+                promptArguments << QString::fromLocal8Bit(argv[i]);
+        }
+        const QString prompt = promptArguments.join(QLatin1Char(' '));
+
+        // Host key confirmation: show the fingerprint and let the user decide.
+        if (isHostKeyPrompt(prompt)) {
+            QApplication app(argc, argv);
+            setupApplication(app);
+            const QByteArray answer = confirmHostKey(prompt) ? "yes\n" : "no\n";
+            fwrite(answer.constData(), 1, size_t(answer.size()), stdout);
+            fflush(stdout);
+            return 0;
+        }
+
+        QCoreApplication app(argc, argv);
+        QCoreApplication::setApplicationName(QStringLiteral("sshmanager"));
+        return runAskpass(promptArguments);
+    }
+
+    QApplication app(argc, argv);
+    setupApplication(app);
 
     MainWindow window;
     window.show();

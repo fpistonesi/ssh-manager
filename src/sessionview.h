@@ -35,6 +35,10 @@ public:
 signals:
     void keyPressed(SessionView *self, QKeyEvent *event);
     void pasteRequested(SessionView *self, const QString &text);
+    // ssh refused the connection because the stored key of `hostName`
+    // ("host" or "[host]:port", possibly a jump host) no longer matches.
+    // `newFingerprint` is the key the server sent, when ssh printed it.
+    void hostKeyChanged(SessionView *self, const QString &hostName, const QString &newFingerprint);
     void stateChanged();
 
 protected:
@@ -58,6 +62,7 @@ private:
     bool broadcastActive_ = false;
     bool started_ = false;
     bool finished_ = false;
+    QString recentOutput_; // tail of the output, to spot a host key change
 #ifdef _WIN32
     bool clearPending_ = false;
 #endif

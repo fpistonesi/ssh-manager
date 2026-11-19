@@ -102,6 +102,10 @@ private:
     void startTunnelService(const QString &id);
     void stopTunnelService(TunnelService *service);
     void handleTunnelServiceState(TunnelService *service);
+    void handleHostKeyChanged(const QString &hostName, const QString &newFingerprint,
+                              const QString &connectionId, SessionView *session,
+                              TunnelService *service);
+    void showKnownHosts(const QString &filter = QString());
 
     void createTray();
     void updateTray();
@@ -128,6 +132,7 @@ private:
     QTimer *tunnelTimer_ = nullptr;
     QList<TunnelService *> tunnelServices_;
     QAction *startTunnelsAction_ = nullptr;
+    QAction *knownHostsAction_ = nullptr;
     // Last state seen per service, to notify transitions (drop, recovery).
     QHash<TunnelService *, int> serviceStates_;
     QSet<TunnelService *> droppedServices_;

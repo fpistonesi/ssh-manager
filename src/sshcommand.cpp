@@ -14,6 +14,16 @@
 #include <QStandardPaths>
 #include <QUuid>
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
+
 namespace {
 
 #ifdef _WIN32
@@ -127,7 +137,9 @@ QStringList commonOptions()
 {
     return {QStringLiteral("-o"),
             QStringLiteral("UserKnownHostsFile=") + optionPath(paths::knownHostsFile()),
-            QStringLiteral("-o"), QStringLiteral("StrictHostKeyChecking=accept-new"),
+            // Unknown hosts are confirmed explicitly: the askpass helper shows
+            // the key fingerprint (see confirmHostKey()).
+            QStringLiteral("-o"), QStringLiteral("StrictHostKeyChecking=ask"),
             QStringLiteral("-o"), QStringLiteral("ConnectTimeout=20"),
             QStringLiteral("-o"), QStringLiteral("NumberOfPasswordPrompts=1"),
             QStringLiteral("-o"), QStringLiteral("ServerAliveInterval=30"),
@@ -319,6 +331,10 @@ QStringList askpassEnvironment(const QString &askpassFile)
 {
     QStringList environment;
 #ifdef _WIN32
+    // The askpass helper may show the host key dialog: let it come to the
+    // foreground instead of only flashing in the taskbar. Called right after
+    // a user action, while this process owns the foreground.
+    AllowSetForegroundWindow(ASFW_ANY);
     // OpenSSH for Windows honours SSH_ASKPASS(_REQUIRE) and needs no DISPLAY.
     environment << QStringLiteral("SSH_ASKPASS=")
                        + QDir::toNativeSeparators(QCoreApplication::applicationFilePath())
@@ -435,7 +451,8 @@ SshPlan buildQuickSshPlan(const QString &user, const QString &host, quint16 port
     // use the agent, a key, or ask for a password directly in the terminal.
     plan.args << QStringLiteral("-o")
               << QStringLiteral("UserKnownHostsFile=") + optionPath(paths::knownHostsFile())
-              << QStringLiteral("-o") << QStringLiteral("StrictHostKeyChecking=accept-new")
+              // No askpass here: ssh asks to confirm a new host key in the terminal.
+              << QStringLiteral("-o") << QStringLiteral("StrictHostKeyChecking=ask")
               << QStringLiteral("-o") << QStringLiteral("ConnectTimeout=20")
               << QStringLiteral("-o") << QStringLiteral("ServerAliveInterval=30")
               << QStringLiteral("-o") << QStringLiteral("ServerAliveCountMax=3")

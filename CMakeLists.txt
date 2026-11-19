@@ -41,6 +41,10 @@ add_executable(sshmanager
   src/tunnelprobe.h
   src/tunnelservice.cpp
   src/tunnelservice.h
+  src/knownhosts.cpp
+  src/knownhosts.h
+  src/knownhostsdialog.cpp
+  src/knownhostsdialog.h
 )
 
 target_include_directories(sshmanager PRIVATE src)
