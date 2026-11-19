@@ -8,10 +8,11 @@ generate con `git format-patch` a partire dal commit upstream
 |---|---|---|
 | `0001-Windows-port-ConPTY-backend.patch` | Backend pseudo console di Windows (`Pty_win`) al posto di kpty/kprocess; rami Win32 in Session, History, BlockArray, Screen (coppie surrogate UTF-16), Emulation, konsole_wcwidth, tools; CMake senza kpty/utempter. | Compilare ed eseguire su Windows 10 1809+ |
 | `0002-Add-QTermWidget-cursorLineText-and-isAlternateScreen.patch` | `QTermWidget::cursorLineText()` e `isAlternateScreen()`. | Cronologia automatica dei comandi (su ogni piattaforma) |
+| `0003-Add-exit-code-access-and-optional-exit-dialog.patch` | `QTermWidget::exitCode()`, `exitCrashed()` e `setExitDialogEnabled()`. | Codice di uscita nella barra di fine sessione, senza la finestra "exited unexpectedly" di qtermwidget |
 
-Senza la patch 0002 SSH Manager si compila lo stesso: CMake se ne accorge e disattiva solo la
-registrazione automatica dei comandi digitati (snippet, comando all'avvio e cronologia dei
-comandi inviati come snippet restano disponibili).
+Senza le patch 0002 e 0003 SSH Manager si compila lo stesso: CMake se ne accorge e disattiva
+solo le parti che le richiedono (registrazione automatica dei comandi digitati; codice di
+uscita, mentre il motivo della fine sessione viene comunque ricavato dall'output).
 
 ## Applicazione
 

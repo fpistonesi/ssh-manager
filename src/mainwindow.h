@@ -1,7 +1,10 @@
 #pragma once
 
+#include "hostprobe.h"
 #include "model.h"
 #include "vault.h"
+
+#include <QSystemTrayIcon>
 
 #include <QHash>
 #include <QIcon>
@@ -120,6 +123,13 @@ private:
     void saveLayout();
     void resetLayout();
 
+    void handleSessionEnded(SessionView *session, const QString &reason, bool unexpected);
+    void reconnectSession(SessionView *old);
+    void notify(const QString &title, const QString &body, QSystemTrayIcon::MessageIcon icon);
+    void applyReachability(QTreeWidgetItem *item);
+    void checkReachability(const QString &onlyId = QString());
+    void setReachabilityEnabled(bool enabled);
+
     void createTray();
     void updateTray();
     void rebuildTrayMenu();
@@ -148,6 +158,13 @@ private:
     QAction *knownHostsAction_ = nullptr;
     QAction *newSnippetAction_ = nullptr;
     QAction *resetLayoutAction_ = nullptr;
+    QAction *reachabilityAction_ = nullptr;
+    QAction *checkReachabilityAction_ = nullptr;
+    HostProbe *probe_ = nullptr;
+    QTimer *reachabilityTimer_ = nullptr;
+    QHash<QString, HostProbe::Result> reachability_; // by connection id
+    bool reachabilityEnabled_ = false;
+    static constexpr int kReachabilityMinutes = 5;
     // Bump when the set of docks changes in a way old layouts cannot handle.
     static constexpr int kLayoutVersion = 1;
     QByteArray defaultLayout_;

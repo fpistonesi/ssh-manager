@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 6.2 REQUIRED COMPONENTS Core Gui Widgets LinguistTools)
+find_package(Qt6 6.2 REQUIRED COMPONENTS Core Gui Widgets Network LinguistTools)
 find_package(OpenSSL REQUIRED)
 find_package(qtermwidget6 REQUIRED)
 
@@ -49,36 +49,49 @@ add_executable(sshmanager
   src/snippets.h
   src/snippetdialog.cpp
   src/snippetdialog.h
+  src/sessionend.cpp
+  src/sessionend.h
+  src/hostprobe.cpp
+  src/hostprobe.h
 )
 
 target_include_directories(sshmanager PRIVATE src)
 target_link_libraries(sshmanager PRIVATE
-  Qt6::Core Qt6::Gui Qt6::Widgets
+  Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network
   qtermwidget6
   OpenSSL::Crypto
 )
 
-# The automatic command history needs QTermWidget::cursorLineText(), added by
-# patches/qtermwidget/0002-*.patch. Distribution packages lack it: build
-# without that part instead of failing.
-set(_qtw_cursor_line OFF)
+# Some features need the qtermwidget API added by patches/qtermwidget.
+# Distribution packages lack it: build without those parts instead of failing.
+set(_qtw_header_text "")
 get_target_property(_qtw_includes qtermwidget6 INTERFACE_INCLUDE_DIRECTORIES)
 foreach(_dir IN LISTS _qtw_includes)
   foreach(_header "${_dir}/qtermwidget.h" "${_dir}/qtermwidget6/qtermwidget.h")
     if(EXISTS "${_header}")
-      file(READ "${_header}" _qtw_header)
-      string(FIND "${_qtw_header}" "cursorLineText" _qtw_found)
-      if(NOT _qtw_found EQUAL -1)
-        set(_qtw_cursor_line ON)
-      endif()
+      file(READ "${_header}" _qtw_text)
+      string(APPEND _qtw_header_text "${_qtw_text}")
     endif()
   endforeach()
 endforeach()
-if(_qtw_cursor_line)
+
+# 0002: automatic command history.
+string(FIND "${_qtw_header_text}" "cursorLineText" _qtw_found)
+if(NOT _qtw_found EQUAL -1)
   target_compile_definitions(sshmanager PRIVATE SSHMANAGER_QTW_CURSOR_LINE=1)
   message(STATUS "qtermwidget: cursorLineText() available, command history enabled")
 else()
   message(STATUS "qtermwidget: no cursorLineText(), typed commands are not recorded "
+                 "(see patches/qtermwidget)")
+endif()
+
+# 0003: exit code in the end-of-session report.
+string(FIND "${_qtw_header_text}" "setExitDialogEnabled" _qtw_found)
+if(NOT _qtw_found EQUAL -1)
+  target_compile_definitions(sshmanager PRIVATE SSHMANAGER_QTW_EXIT_INFO=1)
+  message(STATUS "qtermwidget: exit code available")
+else()
+  message(STATUS "qtermwidget: no exit code, session end reasons come from the output only "
                  "(see patches/qtermwidget)")
 endif()
 

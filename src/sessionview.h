@@ -1,10 +1,13 @@
 #pragma once
 
 #include "model.h"
+#include "sessionend.h"
 #include "sshcommand.h"
 
+#include <QElapsedTimer>
 #include <QWidget>
 
+class QFrame;
 class QKeyEvent;
 class QLabel;
 class QTermWidget;
@@ -23,6 +26,8 @@ public:
     QTermWidget *terminal() const { return terminal_; }
 
     bool isFinished() const { return finished_; }
+    const SshPlan &plan() const { return plan_; }
+    QString endReason() const { return endReason_.text; }
     bool isIncludedInBroadcast() const { return included_; }
     void setIncludedInBroadcast(bool included);
     void setBroadcastActive(bool active);
@@ -35,6 +40,11 @@ public:
 signals:
     void keyPressed(SessionView *self, QKeyEvent *event);
     void pasteRequested(SessionView *self, const QString &text);
+    // The program ended; `unexpected` when it was not a normal logout.
+    void sessionEnded(SessionView *self, const QString &reason, bool unexpected);
+    void reconnectRequested(SessionView *self);
+    // "Notify me when the output stops" fired.
+    void outputSettled(SessionView *self);
     // A command line was submitted at a shell prompt (read from the screen,
     // so text the terminal does not echo, like passwords, never shows up).
     void commandEntered(SessionView *self, const QString &command);
@@ -50,6 +60,8 @@ protected:
 
 private:
     void refreshStatus();
+    void showEndBar(bool exitKnown, int exitCode);
+    void setNotifyOnSilence(bool enabled);
     void copySelection();
     void pasteClipboard();
     void showContextMenu(const QPoint &pos);
@@ -65,7 +77,15 @@ private:
     bool broadcastActive_ = false;
     bool started_ = false;
     bool finished_ = false;
-    QString recentOutput_; // tail of the output, to spot a host key change
+    QString recentOutput_; // tail of the output, to explain how the session ended
+    sessionend::Reason endReason_;
+    QElapsedTimer uptime_;
+    QFrame *endBar_ = nullptr;
+    QLabel *endIcon_ = nullptr;
+    QLabel *endLabel_ = nullptr;
+    bool notifyOnSilence_ = false;
+    bool sawOutput_ = false;
+    bool terminating_ = false;
 #ifdef _WIN32
     bool clearPending_ = false;
 #endif

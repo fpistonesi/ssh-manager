@@ -139,7 +139,7 @@ L'import abbatte la barriera d'ingresso.
 
 **Sforzo:** S/M.
 
-### 10. Fine sessione e notifiche ben gestite
+### 10. Fine sessione e notifiche ben gestite — COMPLETATO
 Exit code e motivo della disconnessione, pulsante “Riconnetti”, notifica desktop per sessioni
 lunghe o tunnel caduti, indicatore di raggiungibilità host nell'albero.
 
@@ -147,6 +147,15 @@ lunghe o tunnel caduti, indicatore di raggiungibilità host nell'albero.
 poter ripartire con un clic evita di accorgersi tardi di un tunnel morto.
 
 **Sforzo:** S/M.
+
+Stato: barra di fine sessione con motivo leggibile (dai messaggi di ssh), riga originale, codice
+di uscita e durata, pulsanti Riconnetti (stessa posizione, credenziali rilette dal vault) e
+Chiudi; la finestra "exited unexpectedly" di qtermwidget è disattivata (patch 0003). Notifica
+desktop quando una sessione cade e non è in primo piano; opzione per sessione "Avvisami quando
+l'output si ferma" per i comandi lunghi; i tunnel caduti erano già notificati (punto 7).
+Raggiungibilità: pallino verde/rosso nell'albero con latenza e versione del server, verifica
+manuale per host e verifica periodica (5 min) disattivata per default perché finisce nei log del
+server; gli host dietro jump host non vengono verificati.
 
 ### 11. Esecuzione batch su host selezionati
 Selezione multipla nell'albero, comando da eseguire su tutti, output aggregato per host con

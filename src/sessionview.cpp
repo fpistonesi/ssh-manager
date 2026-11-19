@@ -1,9 +1,15 @@
 #include "sessionview.h"
 
 #include "knownhosts.h"
+#include "sessionend.h"
 #include "snippets.h"
 
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QMdiSubWindow>
+#include <QPushButton>
 #include <QRegularExpression>
+#include <QStyle>
 #include <QApplication>
 #include <QClipboard>
 #include <QCloseEvent>
@@ -48,6 +54,41 @@ SessionView::SessionView(const Connection &connection, const SshPlan &plan, QWid
     terminal_->setConfirmMultilinePaste(false);
     terminal_->setTrimPastedTrailingNewlines(true);
     terminal_->setAutoClose(true);
+#ifdef SSHMANAGER_QTW_EXIT_INFO
+    // The end of the session is reported by the bar below, with a reason.
+    terminal_->setExitDialogEnabled(false);
+#endif
+
+    // Shown when the session ends: reason, exit code, Reconnect / Close.
+    endBar_ = new QFrame(this);
+    endBar_->setObjectName(QStringLiteral("sessionEndBar"));
+    endBar_->setFrameShape(QFrame::StyledPanel);
+    auto *endLayout = new QHBoxLayout(endBar_);
+    endLayout->setContentsMargins(8, 4, 4, 4);
+    endIcon_ = new QLabel(endBar_);
+    endLabel_ = new QLabel(endBar_);
+    endLabel_->setWordWrap(true);
+    endLabel_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    auto *reconnect = new QPushButton(
+        QIcon::fromTheme(QStringLiteral("view-refresh"), style()->standardIcon(QStyle::SP_BrowserReload)),
+        tr("Riconnetti"), endBar_);
+    reconnect->setToolTip(tr("Apri di nuovo la connessione in questa posizione"));
+    auto *closeSession = new QPushButton(tr("Chiudi"), endBar_);
+    endLayout->addWidget(endIcon_);
+    endLayout->addWidget(endLabel_, 1);
+    endLayout->addWidget(reconnect);
+    endLayout->addWidget(closeSession);
+    endBar_->hide();
+    layout->addWidget(endBar_, 0);
+    connect(reconnect, &QPushButton::clicked, this, [this] { emit reconnectRequested(this); });
+    connect(closeSession, &QPushButton::clicked, this, [this] {
+        for (QWidget *w = parentWidget(); w; w = w->parentWidget()) {
+            if (auto *sub = qobject_cast<QMdiSubWindow *>(w)) {
+                sub->close();
+                return;
+            }
+        }
+    });
 
     layout->addWidget(terminal_, 1);
 
@@ -71,17 +112,37 @@ SessionView::SessionView(const Connection &connection, const SshPlan &plan, QWid
     connect(terminal_, &QTermWidget::receivedData, this, [this](const QString &text) {
         if (finished_)
             return;
+        sawOutput_ = true;
         recentOutput_ += text;
         if (recentOutput_.size() > 8192)
             recentOutput_.remove(0, recentOutput_.size() - 8192);
     });
+    // "Notify me when the output stops": after some output, 10 s of silence.
+    connect(terminal_, &QTermWidget::silence, this, [this] {
+        if (!notifyOnSilence_ || !sawOutput_ || finished_)
+            return;
+        setNotifyOnSilence(false);
+        emit outputSettled(this);
+    });
     connect(terminal_, &QTermWidget::finished, this, [this] {
         finished_ = true;
         refreshStatus();
+        setNotifyOnSilence(false);
         // Drop terminal control sequences the pseudo console mixes in.
-        QString output = recentOutput_;
-        output.remove(QRegularExpression(QStringLiteral("\\x1b\\[[0-9;?]*[ -/]*[@-~]")));
-        output.remove(QRegularExpression(QStringLiteral("\\x1b\\][^\\x07\\x1b]*(\\x07|\\x1b\\\\)")));
+        const QString output = sessionend::plainText(recentOutput_);
+
+        bool exitKnown = false;
+        int exitCode = 0;
+        bool crashed = false;
+#ifdef SSHMANAGER_QTW_EXIT_INFO
+        exitKnown = true;
+        exitCode = terminal_->exitCode();
+        crashed = terminal_->exitCrashed() && !terminating_;
+#endif
+        endReason_ = sessionend::describe(exitKnown, exitCode, crashed, output, connection_.local);
+        showEndBar(exitKnown, exitCode);
+        emit sessionEnded(this, endReason_.text, endReason_.unexpected);
+
         if (output.contains(QLatin1String("REMOTE HOST IDENTIFICATION HAS CHANGED"))) {
             // "Host key for <name> has changed and you have requested strict
             // checking." names the host (a jump host too); the terminal may
@@ -170,11 +231,52 @@ void SessionView::setBroadcastActive(bool active)
     refreshStatus();
 }
 
+void SessionView::showEndBar(bool exitKnown, int exitCode)
+{
+    QStringList parts;
+    parts << QStringLiteral("<b>%1</b>").arg(endReason_.text.toHtmlEscaped());
+    if (!endReason_.detail.isEmpty() && endReason_.detail != endReason_.text)
+        parts << QStringLiteral("<span style=\"opacity:0.8\">%1</span>")
+                     .arg(endReason_.detail.left(200).toHtmlEscaped());
+    QStringList facts;
+    if (exitKnown)
+        facts << tr("codice di uscita %1").arg(exitCode);
+    if (uptime_.isValid()) {
+        const qint64 seconds = uptime_.elapsed() / 1000;
+        if (seconds >= 3600)
+            facts << tr("durata %1 h %2 min").arg(seconds / 3600).arg((seconds % 3600) / 60);
+        else if (seconds >= 60)
+            facts << tr("durata %1 min").arg(seconds / 60);
+        else
+            facts << tr("durata %1 s").arg(seconds);
+    }
+    if (!facts.isEmpty())
+        parts << facts.join(QStringLiteral(" · "));
+    endLabel_->setText(parts.join(QStringLiteral(" — ")));
+    endIcon_->setPixmap(style()
+                            ->standardIcon(endReason_.unexpected ? QStyle::SP_MessageBoxWarning
+                                                                 : QStyle::SP_MessageBoxInformation)
+                            .pixmap(20, 20));
+    endBar_->setStyleSheet(endReason_.unexpected
+                               ? QStringLiteral("#sessionEndBar { background: rgba(248,81,73,0.16); }")
+                               : QStringLiteral("#sessionEndBar { background: rgba(127,127,127,0.14); }"));
+    endBar_->show();
+}
+
+void SessionView::setNotifyOnSilence(bool enabled)
+{
+    notifyOnSilence_ = enabled;
+    sawOutput_ = false;
+    terminal_->setSilenceTimeout(10);
+    terminal_->setMonitorSilence(enabled);
+}
+
 void SessionView::start()
 {
     if (started_)
         return;
     started_ = true;
+    uptime_.start();
     terminal_->startShellProgram();
     terminal_->setFocus();
     refreshStatus();
@@ -244,6 +346,20 @@ void SessionView::showContextMenu(const QPoint &pos)
     menu.addSeparator();
     menu.addAction(QIcon::fromTheme(QStringLiteral("edit-clear")), tr("Pulisci terminale"),
                    this, &SessionView::clearTerminal);
+
+    menu.addSeparator();
+    QAction *notify = menu.addAction(tr("Avvisami quando l'output si ferma"));
+    notify->setToolTip(tr("Notifica quando il terminale resta senza output per 10 secondi, "
+                          "ad esempio alla fine di un comando lungo"));
+    notify->setCheckable(true);
+    notify->setChecked(notifyOnSilence_);
+    notify->setEnabled(!finished_);
+    connect(notify, &QAction::toggled, this, [this](bool on) { setNotifyOnSilence(on); });
+    if (finished_) {
+        menu.addAction(QIcon::fromTheme(QStringLiteral("view-refresh"),
+                                        style()->standardIcon(QStyle::SP_BrowserReload)),
+                       tr("Riconnetti"), this, [this] { emit reconnectRequested(this); });
+    }
 
     menu.exec(terminal_->mapToGlobal(pos));
     terminal_->setFocus();
@@ -360,6 +476,7 @@ void SessionView::terminateSession()
 {
     if (!terminal_)
         return;
+    terminating_ = true; // closing the window is not a crash
     const int pid = terminal_->getShellPID();
 #ifdef _WIN32
     // No SIGHUP on Windows: end ssh.exe right away, so that the temporary key

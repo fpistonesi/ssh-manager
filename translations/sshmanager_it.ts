@@ -1033,6 +1033,14 @@ trascina</translation>
         </message>
     </context>
     <context>
+        <name>HostProbe</name>
+        <message>
+            <location filename="../src/hostprobe.cpp" line="0" />
+            <source>Nessuna risposta (timeout)</source>
+            <translation>Nessuna risposta (timeout)</translation>
+        </message>
+    </context>
+    <context>
         <name>KnownHostsDialog</name>
         <message>
             <location filename="../src/knownhostsdialog.cpp" line="0" />
@@ -2569,6 +2577,106 @@ Rimuovendo la chiave salvata, alla riconnessione verrà mostrato il nuovo finger
             <source>Layout dei pannelli ripristinato</source>
             <translation>Layout dei pannelli ripristinato</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Raggiungibilità automatica</source>
+            <translation>Raggiungibilità automatica</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Raggiungibilità</source>
+            <translation>Raggiungibilità</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Verifica periodicamente se gli host rispondono e mostra un indicatore nell'albero</source>
+            <translation>Verifica periodicamente se gli host rispondono e mostra un indicatore nell'albero</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Verifica raggiungibilità ora</source>
+            <translation>Verifica raggiungibilità ora</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Verifica ora</source>
+            <translation>Verifica ora</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Verifica subito tutti gli host salvati</source>
+            <translation>Verifica subito tutti gli host salvati</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Verifica raggiungibilità</source>
+            <translation>Verifica raggiungibilità</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Host raggiungibile solo tramite jump host</source>
+            <translation>Host raggiungibile solo tramite jump host</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>
+Raggiungibilità: non verificata (tramite jump host)</source>
+            <translation>
+Raggiungibilità: non verificata (tramite jump host)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>
+Raggiungibile: %1 ms%2 (verificato alle %3)</source>
+            <translation>
+Raggiungibile: %1 ms%2 (verificato alle %3)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>
+Non raggiungibile: %1 (verificato alle %2)</source>
+            <translation>
+Non raggiungibile: %1 (verificato alle %2)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Sessione %1 terminata: %2</source>
+            <translation>Sessione %1 terminata: %2</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Sessione %1 terminata</source>
+            <translation>Sessione %1 terminata</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Sblocca l'archivio per riconnettere %1</source>
+            <translation>Sblocca l'archivio per riconnettere %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Raggiungibilità degli host</source>
+            <translation>Raggiungibilità degli host</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ogni %1 minuti SSH Manager apre una connessione TCP verso ogni host salvato, legge la versione del server SSH e la chiude subito, senza autenticarsi.
+
+Il server registra comunque queste connessioni nei suoi log. Su host protetti da fail2ban in modalità aggressiva potrebbero contare come tentativi sospetti: in quel caso lascia l'opzione disattivata e usa &quot;Verifica raggiungibilità&quot; dal menu dell'host quando serve.</source>
+            <translation>Ogni %1 minuti SSH Manager apre una connessione TCP verso ogni host salvato, legge la versione del server SSH e la chiude subito, senza autenticarsi.
+
+Il server registra comunque queste connessioni nei suoi log. Su host protetti da fail2ban in modalità aggressiva potrebbero contare come tentativi sospetti: in quel caso lascia l'opzione disattivata e usa &quot;Verifica raggiungibilità&quot; dal menu dell'host quando serve.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Output fermo in %1</source>
+            <translation>Output fermo in %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Il terminale non produce output da 10 secondi.</source>
+            <translation>Il terminale non produce output da 10 secondi.</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -2729,6 +2837,114 @@ Rimuovendo la chiave salvata, alla riconnessione verrà mostrato il nuovo finger
         </message>
     </context>
     <context>
+        <name>SessionEnd</name>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>La chiave del server è cambiata</source>
+            <translation>La chiave del server è cambiata</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>Chiave del server non verificata</source>
+            <translation>Chiave del server non verificata</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>Autenticazione rifiutata</source>
+            <translation>Autenticazione rifiutata</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>Troppi tentativi di autenticazione</source>
+            <translation>Troppi tentativi di autenticazione</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>Nome host non risolto (DNS o VPN?)</source>
+            <translation>Nome host non risolto (DNS o VPN?)</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>Connessione rifiutata: ssh non è in ascolto su quella porta</source>
+            <translation>Connessione rifiutata: ssh non è in ascolto su quella porta</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>Server non raggiungibile (timeout)</source>
+            <translation>Server non raggiungibile (timeout)</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>Rete non raggiungibile</source>
+            <translation>Rete non raggiungibile</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>Nessun percorso verso l'host</source>
+            <translation>Nessun percorso verso l'host</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>Il server ha smesso di rispondere (connessione persa)</source>
+            <translation>Il server ha smesso di rispondere (connessione persa)</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>Connessione interrotta</source>
+            <translation>Connessione interrotta</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>Connessione chiusa bruscamente dal server o dalla rete</source>
+            <translation>Connessione chiusa bruscamente dal server o dalla rete</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>Il server ha chiuso la connessione prima del login</source>
+            <translation>Il server ha chiuso la connessione prima del login</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>Connessione chiusa dal server</source>
+            <translation>Connessione chiusa dal server</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>La shell locale è stata interrotta</source>
+            <translation>La shell locale è stata interrotta</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>Il client ssh è stato interrotto</source>
+            <translation>Il client ssh è stato interrotto</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>Sessione terminata</source>
+            <translation>Sessione terminata</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>Shell chiusa</source>
+            <translation>Shell chiusa</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>Disconnessione normale</source>
+            <translation>Disconnessione normale</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>Errore di ssh</source>
+            <translation>Errore di ssh</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>La shell è uscita con codice %1</source>
+            <translation>La shell è uscita con codice %1</translation>
+        </message>
+    </context>
+    <context>
         <name>SessionView</name>
         <message>
             <location filename="../src/sessionview.cpp" line="97" />
@@ -2749,6 +2965,51 @@ Rimuovendo la chiave salvata, alla riconnessione verrà mostrato il nuovo finger
             <location filename="../src/sessionview.cpp" line="211" />
             <source>Pulisci terminale</source>
             <translation>Pulisci terminale</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Riconnetti</source>
+            <translation>Riconnetti</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Apri di nuovo la connessione in questa posizione</source>
+            <translation>Apri di nuovo la connessione in questa posizione</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Chiudi</source>
+            <translation>Chiudi</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>codice di uscita %1</source>
+            <translation>codice di uscita %1</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>durata %1 h %2 min</source>
+            <translation>durata %1 h %2 min</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>durata %1 min</source>
+            <translation>durata %1 min</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>durata %1 s</source>
+            <translation>durata %1 s</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Avvisami quando l'output si ferma</source>
+            <translation>Avvisami quando l'output si ferma</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Notifica quando il terminale resta senza output per 10 secondi, ad esempio alla fine di un comando lungo</source>
+            <translation>Notifica quando il terminale resta senza output per 10 secondi, ad esempio alla fine di un comando lungo</translation>
         </message>
     </context>
     <context>

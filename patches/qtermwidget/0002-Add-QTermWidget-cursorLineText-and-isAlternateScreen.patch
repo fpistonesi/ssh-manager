@@ -1,7 +1,7 @@
 From 3da1f59648104a40446cc403044691bb4e7b7569 Mon Sep 17 00:00:00 2001
 From: fpskianet <fpistonesi@webeasytech.com>
 Date: Thu, 19 Nov 2026 14:00:04 +0100
-Subject: [PATCH 2/2] Add QTermWidget::cursorLineText() and isAlternateScreen()
+Subject: [PATCH 2/3] Add QTermWidget::cursorLineText() and isAlternateScreen()
 
 Read the line the cursor is on without touching the selection, and tell whether a full-screen program uses the alternate screen. Used by SSH Manager to record the commands typed at a shell prompt.
 ---

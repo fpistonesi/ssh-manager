@@ -259,6 +259,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     if (!geometry.isEmpty())
         restoreGeometry(geometry);
 
+    if (QSettings().value(QStringLiteral("view/reachability"), false).toBool())
+        setReachabilityEnabled(true);
+
     QTimer::singleShot(0, this, &MainWindow::initializeVault);
 }
 
@@ -477,6 +480,30 @@ void MainWindow::createActions()
     connect(startTunnelsAction_, &QAction::triggered, this,
             [this] { startTunnelService(selectedId()); });
 
+    probe_ = new HostProbe(this);
+    connect(probe_, &HostProbe::result, this,
+            [this](const QString &key, const HostProbe::Result &result) {
+                if (locked_)
+                    return;
+                reachability_.insert(key, result);
+                applyReachability(itemById_.value(key));
+            });
+    reachabilityTimer_ = new QTimer(this);
+    reachabilityTimer_->setInterval(kReachabilityMinutes * 60 * 1000);
+    connect(reachabilityTimer_, &QTimer::timeout, this, [this] { checkReachability(); });
+
+    reachabilityAction_ = new QAction(tr("Raggiungibilità automatica"), this);
+    reachabilityAction_->setIconText(tr("Raggiungibilità"));
+    reachabilityAction_->setToolTip(
+        tr("Verifica periodicamente se gli host rispondono e mostra un indicatore nell'albero"));
+    reachabilityAction_->setCheckable(true);
+    connect(reachabilityAction_, &QAction::toggled, this, &MainWindow::setReachabilityEnabled);
+
+    checkReachabilityAction_ = new QAction(tr("Verifica raggiungibilità ora"), this);
+    checkReachabilityAction_->setIconText(tr("Verifica ora"));
+    checkReachabilityAction_->setToolTip(tr("Verifica subito tutti gli host salvati"));
+    connect(checkReachabilityAction_, &QAction::triggered, this, [this] { checkReachability(); });
+
     resetLayoutAction_ = new QAction(tr("Ripristina layout predefinito"), this);
     resetLayoutAction_->setIconText(tr("Ripristina layout"));
     resetLayoutAction_->setToolTip(
@@ -578,6 +605,8 @@ void MainWindow::createActions()
     knownHostsAction_->setIcon(themed(QStringLiteral("security-high"), QStyle::SP_DialogYesButton));
     newSnippetAction_->setIcon(themed(QStringLiteral("list-add"), QStyle::SP_FileDialogNewFolder));
     resetLayoutAction_->setIcon(themed(QStringLiteral("view-restore"), QStyle::SP_BrowserReload));
+    reachabilityAction_->setIcon(themed(QStringLiteral("network-wireless"), QStyle::SP_DriveNetIcon));
+    checkReachabilityAction_->setIcon(themed(QStringLiteral("view-refresh"), QStyle::SP_BrowserReload));
     favoriteAction_->setIcon(themed(QStringLiteral("starred"), QStyle::SP_DialogApplyButton));
     favoritesOnlyAction_->setIcon(
         themed(QStringLiteral("starred"), QStyle::SP_DialogApplyButton));
@@ -823,6 +852,8 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
                        makeStack({localTerminalAction_, transferAction_}, tabs)},
                       tabs),
             makeGroup(tr("Tunnel"), {makeButton(startTunnelsAction_, tabs)}, tabs),
+            makeGroup(tr("Stato"),
+                      {makeStack({reachabilityAction_, checkReachabilityAction_}, tabs)}, tabs),
             makeGroup(tr("Gestione"),
                       {makeButton(newConnectionAction_, tabs),
                        makeStack({newFolderAction_, editAction_, duplicateAction_, renameAction_,
@@ -1150,6 +1181,12 @@ void MainWindow::createDocks()
             if (startTunnelsAction_->isEnabled())
                 menu.addAction(startTunnelsAction_);
             menu.addAction(transferAction_);
+            QAction *probeOne = menu.addAction(tr("Verifica raggiungibilità"));
+            probeOne->setEnabled(node->conn.jumpId.isEmpty());
+            if (!node->conn.jumpId.isEmpty())
+                probeOne->setToolTip(tr("Host raggiungibile solo tramite jump host"));
+            const QString probeId = node->id;
+            connect(probeOne, &QAction::triggered, this, [this, probeId] { checkReachability(probeId); });
             menu.addAction(favoriteAction_);
             menu.addAction(editAction_);
             menu.addAction(duplicateAction_);
@@ -2266,8 +2303,11 @@ void MainWindow::rebuildSessionList()
         if (!locked_ && broadcastAction_->isChecked() && session->isIncludedInBroadcast())
             state << QStringLiteral("TX");
         item->setText(1, state.join(QStringLiteral(" · ")));
+        if (session->isFinished())
+            item->setToolTip(1, session->endReason());
 
-        item->setIcon(0, style()->standardIcon(QStyle::SP_ComputerIcon));
+        item->setIcon(0, style()->standardIcon(session->isFinished() ? QStyle::SP_MessageBoxWarning
+                                                                     : QStyle::SP_ComputerIcon));
         item->setToolTip(0, session->connection().target());
         item->setData(0, Qt::UserRole,
                       QVariant::fromValue<qulonglong>(reinterpret_cast<quintptr>(session)));
@@ -2350,12 +2390,167 @@ QTreeWidgetItem *MainWindow::addNodeItem(QTreeWidgetItem *parentItem, const Node
             tip += QStringLiteral("\nTag: ") + node.conn.tags.join(QStringLiteral(", "));
         if (!node.conn.notes.isEmpty())
             tip += QStringLiteral("\n") + node.conn.notes;
+        item->setData(0, Qt::UserRole + 5, tip);              // tooltip without reachability
+        item->setData(0, Qt::UserRole + 6, !node.conn.jumpId.isEmpty());
         item->setToolTip(0, tip);
         item->setToolTip(1, tip);
+        applyReachability(item);
     }
 
     itemById_.insert(node.id, item);
     return item;
+}
+
+void MainWindow::applyReachability(QTreeWidgetItem *item)
+{
+    if (!item || item->data(0, Qt::UserRole + 1).toInt() != int(Node::Kind::Host))
+        return;
+    const QString id = item->data(0, Qt::UserRole).toString();
+    const bool favorite = item->data(0, Qt::UserRole + 3).toBool();
+    const bool viaJump = item->data(0, Qt::UserRole + 6).toBool();
+    QString tip = item->data(0, Qt::UserRole + 5).toString();
+
+    const QIcon base = favorite ? QIcon::fromTheme(QStringLiteral("starred"),
+                                                   style()->standardIcon(QStyle::SP_DialogApplyButton))
+                                : style()->standardIcon(QStyle::SP_ComputerIcon);
+    const auto it = reachability_.constFind(id);
+    if (it == reachability_.cend() || it->state == HostProbe::Result::State::Unknown) {
+        item->setIcon(0, base);
+        if (reachabilityEnabled_ && viaJump)
+            tip += tr("\nRaggiungibilità: non verificata (tramite jump host)");
+    } else {
+        const bool up = it->state == HostProbe::Result::State::Reachable;
+        // A small dot in the corner of the usual icon.
+        QPixmap pixmap = base.pixmap(32, 32);
+        {
+            QPainter painter(&pixmap);
+            painter.setRenderHint(QPainter::Antialiasing, true);
+            painter.setPen(QPen(palette().color(QPalette::Base), 2));
+            painter.setBrush(up ? QColor(QStringLiteral("#3fb950")) : QColor(QStringLiteral("#f85149")));
+            painter.drawEllipse(QRectF(17, 17, 14, 14));
+        }
+        item->setIcon(0, QIcon(pixmap));
+        const QString when = QLocale().toString(it->checkedAt.time(), QLocale::ShortFormat);
+        if (up) {
+            tip += tr("\nRaggiungibile: %1 ms%2 (verificato alle %3)")
+                       .arg(it->latencyMs)
+                       .arg(it->banner.isEmpty() ? QString() : QStringLiteral(" · ") + it->banner)
+                       .arg(when);
+        } else {
+            tip += tr("\nNon raggiungibile: %1 (verificato alle %2)").arg(it->error, when);
+        }
+    }
+    item->setToolTip(0, tip);
+    item->setToolTip(1, tip);
+}
+
+void MainWindow::notify(const QString &title, const QString &body, QSystemTrayIcon::MessageIcon icon)
+{
+    if (tray_ && tray_->isVisible())
+        tray_->showMessage(title, body, icon, 8000);
+    else
+        QApplication::alert(this);
+}
+
+void MainWindow::handleSessionEnded(SessionView *session, const QString &reason, bool unexpected)
+{
+    const QString name = session->connection().displayName();
+    statusBar()->showMessage(tr("Sessione %1 terminata: %2").arg(name, reason), 10000);
+    // Only a drop the user may not have seen is worth a desktop notification.
+    if (unexpected && (!isActiveWindow() || activeSession() != session))
+        notify(tr("Sessione %1 terminata").arg(name), reason, QSystemTrayIcon::Warning);
+}
+
+void MainWindow::reconnectSession(SessionView *old)
+{
+    if (!sessions_.contains(old))
+        return;
+    QMdiSubWindow *oldSub = nullptr;
+    for (QMdiSubWindow *sub : mdi_->subWindowList()) {
+        if (sub->widget() == old)
+            oldSub = sub;
+    }
+    const Connection connection = old->connection();
+    const QList<SessionView *> before = sessions_;
+
+    if (connection.local) {
+        openLocalTerminal();
+    } else if (!locked_ && store_.findConnection(connection.id)) {
+        openConnection(connection.id); // fresh credentials and key files
+    } else if (old->plan().temporaryFiles.isEmpty()) {
+        startSession(connection, old->plan()); // quick connection: nothing stored
+    } else {
+        statusBar()->showMessage(tr("Sblocca l'archivio per riconnettere %1")
+                                     .arg(connection.displayName()),
+                                 6000);
+        return;
+    }
+
+    SessionView *fresh = nullptr;
+    for (SessionView *session : sessions_) {
+        if (!before.contains(session))
+            fresh = session;
+    }
+    if (!fresh)
+        return; // cancelled, e.g. at the password prompt
+    // Same place and size as the window it replaces.
+    for (QMdiSubWindow *sub : mdi_->subWindowList()) {
+        if (sub->widget() == fresh && oldSub && !tabbedView_) {
+            if (oldSub->isMaximized())
+                sub->showMaximized();
+            else
+                sub->setGeometry(oldSub->geometry());
+        }
+    }
+    if (oldSub)
+        oldSub->close();
+}
+
+void MainWindow::checkReachability(const QString &onlyId)
+{
+    if (locked_)
+        return;
+    QVector<const Connection *> connections;
+    store_.collectConnections(connections);
+    for (const Connection *connection : connections) {
+        if (!onlyId.isEmpty() && connection->id != onlyId)
+            continue;
+        // Hosts behind a jump host cannot be reached directly.
+        if (!connection->jumpId.isEmpty() || connection->host.isEmpty())
+            continue;
+        probe_->check(connection->id, connection->host, connection->port);
+    }
+}
+
+void MainWindow::setReachabilityEnabled(bool enabled)
+{
+    if (enabled && !QSettings().value(QStringLiteral("view/reachabilityExplained")).toBool()) {
+        QSettings().setValue(QStringLiteral("view/reachabilityExplained"), true);
+        QMessageBox::information(
+            this, tr("Raggiungibilità degli host"),
+            tr("Ogni %1 minuti SSH Manager apre una connessione TCP verso ogni host salvato, legge "
+               "la versione del server SSH e la chiude subito, senza autenticarsi.\n\n"
+               "Il server registra comunque queste connessioni nei suoi log. Su host protetti "
+               "da fail2ban in modalità aggressiva potrebbero contare come tentativi sospetti: "
+               "in quel caso lascia l'opzione disattivata e usa \"Verifica raggiungibilità\" dal "
+               "menu dell'host quando serve.")
+                .arg(kReachabilityMinutes));
+    }
+    reachabilityEnabled_ = enabled;
+    QSettings().setValue(QStringLiteral("view/reachability"), enabled);
+    {
+        const QSignalBlocker blocker(reachabilityAction_);
+        reachabilityAction_->setChecked(enabled);
+    }
+    if (enabled) {
+        reachabilityTimer_->start();
+        checkReachability();
+    } else {
+        reachabilityTimer_->stop();
+        reachability_.clear();
+        for (QTreeWidgetItem *item : std::as_const(itemById_))
+            applyReachability(item);
+    }
 }
 
 void MainWindow::rebuildTree(const QString &selectId)
@@ -2364,6 +2559,13 @@ void MainWindow::rebuildTree(const QString &selectId)
     // unlock, lock and import too.
     rebuildSnippetList();
     rebuildHistoryList();
+
+    // Reachability belongs to the unlocked archive: drop it when locking,
+    // check again right after unlocking.
+    if (locked_)
+        reachability_.clear();
+    else if (reachabilityEnabled_ && reachability_.isEmpty())
+        QTimer::singleShot(500, this, [this] { checkReachability(); });
 
     itemById_.clear();
     tree_->clear();
@@ -3340,6 +3542,13 @@ void MainWindow::startSession(const Connection &connection, const SshPlan &plan)
                 handleHostKeyChanged(hostName, fingerprint, from->connection().id, from, nullptr);
             });
     connect(session, &SessionView::commandEntered, this, &MainWindow::recordCommand);
+    connect(session, &SessionView::sessionEnded, this, &MainWindow::handleSessionEnded);
+    connect(session, &SessionView::reconnectRequested, this, &MainWindow::reconnectSession);
+    connect(session, &SessionView::outputSettled, this, [this](SessionView *from) {
+        const QString title = tr("Output fermo in %1").arg(from->connection().displayName());
+        statusBar()->showMessage(title, 8000);
+        notify(title, tr("Il terminale non produce output da 10 secondi."), QSystemTrayIcon::Information);
+    });
     connect(session, &SessionView::stateChanged, this, &MainWindow::rebuildSessionList);
     connect(session, &QObject::destroyed, this, [this, session] {
         sessions_.removeAll(session);
