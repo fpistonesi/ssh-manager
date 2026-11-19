@@ -293,6 +293,11 @@ condividere qualche host con un altro tecnico bisogna dargli tutto o ricopiare a
   alfabetico naturale, e riordino alfabetico permanente dell'archivio; nuova cartella al livello
   principale cliccando nell'area vuota.
 - **Terminale:** copia/incolla da menu e scorciatoie, "Pulisci terminale" funzionante su Windows.
+- **Modalità portabile:** un `vault.db` accanto all'eseguibile ha la priorità; archivio,
+  `known_hosts` e impostazioni (file `.ini`) restano nella cartella dell'app, i file temporanei
+  delle sessioni sul PC locale. Un `vault.db` vuoto avvia la creazione di un nuovo archivio.
+- **Jump host:** flag "Usa come jump host" per connessione; "Passa per" elenca solo quelle,
+  in ordine alfabetico.
 - **Strumenti esterni:** programmi lanciati su una connessione (ping, tracert, test porta, ftp,
   browser...) con variabili `${host}`/`${port}`/`${user}`/`${name}`, in una scheda terminale, in
   una finestra propria o come URL; salvati nelle impostazioni, non nel vault; dal menu del tasto

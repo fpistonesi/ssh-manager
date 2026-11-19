@@ -4010,6 +4010,26 @@ Include config_sshmanager</translation>
             <source>Tag: %1</source>
             <translation>Tags: %1</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Portabile</source>
+            <translation>Portable</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Archivio, chiavi host e impostazioni in %1</source>
+            <translation>Vault, host keys and settings in %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>SSH Manager (portabile)</source>
+            <translation>SSH Manager (portable)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>%1 — bloccato</source>
+            <translation>%1 — locked</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>

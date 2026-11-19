@@ -199,6 +199,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 
     statusInfo_ = new QLabel(this);
     statusBar()->addPermanentWidget(statusInfo_);
+    if (paths::isPortable()) {
+        auto *portable = new QLabel(tr("Portabile"), this);
+        portable->setToolTip(tr("Archivio, chiavi host e impostazioni in %1")
+                                 .arg(QDir::toNativeSeparators(paths::portableDir())));
+        statusBar()->addPermanentWidget(portable);
+    }
 
     createActions();
     createDocks();
@@ -3316,7 +3322,8 @@ void MainWindow::lockVault()
 void MainWindow::applyLockedState()
 {
     const bool unlocked = !locked_;
-    setWindowTitle(unlocked ? tr("SSH Manager") : tr("SSH Manager — bloccato"));
+    const QString title = paths::isPortable() ? tr("SSH Manager (portabile)") : tr("SSH Manager");
+    setWindowTitle(unlocked ? title : tr("%1 — bloccato").arg(title));
 
     filter_->setEnabled(unlocked);
     favoritesOnlyAction_->setEnabled(unlocked);

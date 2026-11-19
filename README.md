@@ -234,8 +234,9 @@ powershell -ExecutionPolicy Bypass -File packaging\windows\package.ps1
 2. deploys Qt (English and Italian translations only) and adds the licence files;
 3. checks that every required DLL is in the package and that the app starts with only
    `System32` on the `PATH`;
-4. writes `$R\dist\SSHManager-<version>-win64.zip`, a portable build: unzip it and run
-   `sshmanager.exe`.
+4. writes `$R\dist\SSHManager-<version>-win64.zip`, which needs no installation: unzip it and
+   run `sshmanager.exe`. Add a `vault.db` next to the executable to make it fully portable; see
+   [Portable mode](#portable-mode).
 
 If [Inno Setup 6](https://jrsoftware.org/isinfo.php) is installed, the script also builds
 `SSHManager-<version>-setup.exe` from [`sshmanager.iss`](packaging/windows/sshmanager.iss).
@@ -298,6 +299,25 @@ can change it from *View › Appearance › Language*.
 | Accepted host keys | `~/.config/sshmanager/known_hosts` | `%LOCALAPPDATA%\sshmanager\known_hosts` |
 | Settings (no secrets) | `~/.config/sshmanager/sshmanager.conf` | registry, `HKCU\Software\sshmanager\sshmanager` |
 | Session temp files | `~/.config/sshmanager/run/` (mode `0700`) | `%LOCALAPPDATA%\sshmanager\run\` |
+
+### Portable mode
+
+If a `vault.db` file sits next to the executable, it takes priority over the standard
+location. This works for the Windows zip on a USB stick, and for an extracted build on Linux.
+In portable mode, these items live in the executable's folder:
+- the vault and `known_hosts`;
+- the settings, in `sshmanager\sshmanager.ini` (not in the registry).
+
+The window title shows *(portable)*, and the status bar shows *Portable*; hover it to see
+the folder in use.
+
+- To use an existing vault, copy your `vault.db` next to `sshmanager.exe`.
+- To start a new portable vault, create an **empty** file named `vault.db` there. The app then
+  asks for a new master password.
+
+Temporary session files (decrypted keys, askpass answers) are still written to the local
+machine's `run/` folder and deleted when the session ends, so secrets never land on the
+removable drive. The folder must be writable.
 
 ## Security notes
 

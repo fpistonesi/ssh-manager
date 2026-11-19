@@ -1,6 +1,7 @@
 #include "apptheme.h"
 #include "knownhostsdialog.h"
 #include "mainwindow.h"
+#include "paths.h"
 
 #include <QApplication>
 #include <QCoreApplication>
@@ -74,6 +75,13 @@ void setupApplication(QApplication &app)
     QApplication::setApplicationName(QStringLiteral("sshmanager"));
     QApplication::setApplicationDisplayName(QStringLiteral("SSH Manager"));
     QApplication::setOrganizationName(QStringLiteral("sshmanager"));
+
+    // Portable mode (vault.db next to the executable): settings go to
+    // <folder>/sshmanager/sshmanager.ini instead of the registry or ~/.config.
+    if (paths::isPortable()) {
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, paths::portableDir());
+    }
 
     QSettings settings;
     // Light / dark / system theme, before any window exists (the askpass
@@ -156,7 +164,10 @@ int main(int argc, char *argv[])
             QFile file(probe);
             if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
                 const QString qtSample = QCoreApplication::translate("QPlatformTheme", "Cancel");
-                file.write(QStringLiteral("started\nqt-translation-sample=%1\n").arg(qtSample).toUtf8());
+                file.write(QStringLiteral("started\nqt-translation-sample=%1\nportable=%2\nsettings=%3\n")
+                               .arg(qtSample, paths::isPortable() ? QStringLiteral("yes") : QStringLiteral("no"),
+                                    QSettings().fileName())
+                               .toUtf8());
             }
             QCoreApplication::exit(0);
         });
