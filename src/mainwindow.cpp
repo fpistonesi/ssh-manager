@@ -11,6 +11,7 @@
 #include "terminaldialog.h"
 #include "apptheme.h"
 #include "archivetransfer.h"
+#include "icons.h"
 #include "openssh.h"
 #include "remoterun.h"
 #include "batchdialog.h"
@@ -343,6 +344,8 @@ void MainWindow::refreshThemeDependentUi()
     rebuildSessionList();
     rebuildTunnelList();
     updateTray();
+    if (filterButton_)
+        updateFilterIndicator(); // its marked icon is a pixmap in the old colours
 }
 
 QIcon MainWindow::layoutIcon(int kind) const
@@ -422,9 +425,9 @@ void MainWindow::refreshThemedIcons()
     cascadeAction_->setIcon(layoutIcon(4));
     tabbedViewAction_->setIcon(layoutIcon(5));
     if (themeButton_)
-        themeButton_->setIcon(layoutIcon(6));
+        themeButton_->setIcon(icons::get(QStringLiteral("theme")));
     if (languageButton_)
-        languageButton_->setIcon(layoutIcon(7));
+        languageButton_->setIcon(icons::get(QStringLiteral("language")));
 }
 
 void MainWindow::setLanguage(const QString &language)
@@ -812,61 +815,34 @@ void MainWindow::createActions()
     changePasswordAction_->setIconText(tr("Cambia password"));
     newConnectionAction_->setIconText(tr("Nuova connessione"));
 
-    const auto themed = [this](const QString &name, QStyle::StandardPixmap fallback) {
-        const QIcon icon = QIcon::fromTheme(name);
-        return icon.isNull() ? style()->standardIcon(fallback) : icon;
+    // The application's own line icons: they follow the light/dark theme.
+    const QList<QPair<QAction *, const char *>> actionIcons = {
+        {newConnectionAction_, "server-add"},   {newFolderAction_, "folder-add"},
+        {editAction_, "edit"},                  {duplicateAction_, "copy"},
+        {renameAction_, "rename"},              {deleteAction_, "delete"},
+        {connectAction_, "connect"},            {localTerminalAction_, "local-terminal"},
+        {quickAction_, "search"},               {saveAction_, "save"},
+        {exportAction_, "export"},              {importAction_, "import"},
+        {backupAction_, "backup"},              {unlockAction_, "unlock"},
+        {lockAction_, "lock"},                  {changePasswordAction_, "password"},
+        {broadcastAction_, "broadcast"},        {includeAction_, "include"},
+        {terminalAction_, "terminal-settings"}, {transferAction_, "transfer"},
+        {startTunnelsAction_, "tunnel"},        {knownHostsAction_, "host-keys"},
+        {newSnippetAction_, "snippet-add"},     {resetLayoutAction_, "reset-layout"},
+        {reachabilityAction_, "reachability"},  {batchAction_, "batch"},
+        {healthAction_, "health"},              {checkReachabilityAction_, "refresh"},
+        {favoriteAction_, "star"},              {favoritesOnlyAction_, "star"},
+        {closeSessionAction_, "close"},         {closeAllAction_, "close-all"},
+        {maximizeSessionAction_, "maximize"},   {restoreSessionAction_, "restore"},
+        {previousSessionAction_, "previous"},   {nextSessionAction_, "next"},
+        {externalToolsAction_, "tools"},        {importSshConfigAction_, "file-import"},
+        {exportSshConfigAction_, "file-export"}, {generateKeyAction_, "key-add"},
+        {copyKeyAction_, "key-send"},
     };
-    newConnectionAction_->setIcon(themed(QStringLiteral("list-add"),
-                                         QStyle::SP_FileDialogNewFolder));
-    newFolderAction_->setIcon(themed(QStringLiteral("folder-new"), QStyle::SP_DirIcon));
-    editAction_->setIcon(
-        themed(QStringLiteral("document-edit"), QStyle::SP_FileDialogDetailedView));
-    duplicateAction_->setIcon(themed(QStringLiteral("edit-copy"), QStyle::SP_FileIcon));
-    renameAction_->setIcon(
-        themed(QStringLiteral("edit-rename"), QStyle::SP_FileDialogDetailedView));
-    deleteAction_->setIcon(themed(QStringLiteral("edit-delete"), QStyle::SP_TrashIcon));
-    connectAction_->setIcon(
-        themed(QStringLiteral("utilities-terminal"), QStyle::SP_MediaPlay));
-    localTerminalAction_->setIcon(
-        themed(QStringLiteral("utilities-terminal"), QStyle::SP_ComputerIcon));
-    quickAction_->setIcon(
-        themed(QStringLiteral("system-search"), QStyle::SP_FileDialogContentsView));
-    saveAction_->setIcon(
-        themed(QStringLiteral("document-save"), QStyle::SP_DialogSaveButton));
-    exportAction_->setIcon(
-        themed(QStringLiteral("document-export"), QStyle::SP_DialogSaveButton));
-    importAction_->setIcon(
-        themed(QStringLiteral("document-import"), QStyle::SP_DialogOpenButton));
-    backupAction_->setIcon(
-        themed(QStringLiteral("document-save-as"), QStyle::SP_DriveHDIcon));
-    unlockAction_->setIcon(
-        themed(QStringLiteral("lock-open"), QStyle::SP_DialogOpenButton));
-    lockAction_->setIcon(
-        themed(QStringLiteral("system-lock-screen"), QStyle::SP_DialogCancelButton));
-    changePasswordAction_->setIcon(
-        themed(QStringLiteral("dialog-password"), QStyle::SP_MessageBoxInformation));
-    broadcastAction_->setIcon(
-        themed(QStringLiteral("network-transmit-receive"), QStyle::SP_MediaPlay));
-    includeAction_->setIcon(
-        themed(QStringLiteral("edit-select-all"), QStyle::SP_DialogApplyButton));
-    terminalAction_->setIcon(
-        themed(QStringLiteral("preferences-desktop-font"), QStyle::SP_FileDialogDetailedView));
-    transferAction_->setIcon(themed(QStringLiteral("folder-remote"), QStyle::SP_DriveNetIcon));
-    startTunnelsAction_->setIcon(themed(QStringLiteral("network-connect"), QStyle::SP_DriveNetIcon));
-    knownHostsAction_->setIcon(themed(QStringLiteral("security-high"), QStyle::SP_DialogYesButton));
-    newSnippetAction_->setIcon(themed(QStringLiteral("list-add"), QStyle::SP_FileDialogNewFolder));
-    resetLayoutAction_->setIcon(themed(QStringLiteral("view-restore"), QStyle::SP_BrowserReload));
-    reachabilityAction_->setIcon(themed(QStringLiteral("network-wireless"), QStyle::SP_DriveNetIcon));
-    batchAction_->setIcon(themed(QStringLiteral("system-run"), QStyle::SP_MediaPlay));
-    healthAction_->setIcon(themed(QStringLiteral("utilities-system-monitor"), QStyle::SP_ComputerIcon));
-    checkReachabilityAction_->setIcon(themed(QStringLiteral("view-refresh"), QStyle::SP_BrowserReload));
-    favoriteAction_->setIcon(themed(QStringLiteral("starred"), QStyle::SP_DialogApplyButton));
-    favoritesOnlyAction_->setIcon(
-        themed(QStringLiteral("starred"), QStyle::SP_DialogApplyButton));
-    closeSessionAction_->setIcon(
-        themed(QStringLiteral("window-close"), QStyle::SP_DialogCloseButton));
-    closeAllAction_->setIcon(
-        themed(QStringLiteral("window-close"), QStyle::SP_DialogCloseButton));
+    for (const auto &entry : actionIcons) {
+        if (entry.first)
+            entry.first->setIcon(icons::get(QString::fromLatin1(entry.second)));
+    }
     refreshThemedIcons();
 
     // Keep shortcuts working now that there is no menu bar: actions must be
@@ -892,8 +868,7 @@ void MainWindow::createActions()
         addAction(action);
 
     aboutAction_ = new QAction(tr("Informazioni"), this);
-    aboutAction_->setIcon(
-        themed(QStringLiteral("help-about"), QStyle::SP_MessageBoxInformation));
+    aboutAction_->setIcon(icons::get(QStringLiteral("info")));
     connect(aboutAction_, &QAction::triggered, this, &MainWindow::showAbout);
 
     updateSessionAction();
@@ -989,8 +964,7 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
         button->setText(tr("Blocco automatico"));
         button->setToolTip(tr("Blocca l'archivio dopo un periodo di inattività"));
         button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        button->setIcon(QIcon::fromTheme(QStringLiteral("preferences-system-time"),
-                                          style()->standardIcon(QStyle::SP_MessageBoxInformation)));
+        button->setIcon(icons::get(QStringLiteral("timer")));
         button->setIconSize(QSize(16, 16));
         button->setAutoRaise(true);
         button->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
@@ -1269,8 +1243,7 @@ void MainWindow::createDocks()
     filterButton->setAutoRaise(true);
     filterButton->setPopupMode(QToolButton::InstantPopup);
     filterButton->setToolTip(tr("Filtri connessioni"));
-    filterIcon_ = QIcon::fromTheme(
-        QStringLiteral("view-filter"), style()->standardIcon(QStyle::SP_FileDialogDetailedView));
+    filterIcon_ = icons::get(QStringLiteral("filter"));
     filterButton->setIcon(filterIcon_);
     filterButton_ = filterButton;
 
@@ -1409,8 +1382,7 @@ void MainWindow::createDocks()
     addDockWidget(Qt::LeftDockWidgetArea, dock);
     connectionsDock_ = dock;
     dock->toggleViewAction()->setIcon(
-        QIcon::fromTheme(QStringLiteral("view-list-details"),
-                         style()->standardIcon(QStyle::SP_FileDialogListView)));
+        icons::get(QStringLiteral("panel-tree")));
 
     connect(filter_, &QLineEdit::textChanged, this, &MainWindow::applyFilter);
     connect(tree_, &QTreeWidget::itemSelectionChanged, this, &MainWindow::updateNodeActions);
@@ -1528,8 +1500,7 @@ void MainWindow::createDocks()
     sessionDock_->setWidget(sessionList_);
     sessionDock_->setMinimumWidth(260);
     sessionDock_->toggleViewAction()->setIcon(
-        QIcon::fromTheme(QStringLiteral("view-list-text"),
-                         style()->standardIcon(QStyle::SP_FileDialogDetailedView)));
+        icons::get(QStringLiteral("panel-list")));
     addDockWidget(Qt::LeftDockWidgetArea, sessionDock_);
     splitDockWidget(dock, sessionDock_, Qt::Vertical);
 
@@ -1588,8 +1559,7 @@ void MainWindow::createDocks()
     setupResizableHeader(tunnelList_, QStringLiteral("tunnelList"), 36);
     tunnelDock_->setWidget(tunnelList_);
     tunnelDock_->toggleViewAction()->setIcon(
-        QIcon::fromTheme(QStringLiteral("network-wired"),
-                         style()->standardIcon(QStyle::SP_DriveNetIcon)));
+        icons::get(QStringLiteral("tunnel")));
     addDockWidget(Qt::LeftDockWidgetArea, tunnelDock_);
     tabifyDockWidget(sessionDock_, tunnelDock_);
     sessionDock_->raise();
@@ -1720,8 +1690,7 @@ void MainWindow::createCommandDocks()
     snippetLayout->addWidget(snippetList_, 1);
     snippetDock_->setWidget(snippetPanel);
     snippetDock_->toggleViewAction()->setIcon(
-        QIcon::fromTheme(QStringLiteral("insert-text"),
-                         style()->standardIcon(QStyle::SP_FileDialogContentsView)));
+        icons::get(QStringLiteral("snippet")));
     addDockWidget(Qt::LeftDockWidgetArea, snippetDock_);
     tabifyDockWidget(tunnelDock_, snippetDock_);
 
@@ -1801,8 +1770,7 @@ void MainWindow::createCommandDocks()
     historyList_->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     historyDock_->setWidget(historyList_);
     historyDock_->toggleViewAction()->setIcon(
-        QIcon::fromTheme(QStringLiteral("document-open-recent"),
-                         style()->standardIcon(QStyle::SP_BrowserReload)));
+        icons::get(QStringLiteral("history")));
     addDockWidget(Qt::LeftDockWidgetArea, historyDock_);
     tabifyDockWidget(snippetDock_, historyDock_);
     sessionDock_->raise();

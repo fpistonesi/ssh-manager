@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 6.2 REQUIRED COMPONENTS Core Gui Widgets Network LinguistTools)
+find_package(Qt6 6.2 REQUIRED COMPONENTS Core Gui Widgets Network Svg LinguistTools)
 find_package(OpenSSL REQUIRED)
 find_package(qtermwidget6 REQUIRED)
 
@@ -49,6 +49,8 @@ add_executable(sshmanager
   src/snippets.h
   src/snippetdialog.cpp
   src/snippetdialog.h
+  src/icons.cpp
+  src/icons.h
   src/openssh.cpp
   src/openssh.h
   src/archivetransfer.cpp
@@ -71,7 +73,7 @@ add_executable(sshmanager
 
 target_include_directories(sshmanager PRIVATE src)
 target_link_libraries(sshmanager PRIVATE
-  Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network
+  Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::Svg
   qtermwidget6
   OpenSSL::Crypto
 )
