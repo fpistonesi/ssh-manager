@@ -49,6 +49,8 @@ add_executable(sshmanager
   src/snippets.h
   src/snippetdialog.cpp
   src/snippetdialog.h
+  src/archivetransfer.cpp
+  src/archivetransfer.h
   src/externaltools.cpp
   src/externaltools.h
   src/sessionend.cpp

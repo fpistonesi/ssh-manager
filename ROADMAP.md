@@ -204,15 +204,18 @@ persistente.
 
 **Sforzo:** M.
 
-### 15. Internazionalizzazione e accessibilità dell'app principale
-Il codice usa già `tr()` ma nel progetto attivo non ci sono `.ts/.qm` né `QTranslator`: le
-traduzioni esistono solo nello snapshot Qt Creator. Aggiungere risorse IT/EN, navigazione
-completa da tastiera, nomi accessibili e contrasto adeguato.
+### 15. Internazionalizzazione e accessibilità dell'app principale — IN CORSO
+Risorse IT/EN, navigazione completa da tastiera, nomi accessibili e contrasto adeguato.
 
 **Perché:** intervento relativamente economico che allarga il pubblico e migliora la qualità
 percepita.
 
 **Sforzo:** S/M.
+
+Stato: traduzioni IT/EN (`translations/*.ts`, compilate nelle risorse) e traduzioni di Qt per i
+dialoghi standard; lingua scelta da Visualizza > Aspetto > Lingua (sistema/italiano/inglese),
+applicata al riavvio. Tema chiaro/scuro con contrasto curato (vedi "Fatto fuori roadmap").
+Resta: navigazione completa da tastiera, nomi accessibili, cambio lingua senza riavvio.
 
 ### 16. Packaging, CI e test automatici
 PKGBUILD per Arch/Manjaro, AppImage o Flatpak, GitHub Actions con build headless, test del
@@ -250,10 +253,36 @@ l'export è manuale.
 
 **Sforzo:** M.
 
+### 19. Esportazione e importazione selettiva delle connessioni — IN CORSO
+Scegliere quali connessioni/cartelle esportare in un file cifrato da passare a un collega, con o
+senza credenziali; in importazione scegliere cosa aggiungere, dove, e come trattare le
+connessioni già presenti, invece di sostituire l'intero archivio.
+
+**Perché:** oggi export e import riguardano tutto l'archivio, credenziali comprese: per
+condividere qualche host con un altro tecnico bisogna dargli tutto o ricopiare a mano.
+
+**Sforzo:** S/M.
+
+## Fatto fuori roadmap
+
+- **Port Windows** (prima tra le idee sconsigliate): build MinGW, QTermWidget con ConPTY
+  (patch in `patches/qtermwidget`), askpass e OpenSSH di Windows.
+- **Interfaccia:** ribbon a schede con gruppi compatti; vista a schede oltre a quella MDI;
+  pannelli agganciabili con posizione/dimensione salvate e "Ripristina layout"; icona nella
+  tray; tema Sistema/Chiaro/Scuro in stile Microsoft 365 (Fusion + QSS, cambio dal vivo); tema e
+  lingua in menu a tendina.
+- **Albero connessioni:** indicatore filtri attivi; colonne ridimensionabili e colonne opzionali
+  Destinazione/Preferito (★)/Tag; ordinamento manuale con trascinamento (anche tra cartelle) o
+  alfabetico naturale, e riordino alfabetico permanente dell'archivio; nuova cartella al livello
+  principale cliccando nell'area vuota.
+- **Terminale:** copia/incolla da menu e scorciatoie, "Pulisci terminale" funzionante su Windows.
+- **Strumenti esterni:** programmi lanciati su una connessione (ping, tracert, test porta, ftp,
+  browser...) con variabili `${host}`/`${port}`/`${user}`/`${name}`, in una scheda terminale, in
+  una finestra propria o come URL; salvati nelle impostazioni, non nel vault; dal menu del tasto
+  destro e dalla palette.
+
 ## Idee che sconsiglio di affrontare ora
 
-- **Port Windows:** il blocco è QTermWidget (nessun supporto Windows) e askpass inaffidabile.
-  Richiederebbe di sostituire il terminale e riscrivere l'autenticazione.
 - **Plugin/scripting API:** moltiplica superficie di sicurezza e manutenzione senza un bisogno
   chiaro.
 - **Supporto Mosh:** utile in nicchia, ma aggiunge un secondo canale di trasporto da gestire.
@@ -261,6 +290,10 @@ l'export è manuale.
 
 ## Sequenza consigliata
 
-1. 2FA/OTP e gestore known_hosts: blocco di sicurezza e compatibilità.
-2. tmux/riconnessione: salto di qualità quotidiano.
-3. Palette comandi (in corso), poi CRUD SFTP e snippet.
+Completati: 3, 4, 5, 6, 10, 11, 12, 17. Prossimi passi:
+
+1. Esportazione/importazione selettiva (19), in corso.
+2. Interoperabilità OpenSSH (9): import di `~/.ssh/config`, chiavi, `ssh-copy-id`.
+3. 2FA/OTP (2), subito se ci sono host che lo richiedono.
+4. tmux/riconnessione (1): salto di qualità quotidiano.
+5. Backup automatici (18) e avvio automatico dei tunnel (resto del 7).

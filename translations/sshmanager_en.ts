@@ -680,6 +680,96 @@
         </message>
     </context>
     <context>
+        <name>ConnectionPicker</name>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Nome</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Destinazione</source>
+            <translation>Destination</translation>
+        </message>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Seleziona tutto</source>
+            <translation>Select all</translation>
+        </message>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Deseleziona tutto</source>
+            <translation>Select none</translation>
+        </message>
+    </context>
+    <context>
+        <name>ExportSelectionDialog</name>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Esporta connessioni</source>
+            <translation>Export connections</translation>
+        </message>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Scegli le connessioni da mettere nel file, ad esempio da passare a un collega. Il file è cifrato con una password che indicherai dopo.</source>
+            <translation>Choose the connections to put in the file, for example to hand to a colleague. The file is encrypted with a password you will enter next.</translation>
+        </message>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Includi le credenziali (password, passphrase e chiavi incorporate)</source>
+            <translation>Include credentials (passwords, passphrases and embedded keys)</translation>
+        </message>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Senza credenziali chi importa userà le proprie: la password viene chiesta alla connessione.</source>
+            <translation>Without credentials, whoever imports will use their own: the password is asked when connecting.</translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Includi gli snippet (%n)</source>
+            <translation>
+                <numerusform>Include the snippet (%n)</numerusform>
+                <numerusform>Include the snippets (%n)</numerusform>
+            </translation>
+        </message>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Esporta…</source>
+            <translation>Export…</translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>%n connessione/i selezionata/e</source>
+            <translation>
+                <numerusform>%n connection selected</numerusform>
+                <numerusform>%n connections selected</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>, più %n jump host necessario/i</source>
+            <translation>
+                <numerusform>, plus %n required jump host</numerusform>
+                <numerusform>, plus %n required jump hosts</numerusform>
+            </translation>
+        </message>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Le credenziali sono incluse: proteggi il file con una password robusta.</source>
+            <translation>Credentials are included: protect the file with a strong password.</translation>
+        </message>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Senza credenziali.</source>
+            <translation>Without credentials.</translation>
+        </message>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Seleziona almeno una connessione.</source>
+            <translation>Select at least one connection.</translation>
+        </message>
+    </context>
+    <context>
         <name>ExternalToolsDialog</name>
         <message>
             <location filename="../src/externaltools.cpp" line="0" />
@@ -1578,6 +1668,109 @@ drag</translation>
             <location filename="../src/hostprobe.cpp" line="0" />
             <source>Nessuna risposta (timeout)</source>
             <translation>No answer (timeout)</translation>
+        </message>
+    </context>
+    <context>
+        <name>ImportSelectionDialog</name>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Importa connessioni</source>
+            <translation>Import connections</translation>
+        </message>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>(livello principale)</source>
+            <translation>(top level)</translation>
+        </message>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Aggiungi in</source>
+            <translation>Add to</translation>
+        </message>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Aggiornale (mantiene le credenziali se il file non le ha)</source>
+            <translation>Update them (keeps the credentials if the file has none)</translation>
+        </message>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Saltale</source>
+            <translation>Skip them</translation>
+        </message>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Aggiungile come copie</source>
+            <translation>Add them as copies</translation>
+        </message>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Connessioni già presenti</source>
+            <translation>Existing connections</translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Importa gli snippet (%n)</source>
+            <translation>
+                <numerusform>Import the snippet (%n)</numerusform>
+                <numerusform>Import the snippets (%n)</numerusform>
+            </translation>
+        </message>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Sostituisci l'intero archivio con il file (ripristino)</source>
+            <translation>Replace the whole archive with the file (restore)</translation>
+        </message>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Tutte le connessioni e gli snippet attuali vengono sostituiti da quelli del file</source>
+            <translation>All current connections and snippets are replaced by those in the file</translation>
+        </message>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Importa</source>
+            <translation>Import</translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>L'archivio attuale verrà sostituito con le %n connessione/i del file. Le sessioni già aperte restano attive.</source>
+            <translation>
+                <numerusform>The current archive will be replaced with the %n connection in the file. Sessions already open stay active.</numerusform>
+                <numerusform>The current archive will be replaced with the %n connections in the file. Sessions already open stay active.</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>%n connessione/i selezionata/e</source>
+            <translation>
+                <numerusform>%n connection selected</numerusform>
+                <numerusform>%n connections selected</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>, più %n jump host necessario/i</source>
+            <translation>
+                <numerusform>, plus %n required jump host</numerusform>
+                <numerusform>, plus %n required jump hosts</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>; %n già presente/i</source>
+            <translation>
+                <numerusform>; %n already present</numerusform>
+                <numerusform>; %n already present</numerusform>
+            </translation>
+        </message>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Seleziona almeno una connessione.</source>
+            <translation>Select at least one connection.</translation>
+        </message>
+        <message>
+            <location filename="../src/archivetransfer.cpp" line="0" />
+            <source>Sostituire davvero l'intero archivio con il contenuto del file?</source>
+            <translation>Really replace the whole archive with the content of the file?</translation>
         </message>
     </context>
     <context>
@@ -3396,6 +3589,109 @@ The server still records these connections in its logs. On hosts protected by fa
             <location filename="../src/mainwindow.cpp" line="0" />
             <source>%1 avviato per %2</source>
             <translation>%1 started for %2</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Esporta connessioni…</source>
+            <translation>Export connections…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Esporta</source>
+            <translation>Export</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Esporta in un file cifrato le connessioni scelte (quelle selezionate o tutte), con o senza credenziali</source>
+            <translation>Export the chosen connections (the selected ones or all) to an encrypted file, with or without credentials</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Importa connessioni…</source>
+            <translation>Import connections…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Importa</source>
+            <translation>Import</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Aggiunge connessioni da un file esportato, o sostituisce l'intero archivio</source>
+            <translation>Adds connections from an exported file, or replaces the whole archive</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Il file esportato conterrà connessioni e credenziali cifrate con questa password. Servirà per importarlo, anche su un altro computer.</source>
+            <translation>The exported file will contain connections and credentials encrypted with this password. It is needed to import it, also on another computer.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Il file esportato conterrà le connessioni, senza credenziali, cifrate con questa password. Servirà per importarlo, anche su un altro computer.</source>
+            <translation>The exported file will contain the connections, without credentials, encrypted with this password. It is needed to import it, also on another computer.</translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>%n connessione/i esportata/e in %1</source>
+            <translation>
+                <numerusform>%n connection exported to %1</numerusform>
+                <numerusform>%n connections exported to %1</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>%n aggiunta/e</source>
+            <translation>
+                <numerusform>%n added</numerusform>
+                <numerusform>%n added</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>%n aggiornata/e</source>
+            <translation>
+                <numerusform>%n updated</numerusform>
+                <numerusform>%n updated</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>%n copiata/e</source>
+            <translation>
+                <numerusform>%n copied</numerusform>
+                <numerusform>%n copied</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>%n saltata/e</source>
+            <translation>
+                <numerusform>%n skipped</numerusform>
+                <numerusform>%n skipped</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>%n snippet</source>
+            <translation>
+                <numerusform>%n snippet</numerusform>
+                <numerusform>%n snippets</numerusform>
+            </translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Importa connessioni</source>
+            <translation>Import connections</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Nessuna modifica.</source>
+            <translation>No changes.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Importazione completata: %1.</source>
+            <translation>Import completed: %1.</translation>
         </message>
     </context>
     <context>

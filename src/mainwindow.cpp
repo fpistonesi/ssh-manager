@@ -10,6 +10,7 @@
 #include "sshcommand.h"
 #include "terminaldialog.h"
 #include "apptheme.h"
+#include "archivetransfer.h"
 #include "batchdialog.h"
 #include "hosthealth.h"
 #include "knownhosts.h"
@@ -528,10 +529,16 @@ void MainWindow::createActions()
     saveAction_->setShortcut(QKeySequence::Save);
     connect(saveAction_, &QAction::triggered, this, &MainWindow::persist);
 
-    exportAction_ = new QAction(tr("Esporta archivio…"), this);
+    exportAction_ = new QAction(tr("Esporta connessioni…"), this);
+    exportAction_->setIconText(tr("Esporta"));
+    exportAction_->setToolTip(tr("Esporta in un file cifrato le connessioni scelte (quelle "
+                                 "selezionate o tutte), con o senza credenziali"));
     connect(exportAction_, &QAction::triggered, this, &MainWindow::exportArchive);
 
-    importAction_ = new QAction(tr("Importa archivio…"), this);
+    importAction_ = new QAction(tr("Importa connessioni…"), this);
+    importAction_->setIconText(tr("Importa"));
+    importAction_->setToolTip(tr("Aggiunge connessioni da un file esportato, o sostituisce "
+                                 "l'intero archivio"));
     connect(importAction_, &QAction::triggered, this, &MainWindow::importArchive);
 
     backupAction_ = new QAction(tr("Backup archivio…"), this);
@@ -1428,6 +1435,7 @@ void MainWindow::createDocks()
             menu.addAction(newFolderAction_);
             menu.addSeparator();
             menu.addAction(batchAction_);
+            menu.addAction(exportAction_);
             menu.addSeparator();
             menu.addAction(renameAction_);
             menu.addAction(deleteAction_);
@@ -1461,6 +1469,7 @@ void MainWindow::createDocks()
             menu.addAction(editAction_);
             menu.addAction(duplicateAction_);
             menu.addAction(renameAction_);
+            menu.addAction(exportAction_);
             menu.addSeparator();
             menu.addAction(deleteAction_);
         }
@@ -3427,15 +3436,33 @@ void MainWindow::exportArchive()
     if (locked_ || !vault_.isUnlocked())
         return;
 
+    // What to export: the hosts selected in the tree, or everything.
+    const QStringList selected = selectedHostIds();
+    ExportSelectionDialog selection(store_, QSet<QString>(selected.cbegin(), selected.cend()), this);
+    if (selection.exec() != QDialog::Accepted)
+        return;
+    ConnectionStore exported;
+    exported.root = archivetransfer::subset(store_.root, selection.hostIds());
+    if (!selection.includeCredentials())
+        archivetransfer::stripCredentials(exported.root);
+    if (selection.includeSnippets())
+        exported.snippets = store_.snippets;
+    QVector<const Connection *> exportedConnections;
+    exported.collectConnections(exportedConnections);
+    const int exportedCount = int(exportedConnections.size());
+
     const QString suggested = QDir::homePath() + QStringLiteral("/sshmanager-export-")
                               + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmm"))
                               + QStringLiteral(".db");
     const QString path =
         QFileDialog::getSaveFileName(this, tr("Esporta archivio"), suggested,
                                      tr("Archivio SSHManager (*.db);;Tutti i file (*)"));
-    if (path.isEmpty())
+    if (path.isEmpty()) {
+        exported.clearSensitive();
         return;
+    }
     if (QFileInfo(path).canonicalFilePath() == QFileInfo(vault_.path()).canonicalFilePath()) {
+        exported.clearSensitive();
         QMessageBox::warning(this, tr("Esporta archivio"),
                              tr("Scegli un percorso diverso dall'archivio in uso."));
         return;
@@ -3445,13 +3472,19 @@ void MainWindow::exportArchive()
     dialog.setWindowTitle(tr("Esporta archivio"));
     dialog.setTitleText(tr("Password di esportazione"));
     dialog.setDescriptionText(
-        tr("Il file esportato conterrà connessioni e chiavi cifrate con questa password. "
-           "Servirà per importarlo, anche su un altro computer."));
-    if (dialog.exec() != QDialog::Accepted)
+        selection.includeCredentials()
+            ? tr("Il file esportato conterrà connessioni e credenziali cifrate con questa "
+                 "password. Servirà per importarlo, anche su un altro computer.")
+            : tr("Il file esportato conterrà le connessioni, senza credenziali, cifrate con "
+                 "questa password. Servirà per importarlo, anche su un altro computer."));
+    if (dialog.exec() != QDialog::Accepted) {
+        exported.clearSensitive();
         return;
+    }
 
     QByteArray password = dialog.password();
-    QByteArray payload = QJsonDocument(store_.toJson()).toJson(QJsonDocument::Compact);
+    QByteArray payload = QJsonDocument(exported.toJson()).toJson(QJsonDocument::Compact);
+    exported.clearSensitive();
     QString error;
     const bool ok = Vault::writeArchive(path, password, payload, &error);
     crypto::cleanse(password);
@@ -3461,7 +3494,8 @@ void MainWindow::exportArchive()
         return;
     }
 
-    statusBar()->showMessage(tr("Archivio esportato in %1").arg(path), 8000);
+    statusBar()->showMessage(tr("%n connessione/i esportata/e in %1", "", exportedCount).arg(path),
+                             8000);
 }
 
 void MainWindow::importArchive()
@@ -3512,38 +3546,77 @@ void MainWindow::importArchive()
         return;
     }
 
-    ConnectionStore preview;
+    ConnectionStore imported;
     QString previewError;
-    if (!preview.fromJson(document.object(), &previewError)) {
-        preview.clearSensitive();
+    if (!imported.fromJson(document.object(), &previewError)) {
+        imported.clearSensitive();
         QMessageBox::critical(this, tr("Importazione non riuscita"), previewError);
         return;
     }
-    QVector<const Connection *> connections;
-    preview.collectConnections(connections);
-    const int count = connections.size();
-    preview.clearSensitive();
 
-    const auto answer = QMessageBox::question(
-        this, tr("Importa archivio"),
-        tr("L'archivio attuale verrà sostituito con quello importato (%1 connessioni).\n\n"
-           "Le sessioni già aperte resteranno attive. Continuare?")
-            .arg(count),
-        QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
-    if (answer != QMessageBox::Yes)
-        return;
-
-    if (!store_.fromJson(document.object(), &error)) {
-        QMessageBox::critical(this, tr("Importazione non riuscita"), error);
+    // What to import, where, and what to do with the hosts already here.
+    ImportSelectionDialog selection(store_, imported, this);
+    if (selection.exec() != QDialog::Accepted) {
+        imported.clearSensitive();
         return;
     }
 
+    if (selection.replaceAll()) {
+        QVector<const Connection *> connections;
+        imported.collectConnections(connections);
+        const int count = int(connections.size());
+        imported.clearSensitive();
+        if (!store_.fromJson(document.object(), &error)) {
+            QMessageBox::critical(this, tr("Importazione non riuscita"), error);
+            return;
+        }
+        if (!persist())
+            return;
+        rebuildTree();
+        updateStatus();
+        statusBar()->showMessage(tr("Archivio importato (%1 connessioni)").arg(count), 8000);
+        return;
+    }
+
+    const archivetransfer::MergeResult result =
+        archivetransfer::merge(store_, selection.destinationId(), imported.root,
+                               selection.hostIds(), selection.conflict());
+    int snippetsAdded = 0;
+    if (selection.includeSnippets()) {
+        for (const Snippet &snippet : std::as_const(imported.snippets)) {
+            const bool present = store_.findSnippet(snippet.id)
+                                 || std::any_of(store_.snippets.cbegin(), store_.snippets.cend(),
+                                                [&](const Snippet &s) {
+                                                    return s.command == snippet.command;
+                                                });
+            if (!present) {
+                store_.snippets.append(snippet);
+                ++snippetsAdded;
+            }
+        }
+    }
+    imported.clearSensitive();
     if (!persist())
         return;
-
     rebuildTree();
+    rebuildSnippetList();
     updateStatus();
-    statusBar()->showMessage(tr("Archivio importato (%1 connessioni)").arg(count), 8000);
+
+    QStringList parts;
+    if (result.added)
+        parts << tr("%n aggiunta/e", "", result.added);
+    if (result.updated)
+        parts << tr("%n aggiornata/e", "", result.updated);
+    if (result.copied)
+        parts << tr("%n copiata/e", "", result.copied);
+    if (result.skipped)
+        parts << tr("%n saltata/e", "", result.skipped);
+    if (snippetsAdded)
+        parts << tr("%n snippet", "", snippetsAdded);
+    QMessageBox::information(this, tr("Importa connessioni"),
+                             parts.isEmpty() ? tr("Nessuna modifica.")
+                                             : tr("Importazione completata: %1.")
+                                                   .arg(parts.join(QStringLiteral(", "))));
 }
 
 void MainWindow::backupArchive()
