@@ -21,6 +21,7 @@
 #include "tunnelprobe.h"
 #include "tunnelservice.h"
 
+#include <QCollator>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QStyleHints>
@@ -84,6 +85,40 @@
 #include <functional>
 
 namespace {
+
+// Folders first, then a natural, case-insensitive order ("web2" < "web10").
+bool nameLessThan(bool aFolder, const QString &a, bool bFolder, const QString &b)
+{
+    if (aFolder != bFolder)
+        return aFolder;
+    static const QCollator collator = [] {
+        QCollator c;
+        c.setNumericMode(true);
+        c.setCaseSensitivity(Qt::CaseInsensitive);
+        return c;
+    }();
+    return collator.compare(a, b) < 0;
+}
+
+bool nodeLessThan(const Node &a, const Node &b)
+{
+    const QString nameA = a.name.isEmpty() ? a.conn.displayName() : a.name;
+    const QString nameB = b.name.isEmpty() ? b.conn.displayName() : b.name;
+    return nameLessThan(a.kind == Node::Kind::Folder, nameA, b.kind == Node::Kind::Folder, nameB);
+}
+
+// Tree item sorted by nameLessThan() when the view is alphabetical.
+class NodeItem : public QTreeWidgetItem {
+public:
+    using QTreeWidgetItem::QTreeWidgetItem;
+    bool operator<(const QTreeWidgetItem &other) const override
+    {
+        const auto folder = [](const QTreeWidgetItem &item) {
+            return item.data(0, Qt::UserRole + 1).toInt() == int(Node::Kind::Folder);
+        };
+        return nameLessThan(folder(*this), text(0), folder(other), other.text(0));
+    }
+};
 
 // Tunnel panel layout and the item data roles of its rows.
 enum TunnelColumn {
@@ -385,6 +420,7 @@ void MainWindow::loadSettings()
     favoritesOnly_ = settings.value(QStringLiteral("view/favoritesOnly"), false).toBool();
     tabbedView_ = settings.value(QStringLiteral("view/tabbed"), false).toBool();
     keepInTray_ = settings.value(QStringLiteral("view/keepInTray"), true).toBool();
+    sortByName_ = settings.value(QStringLiteral("view/sortByName"), false).toBool();
 }
 
 void MainWindow::createActions()
@@ -1148,6 +1184,25 @@ void MainWindow::createDocks()
         else
             applyFilter();
     });
+
+    // Order of the tree: alphabetical view, or the stored (manual) order,
+    // which drag and drop changes.
+    filterMenu->addSeparator();
+    QMenu *sortMenu = filterMenu->addMenu(tr("Ordinamento"));
+    auto *sortGroup = new QActionGroup(sortMenu);
+    QAction *sortManual = sortMenu->addAction(tr("Manuale (trascina per spostare)"));
+    QAction *sortName = sortMenu->addAction(tr("Alfabetico"));
+    for (QAction *action : {sortManual, sortName}) {
+        action->setCheckable(true);
+        sortGroup->addAction(action);
+    }
+    (sortByName_ ? sortName : sortManual)->setChecked(true);
+    connect(sortManual, &QAction::triggered, this, [this] { setSortByName(false); });
+    connect(sortName, &QAction::triggered, this, [this] { setSortByName(true); });
+    sortMenu->addSeparator();
+    QAction *sortStore = sortMenu->addAction(tr("Riordina alfabeticamente l'archivio"));
+    sortStore->setToolTip(tr("Salva l'ordine alfabetico come ordine manuale, da ritoccare poi a mano"));
+    connect(sortStore, &QAction::triggered, this, &MainWindow::sortStoreByName);
     filterButton->setMenu(filterMenu);
 
     auto *filterRow = new QHBoxLayout();
@@ -1163,6 +1218,13 @@ void MainWindow::createDocks()
     // Several hosts (Ctrl/Shift+click) for "run on several hosts"; the other
     // actions keep working on the current item.
     tree_->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    // Drag and drop: reorder, or move into another folder (synced to the
+    // store after each drop, see eventFilter()).
+    tree_->setDragEnabled(true);
+    tree_->setAcceptDrops(true);
+    tree_->setDropIndicatorShown(true);
+    tree_->setDragDropMode(QAbstractItemView::InternalMove);
+    tree_->setDefaultDropAction(Qt::MoveAction);
     tree_->setAlternatingRowColors(true);
     tree_->setUniformRowHeights(true);
     tree_->setAnimated(true);
@@ -2431,10 +2493,17 @@ void MainWindow::activateSession(SessionView *session)
 
 QTreeWidgetItem *MainWindow::addNodeItem(QTreeWidgetItem *parentItem, const Node &node)
 {
-    auto *item = parentItem ? new QTreeWidgetItem(parentItem) : new QTreeWidgetItem(tree_);
+    auto *item = parentItem ? new NodeItem(parentItem) : new NodeItem(tree_);
     item->setText(0, node.name.isEmpty() ? tr("(senza nome)") : node.name);
     item->setData(0, Qt::UserRole, node.id);
     item->setData(0, Qt::UserRole + 1, static_cast<int>(node.kind));
+    // Only folders accept dropped items.
+    Qt::ItemFlags flags = item->flags() | Qt::ItemIsDragEnabled;
+    if (node.kind == Node::Kind::Folder)
+        flags |= Qt::ItemIsDropEnabled;
+    else
+        flags &= ~Qt::ItemIsDropEnabled;
+    item->setFlags(flags);
 
     if (node.kind == Node::Kind::Folder) {
         item->setIcon(0, style()->standardIcon(QStyle::SP_DirIcon));
@@ -2729,6 +2798,70 @@ void MainWindow::setReachabilityEnabled(bool enabled)
     }
 }
 
+void MainWindow::setSortByName(bool byName)
+{
+    sortByName_ = byName;
+    QSettings().setValue(QStringLiteral("view/sortByName"), byName);
+    rebuildTree(selectedId());
+}
+
+void MainWindow::sortStoreByName()
+{
+    if (locked_)
+        return;
+    std::function<void(Node &)> sortChildren = [&](Node &node) {
+        std::stable_sort(node.children.begin(), node.children.end(),
+                         [](const Node &a, const Node &b) { return nodeLessThan(a, b); });
+        for (Node &child : node.children)
+            sortChildren(child);
+    };
+    sortChildren(store_.root);
+    persist();
+    rebuildTree(selectedId());
+    statusBar()->showMessage(tr("Archivio riordinato alfabeticamente"), 5000);
+}
+
+void MainWindow::syncStoreFromTree()
+{
+    if (locked_)
+        return;
+    // Every node by id, without children: the tree widget says where it goes.
+    QHash<QString, Node> flat;
+    std::function<void(const Node &)> collect = [&](const Node &node) {
+        Node copy = node;
+        copy.children.clear();
+        flat.insert(node.id, copy);
+        for (const Node &child : node.children)
+            collect(child);
+    };
+    for (const Node &child : store_.root.children)
+        collect(child);
+
+    std::function<QVector<Node>(QTreeWidgetItem *, int)> build = [&](QTreeWidgetItem *parent,
+                                                                       int count) {
+        QVector<Node> nodes;
+        for (int i = 0; i < count; ++i) {
+            QTreeWidgetItem *item = parent ? parent->child(i) : tree_->topLevelItem(i);
+            const QString id = item->data(0, Qt::UserRole).toString();
+            if (!flat.contains(id))
+                continue;
+            Node node = flat.take(id);
+            if (node.kind == Node::Kind::Folder) {
+                node.expanded = item->isExpanded();
+                node.children = build(item, item->childCount());
+            }
+            nodes.append(node);
+        }
+        return nodes;
+    };
+    QVector<Node> children = build(nullptr, tree_->topLevelItemCount());
+    if (!flat.isEmpty())
+        return; // the widget lost a node: keep the store as it was
+    store_.root.children = children;
+    persist();
+    rebuildTree(selectedId());
+}
+
 void MainWindow::rebuildTree(const QString &selectId)
 {
     // Snippets and history live in the same archive: refresh them on
@@ -2747,6 +2880,8 @@ void MainWindow::rebuildTree(const QString &selectId)
     tree_->clear();
     for (const Node &child : store_.root.children)
         addNodeItem(nullptr, child);
+    if (sortByName_)
+        tree_->sortItems(0, Qt::AscendingOrder); // NodeItem: folders first, natural order
 
     if (!selectId.isEmpty()) {
         if (QTreeWidgetItem *item = itemById_.value(selectId)) {
@@ -4098,6 +4233,11 @@ void MainWindow::closeEvent(QCloseEvent *event)
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 {
+    // A drop in the connection tree has just moved items: once the widget
+    // has done it, write the new structure to the archive.
+    if (tree_ && watched == tree_->viewport() && event->type() == QEvent::Drop && !locked_)
+        QTimer::singleShot(0, this, &MainWindow::syncStoreFromTree);
+
     // A click on the empty part of the connection tree drops the selection,
     // so that "new folder/connection" go to the top level.
     if (tree_ && watched == tree_->viewport() && event->type() == QEvent::MouseButtonPress) {

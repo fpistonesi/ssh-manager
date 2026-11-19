@@ -3179,6 +3179,36 @@ The server still records these connections in its logs. On hosts protected by fa
             <source>Nuovo output</source>
             <translation>New output</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ordinamento</source>
+            <translation>Sort order</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Manuale (trascina per spostare)</source>
+            <translation>Manual (drag to move)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Alfabetico</source>
+            <translation>Alphabetical</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riordina alfabeticamente l'archivio</source>
+            <translation>Sort the archive alphabetically</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Salva l'ordine alfabetico come ordine manuale, da ritoccare poi a mano</source>
+            <translation>Save the alphabetical order as the manual order, to adjust by hand afterwards</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Archivio riordinato alfabeticamente</source>
+            <translation>Archive sorted alphabetically</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>

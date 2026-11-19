@@ -3179,6 +3179,36 @@ Il server registra comunque queste connessioni nei suoi log. Su host protetti da
             <source>Nuovo output</source>
             <translation>Nuovo output</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ordinamento</source>
+            <translation>Ordinamento</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Manuale (trascina per spostare)</source>
+            <translation>Manuale (trascina per spostare)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Alfabetico</source>
+            <translation>Alfabetico</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riordina alfabeticamente l'archivio</source>
+            <translation>Riordina alfabeticamente l'archivio</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Salva l'ordine alfabetico come ordine manuale, da ritoccare poi a mano</source>
+            <translation>Salva l'ordine alfabetico come ordine manuale, da ritoccare poi a mano</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Archivio riordinato alfabeticamente</source>
+            <translation>Archivio riordinato alfabeticamente</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>

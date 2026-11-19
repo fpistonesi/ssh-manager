@@ -51,6 +51,9 @@ private:
     void setupResizableHeader(QTreeWidget *view, const QString &key, int firstColumnWidth);
 
     void rebuildTree(const QString &selectId = QString());
+    void setSortByName(bool byName);
+    void sortStoreByName();
+    void syncStoreFromTree();
     QTreeWidgetItem *addNodeItem(QTreeWidgetItem *parentItem, const Node &node);
     void applyFilter();
     void updateFilterIndicator();
@@ -250,6 +253,7 @@ private:
     int autoLockMinutes_ = 15;
     bool favoritesOnly_ = false;
     bool tabbedView_ = false;
+    bool sortByName_ = false; // alphabetical view instead of the stored order
     QString tagFilter_;
     bool locked_ = true;
     int unnamedCounter_ = 0;
