@@ -1,5 +1,6 @@
 #pragma once
 
+#include "externaltools.h"
 #include "hostprobe.h"
 #include "model.h"
 #include "sshcommand.h"
@@ -138,6 +139,8 @@ private:
     QStringList selectedHostIds() const;
     void runBatch();
     void showHostHealth(const QString &id);
+    void runExternalTool(const ExternalTool &tool, const QString &id);
+    void setExtraColumnVisible(int column, bool visible);
 
     void handleSessionEnded(SessionView *session, const QString &reason, bool unexpected);
     void reconnectSession(SessionView *old);
@@ -180,6 +183,7 @@ private:
     QToolButton *languageButton_ = nullptr;
     QAction *batchAction_ = nullptr;
     QAction *healthAction_ = nullptr;
+    QAction *externalToolsAction_ = nullptr;
     QAction *reachabilityAction_ = nullptr;
     QAction *checkReachabilityAction_ = nullptr;
     HostProbe *probe_ = nullptr;

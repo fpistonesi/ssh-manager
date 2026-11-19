@@ -680,6 +680,124 @@
         </message>
     </context>
     <context>
+        <name>ExternalToolsDialog</name>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Test porta</source>
+            <translation>Test porta</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Strumenti esterni</source>
+            <translation>Strumenti esterni</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Aggiungi</source>
+            <translation>Aggiungi</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Rimuovi</source>
+            <translation>Rimuovi</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Su</source>
+            <translation>Su</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Giù</source>
+            <translation>Giù</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>es. Ping</source>
+            <translation>es. Ping</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Nome</source>
+            <translation>Nome</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>es. ping -t ${host}</source>
+            <translation>es. ping -t ${host}</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Sfoglia…</source>
+            <translation>Sfoglia…</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Scegli il programma da avviare</source>
+            <translation>Scegli il programma da avviare</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Comando</source>
+            <translation>Comando</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Scheda terminale integrata</source>
+            <translation>Scheda terminale integrata</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Programma esterno (finestra propria)</source>
+            <translation>Programma esterno (finestra propria)</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Apri indirizzo (URL)</source>
+            <translation>Apri indirizzo (URL)</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Esecuzione</source>
+            <translation>Esecuzione</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Variabili: ${host}, ${port}, ${user} e ${name} vengono dalla connessione; ogni altra ${variabile} viene chiesta all'avvio. Gli argomenti con spazi vanno tra virgolette. Gli strumenti sono salvati nelle impostazioni dell'applicazione, non nell'archivio: non inserire password.</source>
+            <translation>Variabili: ${host}, ${port}, ${user} e ${name} vengono dalla connessione; ogni altra ${variabile} viene chiesta all'avvio. Gli argomenti con spazi vanno tra virgolette. Gli strumenti sono salvati nelle impostazioni dell'applicazione, non nell'archivio: non inserire password.</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Aggiungi strumenti predefiniti</source>
+            <translation>Aggiungi strumenti predefiniti</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Aggiunge in fondo all'elenco gli strumenti di esempio mancanti</source>
+            <translation>Aggiunge in fondo all'elenco gli strumenti di esempio mancanti</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Nuovo strumento</source>
+            <translation>Nuovo strumento</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Programmi (*.exe *.bat *.cmd);;Tutti i file (*)</source>
+            <translation>Programmi (*.exe *.bat *.cmd);;Tutti i file (*)</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Scegli il programma</source>
+            <translation>Scegli il programma</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Indica il comando dello strumento.</source>
+            <translation>Indica il comando dello strumento.</translation>
+        </message>
+    </context>
+    <context>
         <name>FileTransferDialog</name>
         <message>
             <location filename="../src/filetransferdialog.cpp" line="33" />
@@ -3238,6 +3356,46 @@ Il server registra comunque queste connessioni nei suoi log. Su host protetti da
             <location filename="../src/mainwindow.cpp" line="0" />
             <source>Lingua dell'interfaccia (al prossimo avvio)</source>
             <translation>Lingua dell'interfaccia (al prossimo avvio)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Strumenti esterni…</source>
+            <translation>Strumenti esterni…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Strumenti esterni</source>
+            <translation>Strumenti esterni</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Programmi da avviare su una connessione (ping, tracert, ftp…), dal menu del tasto destro</source>
+            <translation>Programmi da avviare su una connessione (ping, tracert, ftp…), dal menu del tasto destro</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Colonne</source>
+            <translation>Colonne</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Preferito (★)</source>
+            <translation>Preferito (★)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Impossibile aprire %1</source>
+            <translation>Impossibile aprire %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Impossibile avviare %1</source>
+            <translation>Impossibile avviare %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>%1 avviato per %2</source>
+            <translation>%1 avviato per %2</translation>
         </message>
     </context>
     <context>

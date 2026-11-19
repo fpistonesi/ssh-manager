@@ -680,6 +680,124 @@
         </message>
     </context>
     <context>
+        <name>ExternalToolsDialog</name>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Test porta</source>
+            <translation>Port test</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Strumenti esterni</source>
+            <translation>External tools</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Aggiungi</source>
+            <translation>Add</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Rimuovi</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Su</source>
+            <translation>Up</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Giù</source>
+            <translation>Down</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>es. Ping</source>
+            <translation>e.g. Ping</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Nome</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>es. ping -t ${host}</source>
+            <translation>e.g. ping -t ${host}</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Sfoglia…</source>
+            <translation>Browse…</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Scegli il programma da avviare</source>
+            <translation>Choose the program to start</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Comando</source>
+            <translation>Command</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Scheda terminale integrata</source>
+            <translation>Built-in terminal tab</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Programma esterno (finestra propria)</source>
+            <translation>External program (own window)</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Apri indirizzo (URL)</source>
+            <translation>Open address (URL)</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Esecuzione</source>
+            <translation>Run as</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Variabili: ${host}, ${port}, ${user} e ${name} vengono dalla connessione; ogni altra ${variabile} viene chiesta all'avvio. Gli argomenti con spazi vanno tra virgolette. Gli strumenti sono salvati nelle impostazioni dell'applicazione, non nell'archivio: non inserire password.</source>
+            <translation>Variables: ${host}, ${port}, ${user} and ${name} come from the connection; any other ${variable} is asked at launch. Quote arguments that contain spaces. Tools are saved in the application settings, not in the archive: do not put passwords here.</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Aggiungi strumenti predefiniti</source>
+            <translation>Add default tools</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Aggiunge in fondo all'elenco gli strumenti di esempio mancanti</source>
+            <translation>Appends the missing example tools to the list</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Nuovo strumento</source>
+            <translation>New tool</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Programmi (*.exe *.bat *.cmd);;Tutti i file (*)</source>
+            <translation>Programs (*.exe *.bat *.cmd);;All files (*)</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Scegli il programma</source>
+            <translation>Choose the program</translation>
+        </message>
+        <message>
+            <location filename="../src/externaltools.cpp" line="0" />
+            <source>Indica il comando dello strumento.</source>
+            <translation>Enter the tool's command.</translation>
+        </message>
+    </context>
+    <context>
         <name>FileTransferDialog</name>
         <message>
             <location filename="../src/filetransferdialog.cpp" line="33" />
@@ -3238,6 +3356,46 @@ The server still records these connections in its logs. On hosts protected by fa
             <location filename="../src/mainwindow.cpp" line="0" />
             <source>Lingua dell'interfaccia (al prossimo avvio)</source>
             <translation>Interface language (at the next start)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Strumenti esterni…</source>
+            <translation>External tools…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Strumenti esterni</source>
+            <translation>External tools</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Programmi da avviare su una connessione (ping, tracert, ftp…), dal menu del tasto destro</source>
+            <translation>Programs to start on a connection (ping, tracert, ftp…), from the right-click menu</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Colonne</source>
+            <translation>Columns</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Preferito (★)</source>
+            <translation>Favorite (★)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Impossibile aprire %1</source>
+            <translation>Cannot open %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Impossibile avviare %1</source>
+            <translation>Cannot start %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>%1 avviato per %2</source>
+            <translation>%1 started for %2</translation>
         </message>
     </context>
     <context>

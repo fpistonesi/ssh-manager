@@ -22,6 +22,7 @@
 #include "tunnelservice.h"
 
 #include <QCollator>
+#include <QProcess>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QStyleHints>
@@ -85,6 +86,9 @@
 #include <functional>
 
 namespace {
+
+// Columns of the connection tree; favourite and tags are optional.
+enum TreeColumn { TreeNameColumn, TreeTargetColumn, TreeFavoriteColumn, TreeTagsColumn, TreeColumnCount };
 
 // Folders first, then a natural, case-insensitive order ("web2" < "web10").
 bool nameLessThan(bool aFolder, const QString &a, bool bFolder, const QString &b)
@@ -664,6 +668,15 @@ void MainWindow::createActions()
     healthAction_->setIconText(tr("Stato host"));
     healthAction_->setToolTip(tr("Carico, memoria, dischi, servizi in errore e processi dell'host selezionato"));
     connect(healthAction_, &QAction::triggered, this, [this] { showHostHealth(selectedId()); });
+
+    externalToolsAction_ = new QAction(tr("Strumenti esterni…"), this);
+    externalToolsAction_->setIconText(tr("Strumenti esterni"));
+    externalToolsAction_->setToolTip(
+        tr("Programmi da avviare su una connessione (ping, tracert, ftp…), dal menu del tasto destro"));
+    connect(externalToolsAction_, &QAction::triggered, this, [this] {
+        ExternalToolsDialog dialog(this);
+        dialog.exec();
+    });
 
     // Theme: system / light / dark.
     auto *themeGroup = new QActionGroup(this);
@@ -1270,9 +1283,30 @@ void MainWindow::createDocks()
             applyFilter();
     });
 
+    // Optional columns, hidden by default.
+    filterMenu->addSeparator();
+    QMenu *columnsMenu = filterMenu->addMenu(tr("Colonne"));
+    const QList<QPair<int, QString>> optionalColumns = {
+        {TreeTargetColumn, tr("Destinazione")},
+        {TreeFavoriteColumn, tr("Preferito (★)")},
+        {TreeTagsColumn, tr("Tag")},
+    };
+    for (const auto &column : optionalColumns) {
+        QAction *action = columnsMenu->addAction(column.second);
+        action->setCheckable(true);
+        connect(action, &QAction::toggled, this,
+                [this, index = column.first](bool on) { setExtraColumnVisible(index, on); });
+    }
+    connect(columnsMenu, &QMenu::aboutToShow, this, [this, columnsMenu, optionalColumns] {
+        const QList<QAction *> actions = columnsMenu->actions();
+        for (int i = 0; i < actions.size() && i < optionalColumns.size(); ++i) {
+            const QSignalBlocker blocker(actions.at(i));
+            actions.at(i)->setChecked(!tree_->isColumnHidden(optionalColumns.at(i).first));
+        }
+    });
+
     // Order of the tree: alphabetical view, or the stored (manual) order,
     // which drag and drop changes.
-    filterMenu->addSeparator();
     QMenu *sortMenu = filterMenu->addMenu(tr("Ordinamento"));
     auto *sortGroup = new QActionGroup(sortMenu);
     QAction *sortManual = sortMenu->addAction(tr("Manuale (trascina per spostare)"));
@@ -1297,8 +1331,10 @@ void MainWindow::createDocks()
     filterRow->addWidget(filterButton);
 
     tree_ = new QTreeWidget(container);
-    tree_->setColumnCount(2);
-    tree_->setHeaderLabels({tr("Nome"), tr("Destinazione")});
+    tree_->setColumnCount(TreeColumnCount);
+    tree_->setHeaderLabels({tr("Nome"), tr("Destinazione"), QStringLiteral("★"), tr("Tag")});
+    tree_->headerItem()->setToolTip(TreeFavoriteColumn, tr("Preferito"));
+    tree_->headerItem()->setTextAlignment(TreeFavoriteColumn, Qt::AlignCenter);
     tree_->setContextMenuPolicy(Qt::CustomContextMenu);
     // Several hosts (Ctrl/Shift+click) for "run on several hosts"; the other
     // actions keep working on the current item.
@@ -1313,7 +1349,16 @@ void MainWindow::createDocks()
     tree_->setAlternatingRowColors(true);
     tree_->setUniformRowHeights(true);
     tree_->setAnimated(true);
-    setupResizableHeader(tree_, QStringLiteral("connections"), 190);
+    // "connections2": the header gained the favourite and tag columns.
+    setupResizableHeader(tree_, QStringLiteral("connections2"), 190);
+    if (!QSettings().contains(QStringLiteral("view/connections2Header")))
+        tree_->header()->resizeSection(TreeFavoriteColumn, 40);
+    // Destination shown by default, favourite and tags hidden.
+    for (int column : {int(TreeTargetColumn), int(TreeFavoriteColumn), int(TreeTagsColumn)}) {
+        const QString key = QStringLiteral("view/connectionsColumn%1").arg(column);
+        const bool byDefault = column == TreeTargetColumn;
+        tree_->setColumnHidden(column, !QSettings().value(key, byDefault).toBool());
+    }
     tree_->setRootIsDecorated(true);
 
     layout->addLayout(filterRow);
@@ -1393,6 +1438,19 @@ void MainWindow::createDocks()
             menu.addAction(transferAction_);
             menu.addAction(healthAction_);
             menu.addAction(batchAction_);
+            // External tools (ping, tracert, ...) against this host.
+            QMenu *toolsMenu = menu.addMenu(tr("Strumenti esterni"));
+            const QVector<ExternalTool> tools = externaltools::load();
+            for (const ExternalTool &tool : tools) {
+                QAction *action = toolsMenu->addAction(tool.name);
+                action->setToolTip(tool.command);
+                connect(action, &QAction::triggered, this,
+                        [this, tool, id = node->id] { runExternalTool(tool, id); });
+            }
+            if (!tools.isEmpty())
+                toolsMenu->addSeparator();
+            toolsMenu->addAction(externalToolsAction_);
+            toolsMenu->setToolTipsVisible(true);
             QAction *probeOne = menu.addAction(tr("Verifica raggiungibilità"));
             probeOne->setEnabled(node->conn.jumpId.isEmpty());
             if (!node->conn.jumpId.isEmpty())
@@ -2607,13 +2665,15 @@ QTreeWidgetItem *MainWindow::addNodeItem(QTreeWidgetItem *parentItem, const Node
             addNodeItem(item, child);
         item->setExpanded(node.expanded);
     } else {
-        const QIcon hostIcon =
-            node.conn.favorite
-                ? QIcon::fromTheme(QStringLiteral("starred"),
-                                   style()->standardIcon(QStyle::SP_DialogApplyButton))
-                : style()->standardIcon(QStyle::SP_ComputerIcon);
-        item->setIcon(0, hostIcon);
+        // Favourites keep the usual icon: the ★ column shows them.
+        item->setIcon(0, style()->standardIcon(QStyle::SP_ComputerIcon));
         item->setText(1, node.conn.target());
+        if (node.conn.favorite) {
+            item->setText(TreeFavoriteColumn, QStringLiteral("★"));
+            item->setForeground(TreeFavoriteColumn, apptheme::warning());
+        }
+        item->setTextAlignment(TreeFavoriteColumn, Qt::AlignCenter);
+        item->setText(TreeTagsColumn, node.conn.tags.join(QStringLiteral(", ")));
         item->setData(0, Qt::UserRole + 3, node.conn.favorite);
         item->setData(0, Qt::UserRole + 4, node.conn.tags);
         QString tip = node.conn.target();
@@ -2625,8 +2685,8 @@ QTreeWidgetItem *MainWindow::addNodeItem(QTreeWidgetItem *parentItem, const Node
             tip += QStringLiteral("\n") + node.conn.notes;
         item->setData(0, Qt::UserRole + 5, tip);              // tooltip without reachability
         item->setData(0, Qt::UserRole + 6, !node.conn.jumpId.isEmpty());
-        item->setToolTip(0, tip);
-        item->setToolTip(1, tip);
+        for (int column = 0; column < TreeColumnCount; ++column)
+            item->setToolTip(column, tip);
         applyReachability(item);
     }
 
@@ -2639,13 +2699,10 @@ void MainWindow::applyReachability(QTreeWidgetItem *item)
     if (!item || item->data(0, Qt::UserRole + 1).toInt() != int(Node::Kind::Host))
         return;
     const QString id = item->data(0, Qt::UserRole).toString();
-    const bool favorite = item->data(0, Qt::UserRole + 3).toBool();
     const bool viaJump = item->data(0, Qt::UserRole + 6).toBool();
     QString tip = item->data(0, Qt::UserRole + 5).toString();
 
-    const QIcon base = favorite ? QIcon::fromTheme(QStringLiteral("starred"),
-                                                   style()->standardIcon(QStyle::SP_DialogApplyButton))
-                                : style()->standardIcon(QStyle::SP_ComputerIcon);
+    const QIcon base = style()->standardIcon(QStyle::SP_ComputerIcon);
     const auto it = reachability_.constFind(id);
     if (it == reachability_.cend() || it->state == HostProbe::Result::State::Unknown) {
         item->setIcon(0, base);
@@ -2804,7 +2861,7 @@ void MainWindow::reconnectSession(SessionView *old)
     const QList<SessionView *> before = sessions_;
 
     if (connection.local) {
-        openLocalTerminal();
+        startSession(connection, old->plan()); // local shell or external tool: same command
     } else if (!locked_ && store_.findConnection(connection.id)) {
         openConnection(connection.id); // fresh credentials and key files
     } else if (old->plan().temporaryFiles.isEmpty()) {
@@ -2881,6 +2938,16 @@ void MainWindow::setReachabilityEnabled(bool enabled)
         for (QTreeWidgetItem *item : std::as_const(itemById_))
             applyReachability(item);
     }
+}
+
+void MainWindow::setExtraColumnVisible(int column, bool visible)
+{
+    tree_->setColumnHidden(column, !visible);
+    if (visible && tree_->header()->sectionSize(column) < 40)
+        tree_->header()->resizeSection(column, column == TreeFavoriteColumn ? 40 : 120);
+    QSettings settings;
+    settings.setValue(QStringLiteral("view/connectionsColumn%1").arg(column), visible);
+    settings.setValue(QStringLiteral("view/connections2Header"), tree_->header()->saveState());
 }
 
 void MainWindow::setSortByName(bool byName)
@@ -3737,6 +3804,80 @@ void MainWindow::openLocalTerminal()
     startSession(local, plan);
 }
 
+void MainWindow::runExternalTool(const ExternalTool &tool, const QString &id)
+{
+    if (locked_)
+        return;
+    const Connection *stored = store_.findConnection(id);
+    if (!stored)
+        return;
+    Connection connection = *stored;
+    connection.clearSensitive(); // tools never see credentials
+
+    // Custom ${variables} are asked once per launch.
+    QHash<QString, QString> custom;
+    const QStringList variables = snippets::customVariables(tool.command);
+    if (!variables.isEmpty()) {
+        if (!askSnippetVariables(this, tool.name, variables, &snippetValues_))
+            return;
+        custom = snippetValues_;
+    }
+
+    if (tool.mode == ExternalTool::Mode::Url) {
+        const QString address =
+            snippets::expandBuiltins(snippets::applyVariables(tool.command, custom), connection);
+        if (!QDesktopServices::openUrl(QUrl::fromUserInput(address)))
+            QMessageBox::warning(this, tool.name, tr("Impossibile aprire %1").arg(address));
+        return;
+    }
+
+    QStringList tokens = externaltools::expandCommand(tool.command, connection, custom);
+    if (tokens.isEmpty())
+        return;
+
+    if (tool.mode == ExternalTool::Mode::Detached) {
+        const QString program = tokens.takeFirst();
+        if (!QProcess::startDetached(program, tokens))
+            QMessageBox::warning(this, tool.name, tr("Impossibile avviare %1").arg(program));
+        else
+            statusBar()->showMessage(tr("%1 avviato per %2").arg(tool.name, connection.displayName()), 5000);
+        return;
+    }
+
+    // In a terminal tab of its own, like a local shell.
+    Connection local;
+    local.id = ConnectionStore::newId();
+    local.local = true;
+    local.name = tr("%1 — %2").arg(tool.name, connection.displayName());
+    local.host = connection.host;
+    local.port = connection.port;
+    local.user = connection.user;
+    local.auth = AuthType::Agent;
+    local.terminal = connection.terminal;
+
+    SshPlan plan;
+    plan.valid = true;
+    if (QFileInfo(tokens.first()).isAbsolute() && QFileInfo::exists(tokens.first())) {
+        plan.program = tokens.takeFirst();
+        plan.args = tokens;
+    } else {
+        // Not a program on the PATH (a shell built-in, a script...): let the
+        // shell run it.
+#ifdef Q_OS_WIN
+        plan.program = qEnvironmentVariable("COMSPEC", QStringLiteral("cmd.exe"));
+        plan.args = QStringList{QStringLiteral("/c")} + tokens;
+#else
+        plan.program = QStringLiteral("/bin/sh");
+        QStringList quoted;
+        for (const QString &token : std::as_const(tokens))
+            quoted << QLatin1Char('\'') + QString(token).replace(QLatin1Char('\''), QStringLiteral("'\\''"))
+                          + QLatin1Char('\'');
+        plan.args = QStringList{QStringLiteral("-c"), quoted.join(QLatin1Char(' '))};
+#endif
+    }
+    startSession(local, plan);
+}
+
 void MainWindow::showQuickPalette()
 {
     if (locked_ || !vault_.isUnlocked())
@@ -3824,7 +3965,7 @@ void MainWindow::showQuickPalette()
         backupAction_, lockAction_, changePasswordAction_, closeSessionAction_,
         closeAllAction_, tileAction_, tileVerticalAction_, tileHorizontalAction_,
         gridAction_, cascadeAction_, maximizeSessionAction_, restoreSessionAction_,
-        previousSessionAction_, nextSessionAction_, aboutAction_,
+        previousSessionAction_, nextSessionAction_, externalToolsAction_, aboutAction_,
     };
     for (QAction *action : actions) {
         if (!action || !action->isEnabled())
