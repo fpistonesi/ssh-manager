@@ -708,6 +708,22 @@ void SessionView::clearTerminal()
 
 bool SessionView::eventFilter(QObject *watched, QEvent *event)
 {
+    // Ctrl+letter is a control character for the shell (Ctrl+W deletes a
+    // word, Ctrl+L clears, Ctrl+S/Ctrl+Q flow control...): the window's
+    // shortcuts with those keys must not take it. Ctrl+K stays the command
+    // palette; the window's commands also have Ctrl+Shift variants.
+    if (event->type() == QEvent::ShortcutOverride) {
+        auto *key = static_cast<QKeyEvent *>(event);
+        const Qt::KeyboardModifiers mods =
+            key->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier | Qt::AltModifier
+                                | Qt::MetaModifier);
+        if (mods == Qt::ControlModifier && key->key() >= Qt::Key_A && key->key() <= Qt::Key_Z
+            && key->key() != Qt::Key_K) {
+            event->accept();
+            return true;
+        }
+    }
+
     // Copy on select: when the mouse button is released over a selection.
     if (event->type() == QEvent::MouseButtonRelease
         && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton && copyOnSelect()

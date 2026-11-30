@@ -12,8 +12,11 @@
 #include "sessionview.h"
 #include "sshcommand.h"
 
+#include <QAction>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMdiArea>
+#include <QVBoxLayout>
 #include <QMdiSubWindow>
 #include <QMessageBox>
 #include <QProcess>
@@ -47,6 +50,8 @@ private slots:
     void followAgainstServer();
     void detachAndReattach();
     void splitPanes();
+    void shortcutsInTerminal_data();
+    void shortcutsInTerminal();
     void reconnectCountdown();
     void networkDropAgainstServer();
 
@@ -837,6 +842,101 @@ void SessionTest::splitPanes()
     QPointer<SessionView> guardE(e);
     sub->close();
     QVERIFY(waitFor([&] { return guardA.isNull() && guardE.isNull(); }, 5000));
+}
+
+// With the focus in the terminal, which keys reach the window's shortcuts
+// and which the shell. Reports every key; the policy is checked by the
+// expectations in the table.
+void SessionTest::shortcutsInTerminal_data()
+{
+    QTest::addColumn<QString>("keys");
+    QTest::addColumn<bool>("toWindow"); // false: the terminal keeps it
+
+    // The window's shortcuts as MainWindow sets them.
+    QTest::newRow("Ctrl+K palette") << "Ctrl+K" << true;
+    QTest::newRow("Ctrl+Shift+K palette") << "Ctrl+Shift+K" << true;
+    QTest::newRow("Ctrl+Shift+W close") << "Ctrl+Shift+W" << true;
+    QTest::newRow("Ctrl+Shift+L lock") << "Ctrl+Shift+L" << true;
+    QTest::newRow("Ctrl+Shift+Q quit") << "Ctrl+Shift+Q" << true;
+    QTest::newRow("Ctrl+Shift+U transfer") << "Ctrl+Shift+U" << true;
+    QTest::newRow("Ctrl+Shift+D detach") << "Ctrl+Shift+D" << true;
+    QTest::newRow("Ctrl+Shift+B broadcast") << "Ctrl+Shift+B" << true;
+    QTest::newRow("Ctrl+Shift+N new") << "Ctrl+Shift+N" << true;
+    QTest::newRow("Ctrl+Shift+T local") << "Ctrl+Shift+T" << true;
+    QTest::newRow("Ctrl+Shift+S favorite") << "Ctrl+Shift+S" << true;
+    QTest::newRow("Ctrl+Shift+E batch") << "Ctrl+Shift+E" << true;
+    QTest::newRow("Alt+Shift+Right split") << "Alt+Shift+Right" << true;
+    QTest::newRow("Alt+Shift+Down split") << "Alt+Shift+Down" << true;
+    QTest::newRow("F11 full screen") << "F11" << true;
+    QTest::newRow("Ctrl+PgUp previous") << "Ctrl+PgUp" << true;
+    QTest::newRow("Ctrl+PgDown next") << "Ctrl+PgDown" << true;
+    QTest::newRow("Ctrl+Return connect") << "Ctrl+Return" << true;
+    // The shell's keys: Ctrl+W deletes a word, Ctrl+L clears, Ctrl+S/Ctrl+Q
+    // flow control, Delete.
+    QTest::newRow("Ctrl+W to the shell") << "Ctrl+W" << false;
+    QTest::newRow("Ctrl+L to the shell") << "Ctrl+L" << false;
+    QTest::newRow("Ctrl+S to the shell") << "Ctrl+S" << false;
+    QTest::newRow("Ctrl+Q to the shell") << "Ctrl+Q" << false;
+    QTest::newRow("Delete to the shell") << "Del" << false;
+}
+
+void SessionTest::shortcutsInTerminal()
+{
+    QFETCH(QString, keys);
+    QFETCH(bool, toWindow);
+
+    Connection connection;
+    connection.id = QStringLiteral("keys");
+    connection.name = QStringLiteral("keys");
+    connection.local = true;
+    SshPlan plan;
+    plan.valid = true;
+#ifdef _WIN32
+    plan.program = qEnvironmentVariable("COMSPEC", QStringLiteral("cmd.exe"));
+    plan.args = {QStringLiteral("/k"), QStringLiteral("echo ready")};
+#else
+    plan.program = QStringLiteral("/bin/sh");
+    plan.args = {QStringLiteral("-i")};
+#endif
+    QWidget window;
+    auto *layout = new QVBoxLayout(&window);
+    auto *session = new SessionView(connection, plan, &window);
+    layout->addWidget(session);
+    window.resize(700, 400);
+    auto *action = new QAction(&window);
+    action->setShortcut(QKeySequence(keys));
+    window.addAction(action);
+    QSignalSpy fired(action, &QAction::triggered);
+    window.show();
+    session->start();
+    window.activateWindow();
+    if (!QTest::qWaitForWindowActive(&window, 3000))
+        QSKIP("the test window could not become active (another program has the focus)");
+    QWidget *display = session->terminal()->focusProxy();
+    QVERIFY(display);
+    display->setFocus();
+    QTest::qWait(200);
+
+    const QKeySequence sequence(keys);
+    const QKeyCombination combination = sequence[0];
+    QTest::keyClick(display, combination.key(), combination.keyboardModifiers());
+    QTest::qWait(100);
+    QCOMPARE(fired.count() > 0, toWindow);
+
+    // Ctrl+Shift+F (no window shortcut uses it) opens the terminal's search.
+    if (QTest::currentDataTag() == QLatin1String("Ctrl+K palette")) {
+        const auto searchVisible = [&] {
+            for (QLineEdit *edit : session->terminal()->findChildren<QLineEdit *>()) {
+                if (edit->isVisible())
+                    return true;
+            }
+            return false;
+        };
+        QVERIFY(!searchVisible());
+        display->setFocus();
+        QTest::keyClick(display, Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier);
+        QVERIFY2(waitFor(searchVisible, 2000), "Ctrl+Shift+F did not open the search bar");
+    }
 }
 
 // The end bar's countdown: cancel stops it, otherwise Reconnect is requested

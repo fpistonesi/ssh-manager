@@ -4844,6 +4844,36 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <source>Riaggancia la sessione alla finestra principale per dividerla</source>
             <translation>Reattach the session to the main window to split it</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Blocco automatico: </source>
+            <translation>Auto-lock: </translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Lingua: </source>
+            <translation>Language: </translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ordinamento: </source>
+            <translation>Sorting: </translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Pannello </source>
+            <translation>Panel </translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Attivo</source>
+            <translation>On</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non attivo</source>
+            <translation>Off</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>

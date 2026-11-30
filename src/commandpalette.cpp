@@ -55,8 +55,12 @@ QString searchText(const PaletteEntry &entry)
 {
     QString text = entry.title;
     if (entry.kind == PaletteEntry::Kind::Action) {
+        // Shortcut and short ribbon label ("Stacca"), not the state words.
         if (!entry.shortcut.isEmpty())
             text += QLatin1Char(' ') + entry.shortcut;
+        const int label = entry.detail.indexOf(QStringLiteral(" · "));
+        if (label >= 0)
+            text += QLatin1Char(' ') + entry.detail.mid(label + 3);
     } else if (!entry.detail.isEmpty()) {
         text += QLatin1Char(' ') + entry.detail;
     }

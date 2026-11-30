@@ -338,6 +338,12 @@ private:
     QAction *detachAction_ = nullptr;
     QAction *splitRightAction_ = nullptr;
     QAction *splitDownAction_ = nullptr;
+    QAction *sortManualAction_ = nullptr;
+    QAction *sortNameAction_ = nullptr;
+    QAction *sortStoreAction_ = nullptr;
+    // Every command of the window, for the Ctrl+K palette and the shortcuts:
+    // the action and a group shown before its text ("Lingua: ", "Pannello "...).
+    QList<QPair<QAction *, QString>> allCommands() const;
     // The detached session used last: the ribbon acts on it until a session
     // of the main area is clicked or chosen.
     QPointer<SessionView> lastDetached_;

@@ -92,7 +92,13 @@ Stato: palette con connessioni, azioni e recenti; connessione rapida
 preferiti e tag salvati nel vault, visibili nel tooltip, filtrabili dal pulsante Filtri e
 cercabili nella palette.
 Resta opzionale una sezione “Recenti” dedicata nell'albero: oggi i recenti sono nella
-palette.
+palette. Aggiornamento: la palette elenca tutti i comandi (`MainWindow::allCommands()`, la stessa
+lista che dà le scorciatoie alle finestre staccate), compresi tema, lingua, pannelli, ordinamento
+dell'albero e blocco automatico, con lo stato attivo/non attivo. Scorciatoie: nel terminale
+Ctrl+lettera va alla shell (Ctrl+W, Ctrl+L, Ctrl+S, Ctrl+Q), tranne Ctrl+K; chiudi, blocca, esci
+e palette hanno anche Ctrl+Shift+W/L/Q/K, validi ovunque; il trasferimento file passa a
+Ctrl+Shift+U (Ctrl+Shift+F è la ricerca del terminale); Canc elimina connessioni solo dall'albero.
+`test_session` verifica tasto per tasto chi riceve ogni scorciatoia con il focus nel terminale.
 
 ### 4. Gestore di known_hosts e verifica delle chiavi host — COMPLETATO
 Finestra con host, fingerprint SHA-256, data di primo contatto; rimozione o aggiornamento di
@@ -412,8 +418,8 @@ o scheda. Posizione, dimensione e schermo sono ricordati per connessione; F11 l�
 intero quella finestra. Chiudere la finestra chiude la sessione, come una sottofinestra. La
 sessione staccata è quella attiva quando la sua finestra lo è, e resta l'obiettivo della ribbon
 (Riaggancia, Registra...) finché non si clicca una sessione dell'area principale o ci si passa con
-Ctrl+PgUp/PgDn o dall'elenco; Ctrl+W, trasmissione, palette, registrazione e pannello File
-funzionano anche dalla finestra staccata; resta "in vista" (niente indicatore di
+Ctrl+PgUp/PgDn o dall'elenco; tutte le scorciatoie della finestra principale (tranne F11, che lì
+mette a schermo intero la finestra staccata) funzionano anche da lì; resta "in vista" (niente indicatore di
 attività) finché la finestra è visibile. Riconnetti la riporta nella stessa finestra; blocco e
 uscita chiudono anche le finestre staccate. Le sessioni riaperte all'avvio tornano nell'area
 principale. Test in `test_session`: stessa shell (stesso PID) che risponde da staccata e da
@@ -423,7 +429,7 @@ terminale, aprono un'altra sessione della stessa connessione (credenziali nuove;
 nuova sessione tmux) accanto a quella attiva, nella stessa finestra o scheda: un albero di
 `QSplitter` (`SplitHost`), usato solo quando serve. Il riquadro con il focus è la sessione attiva
 (ribbon, pannello File, cronologia) ed è bordato col colore d'accento; il titolo della finestra è
-il suo. Ctrl+W chiude solo il riquadro attivo e i divisori vuoti si ricompattano; con un solo
+il suo. Ctrl+Shift+W chiude solo il riquadro attivo e i divisori vuoti si ricompattano; con un solo
 riquadro la sessione torna a essere la finestra. Chiudere la finestra chiude tutti i riquadri.
 Riconnetti rimette la nuova sessione nello stesso riquadro; "Stacca" porta fuori solo quel
 riquadro. La griglia 2×2 si ottiene dividendo due volte; la trasmissione resta com'era; le

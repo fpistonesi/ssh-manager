@@ -4844,6 +4844,36 @@ Le sessioni aperte verranno chiuse. Prima viene salvata una copia dell'archivio 
             <source>Riaggancia la sessione alla finestra principale per dividerla</source>
             <translation>Riaggancia la sessione alla finestra principale per dividerla</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Blocco automatico: </source>
+            <translation>Blocco automatico: </translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Lingua: </source>
+            <translation>Lingua: </translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ordinamento: </source>
+            <translation>Ordinamento: </translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Pannello </source>
+            <translation>Pannello </translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Attivo</source>
+            <translation>Attivo</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non attivo</source>
+            <translation>Non attivo</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>

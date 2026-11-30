@@ -18,7 +18,7 @@ commands, snippets and host health checks.
 - Single encrypted vault (`vault.db`) for connections, credentials and private keys:
   AES-256-GCM, with the key derived through PBKDF2-HMAC-SHA256 (600,000 iterations, random salt).
 - Master password, which can be changed (re-encrypted with a new key and salt).
-- Auto-lock after inactivity (1–60 minutes or never) and manual lock with `Ctrl+L`. On lock,
+- Auto-lock after inactivity (1–60 minutes or never) and manual lock with `Ctrl+Shift+L` (`Ctrl+L` outside the terminal). On lock,
   sessions are closed and decrypted data is wiped from memory.
 - Private keys can be imported into the vault, so they never sit unencrypted on disk.
 - Automatic, rotated backups of the encrypted vault (daily, and before imports and password
@@ -41,8 +41,9 @@ commands, snippets and host health checks.
   such as VcXsrv on Windows), keepalive, and extra `-o` options. Options that run local
   programs or load libraries (`ProxyCommand`, `LocalCommand`, `PKCS11Provider`, …) are
   refused, also when they come from an imported archive.
-- Command palette (`Ctrl+K`) with fuzzy search over connections, actions, snippets, local
-  shells and recent hosts. Typing `user@host:port` opens a throwaway session.
+- Command palette (`Ctrl+K`) with fuzzy search over connections, every command of the
+  ribbon (theme, language, panels, auto-lock and tree sorting included, with their on/off
+  state), snippets, local shells and recent hosts. Typing `user@host:port` opens a throwaway session.
 - Selective export and import of encrypted archives, to share a few hosts with a colleague.
   Credentials are optional, and you choose how to handle duplicates.
 - OpenSSH interoperability:
@@ -78,7 +79,7 @@ commands, snippets and host health checks.
 - English and Italian user interface.
 
 **Tools**
-- **File transfer** (`Ctrl+Shift+F`) over SFTP: a two-pane browser with a parallel queue,
+- **File transfer** (`Ctrl+Shift+U`) over SFTP: a two-pane browser with a parallel queue,
   resume and retry, rename, delete and chmod, drag and drop, editing remote files with a
   local editor, and bookmarks.
 - **Files panel**: the same features in a dock that follows the active session, showing the
@@ -311,16 +312,27 @@ tunnel status relies only on the ssh output. Reports and patches are welcome.
 
 | Shortcut | Action |
 |---|---|
-| `Ctrl+K` | Command palette / quick connect |
+| `Ctrl+K` or `Ctrl+Shift+K` | Command palette: every command, connection, snippet and local shell |
 | `Ctrl+Shift+N` | New connection |
 | `Ctrl+Enter` | Connect |
 | `Ctrl+Shift+T` | Local terminal |
-| `Ctrl+Shift+F` | File transfer |
+| `Ctrl+Shift+U` | File transfer window |
 | `Ctrl+Shift+E` | Batch execution |
 | `Ctrl+Shift+B` | Broadcast input |
 | `Ctrl+Shift+S` | Toggle favourite |
-| `Ctrl+W` / `Ctrl+PgUp` / `Ctrl+PgDown` | Close / previous / next session |
-| `Ctrl+L` | Lock the vault |
+| `Ctrl+Shift+W` (`Ctrl+W` outside the terminal) | Close the session (or the pane) |
+| `Ctrl+PgUp` / `Ctrl+PgDown` | Previous / next session |
+| `Ctrl+Shift+D` | Detach / reattach the session |
+| `Alt+Shift+Right` / `Alt+Shift+Down` | Split side by side / below |
+| `F11` | Full screen |
+| `Ctrl+Shift+L` (`Ctrl+L` outside the terminal) | Lock the vault |
+| `Ctrl+Shift+Q` (`Ctrl+Q` outside the terminal) | Quit |
+| `Ctrl+Shift+C` / `Ctrl+Shift+V` / `Ctrl+Shift+F` | Copy / paste / search in the terminal |
+| `Delete` | Delete the selected connection (in the connection tree) |
+
+In the terminal, `Ctrl` plus a letter goes to the shell (`Ctrl+W` deletes a word, `Ctrl+L`
+clears the screen, `Ctrl+S`/`Ctrl+Q` are flow control); only `Ctrl+K` stays the palette. The
+`Ctrl+Shift` variants above work everywhere, also in detached windows.
 
 The interface language follows the system: Italian on Italian systems, English elsewhere. You
 can change it from *View › Appearance › Language*.

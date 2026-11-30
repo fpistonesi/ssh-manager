@@ -510,7 +510,10 @@ void MainWindow::createActions()
     connect(unlockAction_, &QAction::triggered, this, &MainWindow::requestUnlock);
 
     lockAction_ = new QAction(tr("Blocca ora"), this);
-    lockAction_->setShortcut(QKeySequence(QStringLiteral("Ctrl+L")));
+    // Ctrl+Shift variants work in the terminal too, where Ctrl+letter goes to
+    // the shell (see SessionView::eventFilter).
+    lockAction_->setShortcuts({QKeySequence(QStringLiteral("Ctrl+L")),
+                               QKeySequence(QStringLiteral("Ctrl+Shift+L"))});
     connect(lockAction_, &QAction::triggered, this, [this] {
         lockVault();
         statusBar()->showMessage(tr("Archivio bloccato"), 5000);
@@ -545,7 +548,8 @@ void MainWindow::createActions()
 
     quickAction_ = new QAction(tr("Comando rapido…"), this);
     quickAction_->setIconText(tr("Vai a…"));
-    quickAction_->setShortcut(QKeySequence(QStringLiteral("Ctrl+K")));
+    quickAction_->setShortcuts({QKeySequence(QStringLiteral("Ctrl+K")),
+                                QKeySequence(QStringLiteral("Ctrl+Shift+K"))});
     quickAction_->setToolTip(
         tr("Cerca connessioni e azioni, oppure apri una connessione rapida"));
     connect(quickAction_, &QAction::triggered, this, &MainWindow::showQuickPalette);
@@ -620,7 +624,9 @@ void MainWindow::createActions()
     connect(backupsAction_, &QAction::triggered, this, &MainWindow::showBackups);
 
     quitAction_ = new QAction(tr("Esci"), this);
-    quitAction_->setShortcut(QKeySequence::Quit);
+    // QKeySequence::Quit is empty on Windows: explicit keys.
+    quitAction_->setShortcuts({QKeySequence(QStringLiteral("Ctrl+Q")),
+                               QKeySequence(QStringLiteral("Ctrl+Shift+Q"))});
     connect(quitAction_, &QAction::triggered, this, &MainWindow::quitApplication);
 
     broadcastAction_ = new QAction(tr("Trasmetti input"), this);
@@ -702,7 +708,8 @@ void MainWindow::createActions()
 
     transferAction_ = new QAction(tr("Trasferisci file…"), this);
     transferAction_->setIconText(tr("Trasferisci file"));
-    transferAction_->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+F")));
+    // Not Ctrl+Shift+F: that is the terminal's search.
+    transferAction_->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+U")));
     transferAction_->setToolTip(tr("Invia o ricevi file dalla connessione attiva"));
     connect(transferAction_, &QAction::triggered, this, &MainWindow::transferFiles);
 
@@ -725,7 +732,8 @@ void MainWindow::createActions()
     });
 
     closeSessionAction_ = new QAction(tr("Chiudi sessione"), this);
-    closeSessionAction_->setShortcut(QKeySequence(QStringLiteral("Ctrl+W")));
+    closeSessionAction_->setShortcuts({QKeySequence(QStringLiteral("Ctrl+W")),
+                                       QKeySequence(QStringLiteral("Ctrl+Shift+W"))});
     connect(closeSessionAction_, &QAction::triggered, this, [this] {
         if (SessionView *session = activeSession())
             closeSessionWindow(session);
@@ -994,7 +1002,7 @@ void MainWindow::createActions()
     const QList<QAction *> globalActions = {
         unlockAction_,           lockAction_,           changePasswordAction_,
         newConnectionAction_,    newFolderAction_,      connectAction_,
-        localTerminalAction_,    quickAction_,          editAction_,             deleteAction_,
+        localTerminalAction_,    quickAction_,          editAction_,
         duplicateAction_,
         renameAction_,           saveAction_,           exportAction_,
         importAction_,           backupAction_,         quitAction_,
@@ -1584,8 +1592,8 @@ void MainWindow::createDocks()
     // which drag and drop changes.
     QMenu *sortMenu = filterMenu->addMenu(tr("Ordinamento"));
     auto *sortGroup = new QActionGroup(sortMenu);
-    QAction *sortManual = sortMenu->addAction(tr("Manuale (trascina per spostare)"));
-    QAction *sortName = sortMenu->addAction(tr("Alfabetico"));
+    QAction *sortManual = sortManualAction_ = sortMenu->addAction(tr("Manuale (trascina per spostare)"));
+    QAction *sortName = sortNameAction_ = sortMenu->addAction(tr("Alfabetico"));
     for (QAction *action : {sortManual, sortName}) {
         action->setCheckable(true);
         sortGroup->addAction(action);
@@ -1594,7 +1602,7 @@ void MainWindow::createDocks()
     connect(sortManual, &QAction::triggered, this, [this] { setSortByName(false); });
     connect(sortName, &QAction::triggered, this, [this] { setSortByName(true); });
     sortMenu->addSeparator();
-    QAction *sortStore = sortMenu->addAction(tr("Riordina alfabeticamente l'archivio"));
+    QAction *sortStore = sortStoreAction_ = sortMenu->addAction(tr("Riordina alfabeticamente l'archivio"));
     sortStore->setToolTip(tr("Salva l'ordine alfabetico come ordine manuale, da ritoccare poi a mano"));
     connect(sortStore, &QAction::triggered, this, &MainWindow::sortStoreByName);
     filterButton->setMenu(filterMenu);
@@ -1611,6 +1619,10 @@ void MainWindow::createDocks()
     tree_->headerItem()->setToolTip(TreeFavoriteColumn, tr("Preferito"));
     tree_->headerItem()->setTextAlignment(TreeFavoriteColumn, Qt::AlignCenter);
     tree_->setContextMenuPolicy(Qt::CustomContextMenu);
+    // Delete removes a connection only from the tree: in the Files panel it
+    // deletes remote files, elsewhere it must do nothing.
+    deleteAction_->setShortcutContext(Qt::WidgetShortcut);
+    tree_->addAction(deleteAction_);
     // Several hosts (Ctrl/Shift+click) for "run on several hosts"; the other
     // actions keep working on the current item.
     tree_->setSelectionMode(QAbstractItemView::ExtendedSelection);
@@ -5265,6 +5277,49 @@ void MainWindow::runExternalTool(const ExternalTool &tool, const QString &id)
     startSession(local, plan);
 }
 
+QList<QPair<QAction *, QString>> MainWindow::allCommands() const
+{
+    QList<QPair<QAction *, QString>> commands;
+    // Every action of the ribbon, the tree's filter menu and the tray, except
+    // the palette itself and Unlock (the palette needs an unlocked archive).
+    const QList<QAction *> plain = {
+        connectAction_,          localTerminalAction_,    transferAction_,
+        newConnectionAction_,    newFolderAction_,        editAction_,
+        duplicateAction_,        renameAction_,           deleteAction_,
+        favoriteAction_,         favoritesOnlyAction_,    startTunnelsAction_,
+        batchAction_,            healthAction_,           reachabilityAction_,
+        checkReachabilityAction_, externalToolsAction_,   broadcastAction_,
+        includeAction_,          terminalAction_,         autoReconnectAction_,
+        offerRestoreAction_,     recordAction_,           saveOutputAction_,
+        logSettingsAction_,      newSnippetAction_,       previousSessionAction_,
+        nextSessionAction_,      closeSessionAction_,     closeAllAction_,
+        tabbedViewAction_,       tileAction_,             gridAction_,
+        tileVerticalAction_,     tileHorizontalAction_,   cascadeAction_,
+        fullScreenAction_,       detachAction_,           splitRightAction_,
+        splitDownAction_,        maximizeSessionAction_,  restoreSessionAction_,
+        resetLayoutAction_,      saveAction_,             exportAction_,
+        importAction_,           backupAction_,           backupsAction_,
+        importSshConfigAction_,  exportSshConfigAction_,  generateKeyAction_,
+        copyKeyAction_,          importPuttyAction_,      lockAction_,
+        changePasswordAction_,   knownHostsAction_,       aboutAction_,
+        quitAction_,
+    };
+    for (QAction *action : plain)
+        commands.append({action, QString()});
+    for (QAction *action : themeActions_)
+        commands.append({action, QString()}); // "Tema chiaro"...
+    for (QAction *action : languageActions_)
+        commands.append({action, tr("Lingua: ")});
+    for (QAction *action : {sortManualAction_, sortNameAction_, sortStoreAction_})
+        commands.append({action, tr("Ordinamento: ")});
+    for (QDockWidget *dock : {connectionsDock_, sessionDock_, tunnelDock_, snippetDock_,
+                              historyDock_, filesDock_}) {
+        if (dock)
+            commands.append({dock->toggleViewAction(), tr("Pannello ")});
+    }
+    return commands;
+}
+
 void MainWindow::showQuickPalette()
 {
     if (locked_ || !vault_.isUnlocked())
@@ -5345,18 +5400,22 @@ void MainWindow::showQuickPalette()
         };
     walk(store_.root, QStringList());
 
-    const QList<QAction *> actions = {
-        newConnectionAction_, newFolderAction_, connectAction_, localTerminalAction_,
-        editAction_, duplicateAction_, renameAction_, terminalAction_, transferAction_,
-        broadcastAction_, includeAction_, saveAction_, exportAction_, importAction_,
-        backupAction_, lockAction_, changePasswordAction_, closeSessionAction_,
-        closeAllAction_, tileAction_, tileVerticalAction_, tileHorizontalAction_,
-        gridAction_, cascadeAction_, maximizeSessionAction_, restoreSessionAction_,
-        previousSessionAction_, nextSessionAction_, externalToolsAction_,
-        importSshConfigAction_, exportSshConfigAction_, generateKeyAction_, copyKeyAction_,
-        importPuttyAction_, recordAction_, saveOutputAction_, logSettingsAction_,
-        backupsAction_, aboutAction_,
+    QList<QPair<QAction *, QString>> actions = allCommands();
+    // Auto-lock delays: the ribbon builds that menu when it opens.
+    QObject scratch;
+    const QList<QPair<int, QString>> lockDelays = {
+        {1, tr("Dopo 1 minuto")},   {5, tr("Dopo 5 minuti")},   {15, tr("Dopo 15 minuti")},
+        {30, tr("Dopo 30 minuti")}, {60, tr("Dopo 60 minuti")}, {0, tr("Mai")},
     };
+    for (const QPair<int, QString> &delay : lockDelays) {
+        auto *action = new QAction(delay.second, &scratch);
+        action->setCheckable(true);
+        action->setChecked(delay.first == autoLockMinutes_);
+        action->setIcon(icons::get(QStringLiteral("timer")));
+        connect(action, &QAction::triggered, this,
+                [this, minutes = delay.first] { setAutoLockMinutes(minutes); });
+        actions.append({action, tr("Blocco automatico: ")});
+    }
     // Snippets go to the active session, as from the Snippets panel.
     if (activeSession()) {
         const QIcon snippetIcon = icons::get(QStringLiteral("snippet"));
@@ -5382,13 +5441,25 @@ void MainWindow::showQuickPalette()
         entries.append(entry);
     }
 
-    for (QAction *action : actions) {
-        if (!action || !action->isEnabled())
+    for (const QPair<QAction *, QString> &command : std::as_const(actions)) {
+        QAction *action = command.first;
+        if (!action || !action->isEnabled() || action->isSeparator())
             continue;
         PaletteEntry entry;
         entry.kind = PaletteEntry::Kind::Action;
-        entry.title = action->iconText();
-        entry.detail = tr("Azione");
+        // The full text ("Stacca in una finestra separata"), without
+        // mnemonics; the short ribbon label stays searchable in the detail.
+        QString text = action->text();
+        text.remove(QLatin1Char('&'));
+        if (text.isEmpty())
+            text = action->iconText();
+        entry.title = command.second + text;
+        if (action->isCheckable())
+            entry.detail = action->isChecked() ? tr("Attivo") : tr("Non attivo");
+        else
+            entry.detail = tr("Azione");
+        if (action->iconText() != text && !action->iconText().isEmpty())
+            entry.detail += QStringLiteral(" · ") + action->iconText();
         entry.shortcut = action->shortcut().toString(QKeySequence::NativeText);
         entry.icon = action->icon();
         entry.action = action;
@@ -5724,10 +5795,16 @@ void MainWindow::detachSession(SessionView *session)
 
     auto *window = new DetachedWindow(session);
     window->setWindowIcon(windowIcon());
-    // The main window's shortcuts work there too (close, broadcast, palette...).
-    window->addActions({closeSessionAction_, broadcastAction_, includeAction_, quickAction_,
-                        terminalAction_, recordAction_, saveOutputAction_, transferAction_,
-                        detachAction_});
+    // The main window's shortcuts work there too (close, broadcast, palette,
+    // lock...); F11 there is the detached window's own full screen, Delete
+    // belongs to the connection tree.
+    for (const QPair<QAction *, QString> &command : allCommands()) {
+        QAction *action = command.first;
+        if (action && !action->shortcuts().isEmpty() && action != fullScreenAction_
+            && action != deleteAction_)
+            window->addAction(action);
+    }
+    window->addAction(quickAction_); // the palette is not among its own commands
     connect(window, &DetachedWindow::activated, this, [this](DetachedWindow *from) {
         lastDetached_ = from->session();
         refreshActiveSession(false);
