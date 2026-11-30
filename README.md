@@ -61,6 +61,9 @@ commands, snippets and host health checks.
   when the connection drops, and Reconnect attaches to it again.
 - Automatic reconnection after network failures (not after a logout or an authentication
   error), with a countdown you can cancel and growing waits.
+- Reopen at startup: after quitting, a lock or a crash, the next unlock offers to reopen the SSH
+  sessions that were open, reattaching to their tmux sessions. Only connection ids and tmux
+  names are kept in the settings, never credentials.
 - Broadcast input to several sessions at once (`Ctrl+Shift+B`).
 - Snippets with variables (`${host}`, `${user}`, `${port}`, …) and per-host command history.
 - Scrollback search, clickable links, copy-on-select, and activity/bell indicators.

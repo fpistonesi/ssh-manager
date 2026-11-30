@@ -252,8 +252,9 @@ Regole che valgono per ogni punto, già seguite nel progetto:
 | **M5 — Protocolli** | 25 seriale e Telnet · 23 RDP/VNC via tunnel | ~3 settimane | Copertura dei casi da tecnico di rete/sistemista |
 | **M6 — Rifiniture** | 26 barra di monitoraggio · 27 evidenziazione (patch 0005) · 8 fase 2 | ~3 settimane | Pareggio sulle funzioni "di comfort" |
 
-Le milestone M1–M3 coprono le cinque lacune che pesano di più. I punti 1 (tmux) e 18
-(backup) restano nella sequenza della roadmap e si possono inserire fra M2 e M3.
+Le milestone M1–M3 coprono le cinque lacune che pesano di più. I punti 1 (sessioni
+persistenti: tmux, riconnessione automatica e riapertura all'avvio) e 18 (backup) sono stati
+inseriti fra M2 e M3 e sono fatti (del 18 resta l'audit delle credenziali).
 
 ### Ordine dei lavori dentro M1
 

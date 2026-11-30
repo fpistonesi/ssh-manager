@@ -4694,6 +4694,51 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <source>Riconnessione automatica di %1 sospesa dopo %2 tentativi</source>
             <translation>Automatic reconnection of %1 stopped after %2 attempts</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riapri le sessioni all'avvio</source>
+            <translation>Reopen sessions at startup</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riapri all'avvio</source>
+            <translation>Reopen at startup</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Dopo la chiusura o un arresto imprevisto, allo sblocco successivo proponi di riaprire le sessioni SSH che erano aperte (con tmux si riattacca alla stessa sessione). Si ricordano solo quali connessioni erano aperte, mai le credenziali.</source>
+            <translation>After closing or an unexpected shutdown, offer at the next unlock to reopen the SSH sessions that were open (with tmux it reattaches to the same session). Only which connections were open is remembered, never the credentials.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riapri le sessioni</source>
+            <translation>Reopen sessions</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>All'ultima chiusura erano aperte queste sessioni. Scegli quelle da riaprire:</source>
+            <translation>These sessions were open when the app last closed. Choose the ones to reopen:</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source> · tmux %1</source>
+            <translation> · tmux %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non proporlo più (si riattiva da Sessioni › Terminale)</source>
+            <translation>Do not offer this again (turn it back on in Sessions › Terminal)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riapri</source>
+            <translation>Reopen</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non ora</source>
+            <translation>Not now</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>

@@ -84,6 +84,10 @@ private:
     void rebuildLocalShellMenu();
     void checkX11Server();
     void scheduleAutomaticReconnect(SessionView *session);
+    // Open SSH sessions written to the settings (sessionrestore.h) whenever
+    // they change; offered for reopening after the next unlock.
+    void rememberOpenSessions();
+    void offerSessionRestore();
     // SFTP plan for a saved connection (credentials resolved, then wiped).
     bool prepareSftp(const QString &id, Connection *effective, SftpPlan *plan, QString *error);
     void updateFilesPanel();
@@ -282,6 +286,11 @@ private:
     QMenu *localShellMenu_ = nullptr;
     QAction *backupsAction_ = nullptr;
     QAction *autoReconnectAction_ = nullptr;
+    QAction *offerRestoreAction_ = nullptr;
+    // The record of open sessions is left alone until it has been offered
+    // after an unlock, and while every window closes (lock, quit).
+    bool sessionRecordFrozen_ = true;
+    QString sessionRecord_; // last value written, to skip identical writes
     QAction *exportSshConfigAction_ = nullptr;
     QAction *generateKeyAction_ = nullptr;
     QAction *copyKeyAction_ = nullptr;

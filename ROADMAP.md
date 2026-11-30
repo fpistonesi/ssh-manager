@@ -8,7 +8,7 @@ implementazione in [docs/confronto-mobaxterm.md](docs/confronto-mobaxterm.md).
 
 ## Priorità alta
 
-### 1. Sessioni persistenti e riconnessione (tmux/screen) — IN PARTE
+### 1. Sessioni persistenti e riconnessione (tmux/screen) — FATTO
 Opzione per host “usa tmux”; all'apertura `tmux new -A -s sshmanager-<nome>`, pulsante
 “Riconnetti” che riapre la stessa sottofinestra, ripristino della disposizione dopo un crash
 o un riavvio.
@@ -19,7 +19,7 @@ l'app diventa il posto da cui riprendere il lavoro, non solo da cui aprirlo.
 
 **Sforzo:** M/L. Nessuna dipendenza nuova lato client; tmux va previsto sul server.
 
-Stato: IN PARTE, in tre passi. 1) tmux, fatto: opzione per connessione "Usa tmux sul server"
+Stato: FATTO, in tre passi. 1) tmux, fatto: opzione per connessione "Usa tmux sul server"
 (scheda Terminale); la sessione si apre con `tmux new-session -A -s sshm-<nome>` (`-2`, `-3`… per
 una seconda finestra della stessa connessione), passando da `sh -c` così la shell di login non
 conta; il comando all'avvio gira solo alla creazione; senza tmux sul server un avviso e una
@@ -37,7 +37,15 @@ su per un minuto riparte da zero. Con tmux riprende la stessa sessione. Provato 
 container: server congelato e server fermato. La seconda prova ha trovato un errore anche nella
 barra di fine sessione: OpenSSH per Windows esce con -1 quando il server chiude e il backend
 ConPTY lo contava come crash ("Il client ssh è stato interrotto"); ora il motivo è quello vero.
-3) Riapertura delle sessioni dopo un riavvio, da fare.
+3) Riapertura delle sessioni, fatta: l'elenco delle sessioni SSH aperte (vive o in attesa di
+riconnessione) è tenuto aggiornato nelle impostazioni mentre l'app gira, quindi sopravvive
+anche a un crash; uscita e blocco lo lasciano intatto. Allo sblocco successivo un dialogo
+propone di riaprirle (tutte spuntate, si può deselezionare), riattaccandosi alla stessa sessione
+tmux; "Non ora" svuota l'elenco. Interruttore "Riapri le sessioni all'avvio" in Sessioni ›
+Terminale, attivo per default. Si salvano solo id della connessione e nome tmux, mai host,
+utenti o credenziali; connessioni cancellate nel frattempo vengono saltate. Test sul formato e
+sulle impostazioni; il giro completo (chiusura, sblocco, dialogo) non è automatizzato perché
+richiede un archivio reale.
 
 ### 2. Autenticazione a più fattori e keyboard-interactive — COMPLETATO
 Supporto a OTP/TOTP, Duo, prompt multipli e `keyboard-interactive`; campo “serve OTP” per
@@ -519,16 +527,16 @@ condividere qualche host con un altro tecnico bisogna dargli tutto o ricopiare a
 
 ## Sequenza consigliata
 
-Completati: 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 17, 19, 21, 24; PuTTY del 20. Prossimi
+Completati: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 17, 19, 21, 24; PuTTY del 20. Prossimi
 passi, per milestone:
 
 1. **M1 — Migrazione:** fatta, tranne l'import da MobaXterm (20), in attesa di un file di
    esempio.
 2. **M2 — Compatibilità SSH:** fatta.
 3. **Backup automatici del vault (18):** fatti; resta l'audit delle credenziali.
-4. **M3 — Lavoro quotidiano:** pannello file (22, fase A) e tmux (1, primo passo) fatti; poi
-   riconnessione automatica e riapertura delle sessioni (1), fase B del 22 (segui la cartella
-   del terminale).
+4. **M3 — Lavoro quotidiano:** pannello file (22, fase A) e sessioni persistenti (1: tmux,
+   riconnessione automatica, riapertura all'avvio) fatti; resta la fase B del 22 (segui la
+   cartella del terminale).
 4. **M4 — Layout:** terminale diviso e finestre staccabili (14).
 5. **M5 — Protocolli:** seriale e Telnet (25), RDP/VNC via tunnel (23).
 6. **M6 — Rifiniture:** barra di monitoraggio (26), evidenziazione (27), registrazione

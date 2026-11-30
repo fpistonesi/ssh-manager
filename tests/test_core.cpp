@@ -8,6 +8,7 @@
 #include "localshells.h"
 #include "sessionend.h"
 #include "sessionlog.h"
+#include "sessionrestore.h"
 #include "sshcommand.h"
 #include "totp.h"
 #include "vault.h"
@@ -52,6 +53,7 @@ private slots:
     void tmuxCommands();
     void sessionEndNetwork_data();
     void sessionEndNetwork();
+    void sessionRestoreRecord();
 
 private:
     QTemporaryDir settingsDir_;
@@ -806,6 +808,39 @@ void CoreTest::sessionEndNetwork()
     QFETCH(QString, output);
     QFETCH(bool, network);
     QCOMPARE(sessionend::describe(true, exitCode, crashed, output, local).network, network);
+}
+
+void CoreTest::sessionRestoreRecord()
+{
+    using sessionrestore::Entry;
+    const QList<Entry> entries{{"id-a", "sshm-web"}, {"id-b", ""}, {"id-b", ""}};
+    const QString encoded = sessionrestore::encode(entries);
+    // Only ids and tmux names: nothing else goes into the settings.
+    QVERIFY(!encoded.contains("host") && !encoded.contains("user"));
+    QCOMPARE(sessionrestore::decode(encoded), entries); // two windows on id-b stay two
+
+    QVERIFY(sessionrestore::decode(QString()).isEmpty());
+    QVERIFY(sessionrestore::decode("not json").isEmpty());
+    QVERIFY(sessionrestore::decode(R"({"id":"x"})").isEmpty());
+    QCOMPARE(sessionrestore::decode(R"([{"id":" x "},{"tmux":"t"},42,{"id":""},{"id":"y","tmux":"s"}])"),
+             (QList<Entry>{{"x", ""}, {"y", "s"}}));
+
+    QList<Entry> many;
+    for (int i = 0; i < 100; ++i)
+        many.append({QString::number(i), QString()});
+    QCOMPARE(sessionrestore::decode(sessionrestore::encode(many)).size(), 64);
+
+    // Through the (temporary) settings file.
+    sessionrestore::save(entries);
+    QCOMPARE(sessionrestore::load(), entries);
+    sessionrestore::save({});
+    QVERIFY(sessionrestore::load().isEmpty());
+    QVERIFY(!QSettings().contains("sessions/lastOpen"));
+
+    QVERIFY(sessionrestore::offerEnabled()); // on by default
+    sessionrestore::setOfferEnabled(false);
+    QVERIFY(!sessionrestore::offerEnabled());
+    sessionrestore::setOfferEnabled(true);
 }
 
 QTEST_GUILESS_MAIN(CoreTest)

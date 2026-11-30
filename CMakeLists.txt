@@ -71,6 +71,8 @@ add_executable(sshmanager
   src/externaltools.h
   src/sessionend.cpp
   src/sessionend.h
+  src/sessionrestore.cpp
+  src/sessionrestore.h
   src/hostprobe.cpp
   src/hostprobe.h
   src/remoterun.cpp
@@ -158,6 +160,7 @@ if(SSHMANAGER_BUILD_TESTS)
     src/vault.cpp
     src/vaultbackup.cpp
     src/sessionend.cpp
+    src/sessionrestore.cpp
     src/model.cpp
     src/crypto.cpp
     src/paths.cpp

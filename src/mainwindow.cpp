@@ -11,6 +11,7 @@
 #include "masterdialog.h"
 #include "paths.h"
 #include "sessionlog.h"
+#include "sessionrestore.h"
 #include "sessionview.h"
 #include "sshcommand.h"
 #include "terminaldialog.h"
@@ -77,6 +78,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMdiArea>
@@ -478,6 +480,7 @@ void MainWindow::setTheme(const QString &theme)
 MainWindow::~MainWindow()
 {
     qApp->removeEventFilter(this);
+    sessionRecordFrozen_ = true; // also when the system ends the app without closeEvent
     // Sessions first, while the window is intact: their "destroyed" handlers
     // update the lists and close the Files panels.
     const auto windows = mdi_->subWindowList();
@@ -650,6 +653,17 @@ void MainWindow::createActions()
     connect(autoReconnectAction_, &QAction::toggled, this, [](bool on) {
         QSettings().setValue(QStringLiteral("sessions/autoReconnect"), on);
     });
+
+    offerRestoreAction_ = new QAction(tr("Riapri le sessioni all'avvio"), this);
+    offerRestoreAction_->setIconText(tr("Riapri all'avvio"));
+    offerRestoreAction_->setCheckable(true);
+    offerRestoreAction_->setChecked(sessionrestore::offerEnabled());
+    offerRestoreAction_->setToolTip(
+        tr("Dopo la chiusura o un arresto imprevisto, allo sblocco successivo proponi di "
+           "riaprire le sessioni SSH che erano aperte (con tmux si riattacca alla stessa "
+           "sessione). Si ricordano solo quali connessioni erano aperte, mai le credenziali."));
+    connect(offerRestoreAction_, &QAction::toggled, this,
+            [](bool on) { sessionrestore::setOfferEnabled(on); });
 
     recordAction_ = new QAction(tr("Registra su file"), this);
     recordAction_->setIconText(tr("Registra"));
@@ -923,7 +937,7 @@ void MainWindow::createActions()
         {exportSshConfigAction_, "file-export"}, {generateKeyAction_, "key-add"},
         {copyKeyAction_, "key-send"},           {recordAction_, "record"},
         {importPuttyAction_, "file-import"},    {backupsAction_, "backup"},
-        {autoReconnectAction_, "refresh"},
+        {autoReconnectAction_, "refresh"},      {offerRestoreAction_, "history"},
         {saveOutputAction_, "save"},            {logSettingsAction_, "folder-log"},
     };
     for (const auto &entry : actionIcons) {
@@ -1156,7 +1170,7 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
                       {makeButton(broadcastAction_, tabs), makeStack({includeAction_}, tabs)},
                       tabs),
             makeGroup(tr("Terminale"),
-                      {makeButton(terminalAction_, tabs), makeStack({autoReconnectAction_}, tabs)},
+                      {makeButton(terminalAction_, tabs), makeStack({autoReconnectAction_, offerRestoreAction_}, tabs)},
                       tabs),
             makeGroup(tr("Registrazione"),
                       {makeButton(recordAction_, tabs),
@@ -3029,6 +3043,94 @@ void MainWindow::handleSessionEnded(SessionView *session, const QString &reason,
     if (unexpected && (!isActiveWindow() || activeSession() != session))
         notify(tr("Sessione %1 terminata").arg(name), reason, QSystemTrayIcon::Warning);
     scheduleAutomaticReconnect(session);
+    rememberOpenSessions();
+}
+
+// Live sessions and those waiting to reconnect after a network drop; a
+// window left open after a logout is not worth reopening.
+void MainWindow::rememberOpenSessions()
+{
+    if (locked_ || sessionRecordFrozen_)
+        return;
+    QList<sessionrestore::Entry> entries;
+    for (SessionView *session : std::as_const(sessions_)) {
+        const Connection &connection = session->connection();
+        if (connection.local || connection.id.isEmpty() || !store_.findConnection(connection.id))
+            continue;
+        if (session->isFinished() && !session->endedByNetwork())
+            continue;
+        entries.append({connection.id, connection.useTmux ? connection.tmuxSession : QString()});
+    }
+    const QString encoded = entries.isEmpty() ? QString() : sessionrestore::encode(entries);
+    if (encoded == sessionRecord_)
+        return;
+    sessionRecord_ = encoded;
+    sessionrestore::save(entries);
+}
+
+void MainWindow::offerSessionRestore()
+{
+    if (locked_)
+        return;
+    const QList<sessionrestore::Entry> recorded = sessionrestore::load();
+    // From here on the record follows the windows of this run.
+    sessionRecordFrozen_ = false;
+    sessionRecord_ = recorded.isEmpty() ? QString() : sessionrestore::encode(recorded);
+    if (recorded.isEmpty() || !sessions_.isEmpty() || !offerRestoreAction_->isChecked()) {
+        rememberOpenSessions();
+        return;
+    }
+
+    QList<sessionrestore::Entry> available;
+    for (const sessionrestore::Entry &entry : recorded) {
+        if (store_.findConnection(entry.connectionId))
+            available.append(entry);
+    }
+    if (available.isEmpty()) {
+        rememberOpenSessions();
+        return;
+    }
+
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Riapri le sessioni"));
+    auto *layout = new QVBoxLayout(&dialog);
+    auto *intro = new QLabel(
+        tr("All'ultima chiusura erano aperte queste sessioni. Scegli quelle da riaprire:"),
+        &dialog);
+    intro->setWordWrap(true);
+    layout->addWidget(intro);
+    auto *list = new QListWidget(&dialog);
+    for (const sessionrestore::Entry &entry : std::as_const(available)) {
+        const Connection *connection = store_.findConnection(entry.connectionId);
+        QString text = connection->displayName();
+        if (!entry.tmuxSession.isEmpty() && connection->useTmux)
+            text += tr(" · tmux %1").arg(entry.tmuxSession);
+        auto *item = new QListWidgetItem(text, list);
+        item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
+        item->setCheckState(Qt::Checked);
+    }
+    layout->addWidget(list);
+    auto *dontAsk = new QCheckBox(tr("Non proporlo più (si riattiva da Sessioni › Terminale)"),
+                                  &dialog);
+    layout->addWidget(dontAsk);
+    auto *buttons = new QDialogButtonBox(&dialog);
+    buttons->addButton(tr("Riapri"), QDialogButtonBox::AcceptRole);
+    buttons->addButton(tr("Non ora"), QDialogButtonBox::RejectRole);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+    dialog.resize(440, 320);
+
+    const bool reopen = dialog.exec() == QDialog::Accepted;
+    if (dontAsk->isChecked())
+        offerRestoreAction_->setChecked(false);
+    if (reopen && !locked_) {
+        for (int row = 0; row < list->count(); ++row) {
+            if (list->item(row)->checkState() == Qt::Checked)
+                openConnection(available.at(row).connectionId, available.at(row).tmuxSession);
+        }
+    }
+    rememberOpenSessions();
 }
 
 // After a network failure: reconnect by itself, waiting 5, 10, 20, 40 and
@@ -3494,6 +3596,7 @@ void MainWindow::finishUnlock(QByteArray payload)
     statusBar()->showMessage(tr("Archivio sbloccato"), 3000);
     // After the event loop has painted the unlocked window.
     QTimer::singleShot(0, this, &MainWindow::startAutomaticTunnels);
+    QTimer::singleShot(0, this, &MainWindow::offerSessionRestore);
 }
 
 void MainWindow::lockVault()
@@ -3507,6 +3610,8 @@ void MainWindow::lockVault()
         persist();
     }
 
+    // The sessions closed by the lock are offered again after the unlock.
+    sessionRecordFrozen_ = true;
     const auto windows = mdi_->subWindowList();
     for (QMdiSubWindow *sub : windows)
         sub->close();
@@ -5257,7 +5362,10 @@ void MainWindow::startSession(const Connection &connection, const SshPlan &plan)
         statusBar()->showMessage(title, 8000);
         notify(title, tr("Il terminale non produce output da 10 secondi."), QSystemTrayIcon::Information);
     });
-    connect(session, &SessionView::stateChanged, this, &MainWindow::rebuildSessionList);
+    connect(session, &SessionView::stateChanged, this, [this] {
+        rebuildSessionList();
+        rememberOpenSessions();
+    });
     connect(session, &SessionView::loggingChanged, this, [this](SessionView *from) {
         if (from == activeSession())
             updateSessionAction();
@@ -5269,6 +5377,7 @@ void MainWindow::startSession(const Connection &connection, const SshPlan &plan)
     });
     connect(session, &QObject::destroyed, this, [this, session] {
         sessions_.removeAll(session);
+        rememberOpenSessions();
         closeFilePanels(false);
         rebuildSessionList();
         updateStatus();
@@ -5298,6 +5407,7 @@ void MainWindow::startSession(const Connection &connection, const SshPlan &plan)
     sessions_.append(session);
     session->setBroadcastActive(broadcastAction_->isChecked());
     session->start();
+    rememberOpenSessions();
 
     rebuildSessionList();
     updateStatus();
@@ -5620,6 +5730,8 @@ void MainWindow::closeEvent(QCloseEvent *event)
     if (tray_)
         tray_->hide();
 
+    // Quitting: the open sessions stay recorded for the next start.
+    sessionRecordFrozen_ = true;
     const auto windows = mdi_->subWindowList();
     for (QMdiSubWindow *sub : windows)
         sub->close();
