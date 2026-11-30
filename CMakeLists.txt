@@ -154,9 +154,33 @@ if(SSHMANAGER_BUILD_TESTS)
   target_compile_definitions(test_core PRIVATE SSHMANAGER_EXE="$<TARGET_FILE:sshmanager>")
   add_dependencies(test_core sshmanager)
   add_test(NAME core COMMAND test_core)
+  # Session logging through a real SessionView and terminal.
+  add_executable(test_session
+    tests/test_session.cpp
+    src/sessionview.cpp
+    src/sessionend.cpp
+    src/sessionlog.cpp
+    src/snippets.cpp
+    src/knownhosts.cpp
+    src/sshcommand.cpp
+    src/model.cpp
+    src/crypto.cpp
+    src/paths.cpp
+  )
+  target_include_directories(test_session PRIVATE src)
+  target_link_libraries(test_session PRIVATE
+    Qt6::Widgets Qt6::Test qtermwidget6 OpenSSL::Crypto)
+  # Same optional qtermwidget features as the application.
+  target_compile_definitions(test_session PRIVATE
+    $<TARGET_PROPERTY:sshmanager,COMPILE_DEFINITIONS>)
+  # qtermwidget links as a GUI library on Windows: use Qt's WinMain entry point.
+  # Results go to a file with "-o session.txt,txt" (no console).
+  set_target_properties(test_session PROPERTIES WIN32_EXECUTABLE ON)
+  add_test(NAME session COMMAND test_session)
+
   if(WIN32)
     # Qt and OpenSSL DLLs are next to sshmanager.exe (windeployqt).
-    set_tests_properties(core PROPERTIES WORKING_DIRECTORY $<TARGET_FILE_DIR:sshmanager>)
+    set_tests_properties(core session PROPERTIES WORKING_DIRECTORY $<TARGET_FILE_DIR:sshmanager>)
   endif()
 endif()
 

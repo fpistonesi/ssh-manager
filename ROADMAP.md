@@ -192,7 +192,9 @@ e motivo della fine. Il filtro (`sessionlog.cpp`) toglie colori e sequenze di co
 spezzate tra un pezzo di output e l'altro, applica `\r`, backspace e cancellazione di riga (le
 barre di avanzamento restano solo nello stato finale) e non registra i programmi a schermo
 intero. "Salva output…" scrive cronologia e schermo in un file di testo. Indicatore "REC" nella
-barra della sessione. Resta la fase 2.
+barra della sessione. Verificato con `tests/test_session.cpp` su un terminale vero (ConPTY e
+shell locale): log dell'intera sessione con chiusura, avvio e stop a sessione in corso, "Salva
+output". Resta la fase 2.
 
 ### 24. Profili di shell locale
 Terminale locale con `cmd`, PowerShell, `pwsh`, le distribuzioni WSL e Git Bash su Windows;

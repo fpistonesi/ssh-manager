@@ -343,8 +343,11 @@ removable drive. The folder must be writable.
 
 ## Tests
 
-When Qt Test is available, the build also produces `test_core` (TOTP against the RFC 6238
-vectors, the askpass helper run the way OpenSSH runs it, and the session log filter):
+When Qt Test is available, the build also produces two test programs:
+- `test_core`: TOTP against the RFC 6238 vectors, the askpass helper run the way OpenSSH runs
+  it, and the session log filter;
+- `test_session`: session logging and "Save output" through a real terminal running a local
+  shell. On Windows it is a GUI program: pass `-o result.txt,txt` to get the report.
 
 ```bash
 cmake --build build && ctest --test-dir build --output-on-failure
