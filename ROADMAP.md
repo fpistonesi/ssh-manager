@@ -94,7 +94,9 @@ cercabili nella palette.
 Resta opzionale una sezione “Recenti” dedicata nell'albero: oggi i recenti sono nella
 palette. Aggiornamento: la palette elenca tutti i comandi (`MainWindow::allCommands()`, la stessa
 lista che dà le scorciatoie alle finestre staccate), compresi tema, lingua, pannelli, ordinamento
-dell'albero e blocco automatico, con lo stato attivo/non attivo. Scorciatoie: nel terminale
+dell'albero e blocco automatico, con lo stato attivo/non attivo; quelli che al momento non si
+possono usare (dividere senza sessioni, disporre le finestre nella vista a schede...) restano
+nell'elenco, in grigio e in fondo, con il motivo, e non si possono scegliere. Scorciatoie: nel terminale
 Ctrl+lettera va alla shell (Ctrl+W, Ctrl+L, Ctrl+S, Ctrl+Q), tranne Ctrl+K; chiudi, blocca, esci
 e palette hanno anche Ctrl+Shift+W/L/Q/K, validi ovunque; il trasferimento file passa a
 Ctrl+Shift+U (Ctrl+Shift+F è la ricerca del terminale); Canc elimina connessioni solo dall'albero.

@@ -5324,6 +5324,10 @@ void MainWindow::showQuickPalette()
 {
     if (locked_ || !vault_.isUnlocked())
         return;
+    // Enabled states as they are now (the session or the tree selection may
+    // have changed without a refresh).
+    updateSessionAction();
+    updateNodeActions();
 
     QSettings settings;
     const QStringList recentIds =
@@ -5441,9 +5445,40 @@ void MainWindow::showQuickPalette()
         entries.append(entry);
     }
 
+    // Why a command cannot run now: shown instead of hiding it.
+    const QSet<QAction *> arrangeActions = {tileAction_, gridAction_, tileVerticalAction_,
+                                            tileHorizontalAction_, cascadeAction_,
+                                            maximizeSessionAction_, restoreSessionAction_};
+    const QSet<QAction *> sessionActions = {
+        fullScreenAction_, detachAction_,    splitRightAction_, splitDownAction_,
+        includeAction_,    terminalAction_,  recordAction_,     saveOutputAction_,
+        closeSessionAction_, closeAllAction_, previousSessionAction_, nextSessionAction_};
+    const QSet<QAction *> nodeActions = {connectAction_, editAction_,      duplicateAction_,
+                                         renameAction_,  deleteAction_,    favoriteAction_,
+                                         generateKeyAction_, copyKeyAction_};
+    SessionView *current = activeSession();
+    const auto unavailable = [&](QAction *action) {
+        if (current && current->isDetached()
+            && (action == splitRightAction_ || action == splitDownAction_
+                || arrangeActions.contains(action)))
+            return tr("Non disponibile: la sessione attiva è staccata");
+        if (arrangeActions.contains(action) && tabbedView_ && !sessions_.isEmpty())
+            return tr("Non disponibile: solo nella vista a finestre");
+        if (arrangeActions.contains(action) && fullScreen_)
+            return tr("Non disponibile a schermo intero");
+        if ((action == previousSessionAction_ || action == nextSessionAction_)
+            && sessions_.size() == 1)
+            return tr("Non disponibile: c'è una sola sessione");
+        if (sessionActions.contains(action) || arrangeActions.contains(action))
+            return tr("Non disponibile: apri una sessione");
+        if (nodeActions.contains(action))
+            return tr("Non disponibile: seleziona una connessione nell'albero");
+        return tr("Non disponibile ora");
+    };
+
     for (const QPair<QAction *, QString> &command : std::as_const(actions)) {
         QAction *action = command.first;
-        if (!action || !action->isEnabled() || action->isSeparator())
+        if (!action || action->isSeparator())
             continue;
         PaletteEntry entry;
         entry.kind = PaletteEntry::Kind::Action;
@@ -5458,6 +5493,10 @@ void MainWindow::showQuickPalette()
             entry.detail = action->isChecked() ? tr("Attivo") : tr("Non attivo");
         else
             entry.detail = tr("Azione");
+        if (!action->isEnabled()) {
+            entry.enabled = false;
+            entry.detail = unavailable(action);
+        }
         if (action->iconText() != text && !action->iconText().isEmpty())
             entry.detail += QStringLiteral(" · ") + action->iconText();
         entry.shortcut = action->shortcut().toString(QKeySequence::NativeText);

@@ -23,6 +23,9 @@ struct PaletteEntry {
     QString shortcut;
     QString target;  // QuickConnect: user@host[:port]
     bool favorite = false;
+    // false: listed (greyed, after the others, with the reason in `detail`)
+    // but not choosable, e.g. "Split" without an open session.
+    bool enabled = true;
     QIcon icon;
     QAction *action = nullptr;
 };

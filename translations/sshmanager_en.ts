@@ -4874,6 +4874,41 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <source>Non attivo</source>
             <translation>Off</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non disponibile: la sessione attiva è staccata</source>
+            <translation>Not available: the active session is detached</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non disponibile: solo nella vista a finestre</source>
+            <translation>Not available: only in the window view</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non disponibile a schermo intero</source>
+            <translation>Not available in full screen</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non disponibile: c'è una sola sessione</source>
+            <translation>Not available: there is only one session</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non disponibile: apri una sessione</source>
+            <translation>Not available: open a session</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non disponibile: seleziona una connessione nell'albero</source>
+            <translation>Not available: select a connection in the tree</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non disponibile ora</source>
+            <translation>Not available now</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>

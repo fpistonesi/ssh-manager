@@ -190,6 +190,7 @@ if(SSHMANAGER_BUILD_TESTS)
     tests/test_session.cpp
     src/detachedwindow.cpp
     src/splithost.cpp
+    src/commandpalette.cpp
     src/filetransferdialog.cpp
     src/sftpclient.cpp
     src/apptheme.cpp

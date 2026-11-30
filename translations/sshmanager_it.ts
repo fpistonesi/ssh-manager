@@ -4874,6 +4874,41 @@ Le sessioni aperte verranno chiuse. Prima viene salvata una copia dell'archivio 
             <source>Non attivo</source>
             <translation>Non attivo</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non disponibile: la sessione attiva è staccata</source>
+            <translation>Non disponibile: la sessione attiva è staccata</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non disponibile: solo nella vista a finestre</source>
+            <translation>Non disponibile: solo nella vista a finestre</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non disponibile a schermo intero</source>
+            <translation>Non disponibile a schermo intero</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non disponibile: c'è una sola sessione</source>
+            <translation>Non disponibile: c'è una sola sessione</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non disponibile: apri una sessione</source>
+            <translation>Non disponibile: apri una sessione</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non disponibile: seleziona una connessione nell'albero</source>
+            <translation>Non disponibile: seleziona una connessione nell'albero</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non disponibile ora</source>
+            <translation>Non disponibile ora</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>

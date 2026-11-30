@@ -170,12 +170,12 @@ void CommandPalette::rebuild()
         scored.append({entry, query.isEmpty() ? 0 : base + groupBonus(entry)});
     }
 
-    if (!query.isEmpty()) {
-        std::stable_sort(scored.begin(), scored.end(),
-                         [](const Scored &left, const Scored &right) {
-                             return left.score > right.score;
-                         });
-    }
+    // Unavailable commands after every available one.
+    std::stable_sort(scored.begin(), scored.end(), [&](const Scored &left, const Scored &right) {
+        if (left.entry.enabled != right.entry.enabled)
+            return left.entry.enabled;
+        return !query.isEmpty() && left.score > right.score;
+    });
 
     list_->clear();
     shown_.clear();
@@ -188,6 +188,8 @@ void CommandPalette::rebuild()
 
         auto *row = new QListWidgetItem(item.entry.icon, text, list_);
         row->setToolTip(text);
+        if (!item.entry.enabled)
+            row->setFlags(Qt::NoItemFlags); // greyed, skipped by the keyboard
         shown_.append(item.entry);
     }
 
@@ -196,13 +198,14 @@ void CommandPalette::rebuild()
         row->setFlags(Qt::NoItemFlags);
         list_->setCurrentRow(-1);
     } else {
-        list_->setCurrentRow(0);
+        list_->setCurrentRow(shown_.first().enabled ? 0 : -1);
     }
 }
 
 void CommandPalette::chooseCurrent()
 {
-    if (shown_.isEmpty())
+    const int row = list_->currentRow();
+    if (row < 0 || row >= shown_.size() || !shown_.at(row).enabled)
         return;
     accept();
 }

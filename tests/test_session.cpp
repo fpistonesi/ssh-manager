@@ -4,6 +4,7 @@
 // Settings go to an .ini file in a temporary folder, so the user's SSH
 // Manager settings are never touched.
 
+#include "commandpalette.h"
 #include "detachedwindow.h"
 #include "splithost.h"
 #include "filetransferdialog.h"
@@ -15,6 +16,7 @@
 #include <QAction>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMdiArea>
 #include <QVBoxLayout>
 #include <QMdiSubWindow>
@@ -52,6 +54,7 @@ private slots:
     void splitPanes();
     void shortcutsInTerminal_data();
     void shortcutsInTerminal();
+    void paletteUnavailableCommands();
     void reconnectCountdown();
     void networkDropAgainstServer();
 
@@ -937,6 +940,53 @@ void SessionTest::shortcutsInTerminal()
         QTest::keyClick(display, Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier);
         QVERIFY2(waitFor(searchVisible, 2000), "Ctrl+Shift+F did not open the search bar");
     }
+}
+
+// Commands that cannot run now stay in the palette: greyed, after the
+// others, found by a search, never chosen.
+void SessionTest::paletteUnavailableCommands()
+{
+    PaletteEntry split;
+    split.kind = PaletteEntry::Kind::Action;
+    split.title = QStringLiteral("Dividi affiancando");
+    split.detail = QStringLiteral("Non disponibile: apri una sessione · Affianca");
+    split.enabled = false;
+    PaletteEntry theme;
+    theme.kind = PaletteEntry::Kind::Action;
+    theme.title = QStringLiteral("Tema scuro");
+    theme.detail = QStringLiteral("Non attivo");
+    PaletteEntry tabs;
+    tabs.kind = PaletteEntry::Kind::Action;
+    tabs.title = QStringLiteral("Vista a schede");
+    tabs.detail = QStringLiteral("Attivo · Schede");
+
+    CommandPalette palette;
+    palette.setEntries({split, theme, tabs});
+    palette.show();
+    auto *list = palette.findChild<QListWidget *>();
+    auto *search = palette.findChild<QLineEdit *>();
+    QVERIFY(list && search);
+
+    // Everything listed, the unavailable one last and greyed.
+    QCOMPARE(list->count(), 3);
+    QVERIFY(list->item(2)->text().startsWith(QStringLiteral("Dividi affiancando")));
+    QVERIFY(!(list->item(2)->flags() & Qt::ItemIsEnabled));
+    QVERIFY(list->item(0)->flags() & Qt::ItemIsEnabled);
+
+    // Found by its short label too, but Enter does not choose it.
+    search->setText(QStringLiteral("affianca"));
+    QCOMPARE(list->count(), 1);
+    QCOMPARE(list->currentRow(), -1);
+    QTest::keyClick(search, Qt::Key_Return);
+    QVERIFY(palette.isVisible());
+    QCOMPARE(palette.result(), 0);
+
+    // An available one is chosen.
+    search->setText(QStringLiteral("schede"));
+    QCOMPARE(list->currentRow(), 0);
+    QTest::keyClick(search, Qt::Key_Return);
+    QCOMPARE(palette.result(), int(QDialog::Accepted));
+    QCOMPARE(palette.selectedEntry().title, QStringLiteral("Vista a schede"));
 }
 
 // The end bar's countdown: cancel stops it, otherwise Reconnect is requested

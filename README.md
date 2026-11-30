@@ -43,7 +43,8 @@ commands, snippets and host health checks.
   refused, also when they come from an imported archive.
 - Command palette (`Ctrl+K`) with fuzzy search over connections, every command of the
   ribbon (theme, language, panels, auto-lock and tree sorting included, with their on/off
-  state), snippets, local shells and recent hosts. Typing `user@host:port` opens a throwaway session.
+  state; commands that cannot run now are listed greyed with the reason), snippets, local
+  shells and recent hosts. Typing `user@host:port` opens a throwaway session.
 - Selective export and import of encrypted archives, to share a few hosts with a colleague.
   Credentials are optional, and you choose how to handle duplicates.
 - OpenSSH interoperability:
