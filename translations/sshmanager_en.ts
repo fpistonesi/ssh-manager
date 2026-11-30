@@ -902,6 +902,16 @@ Ciphers=aes256-gcm@openssh.com</translation>
             <source>La sessione continua sul server anche se la connessione cade (VPN, sospensione, blocco): Riconnetti la riprende com'era. Chiudere la finestra la stacca soltanto; per chiuderla davvero usa &quot;Termina la sessione tmux&quot; dal menu del terminale o esci dalla shell. Serve tmux sul server, altrimenti si apre una shell normale. Dentro tmux la cronologia si scorre con Ctrl+B [ e la registrazione su file non riporta l'output.</source>
             <translation>The session keeps running on the server even if the connection drops (VPN, sleep, lock): Reconnect resumes it as it was. Closing the window only detaches it; to really close it use &quot;Terminate the tmux session&quot; from the terminal menu or exit the shell. tmux is needed on the server, otherwise a plain shell opens. Inside tmux, scroll back with Ctrl+B [; logging to a file does not record the output.</translation>
         </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Il pannello File segue la cartella del terminale</source>
+            <translation>The Files panel follows the terminal folder</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>All'apertura imposta nella shell bash del server un PROMPT_COMMAND che comunica la cartella corrente a ogni prompt (OSC 7). Non vale dentro tmux. Un .bashrc che riassegna PROMPT_COMMAND lo annulla; le shell che comunicano già la cartella da sé non hanno bisogno di questa opzione.</source>
+            <translation>When the session opens, sets a PROMPT_COMMAND in the server's bash that reports the current folder at every prompt (OSC 7). Not inside tmux. A .bashrc that reassigns PROMPT_COMMAND cancels it; shells that already report their folder do not need this option.</translation>
+        </message>
     </context>
     <context>
         <name>ConnectionPicker</name>
@@ -1736,6 +1746,16 @@ drag</translation>
             <location filename="../src/filetransferdialog.cpp" line="0" />
             <source>Doppio clic su un file per riceverlo; trascina qui i file da inviare.</source>
             <translation>Double-click a file to receive it; drop files here to send them.</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Segui</source>
+            <translation>Follow</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Segui la cartella del terminale: il pannello va dove ti sposti con cd. Serve l'opzione &quot;Il pannello File segue la cartella del terminale&quot; della connessione (scheda Terminale), o una shell che comunichi già la cartella (OSC 7).</source>
+            <translation>Follow the terminal folder: the panel goes wherever you cd to. Needs the connection option &quot;The Files panel follows the terminal folder&quot; (Terminal tab), or a shell that already reports its folder (OSC 7).</translation>
         </message>
     </context>
     <context>

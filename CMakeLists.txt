@@ -125,6 +125,16 @@ else()
                  "(see patches/qtermwidget)")
 endif()
 
+# 0004: remote working directory reported with OSC 7.
+string(FIND "${_qtw_header_text}" "reportedWorkingUrl" _qtw_found)
+if(NOT _qtw_found EQUAL -1)
+  target_compile_definitions(sshmanager PRIVATE SSHMANAGER_QTW_WORKING_URL=1)
+  message(STATUS "qtermwidget: reportedWorkingUrl() available, the Files panel can follow the terminal")
+else()
+  message(STATUS "qtermwidget: no reportedWorkingUrl(), the Files panel does not follow the "
+                 "terminal folder (see patches/qtermwidget)")
+endif()
+
 # Compile the translator catalogs and embed them under :/i18n.
 qt_add_lrelease(
   TS_FILES

@@ -58,6 +58,10 @@ public:
     void cancelReconnect();
     bool isAutoReconnecting() const { return autoReconnecting_; }
 
+    // Folder of the remote shell, as last reported with OSC 7; empty when it
+    // does not report it (see Connection::followDirectory).
+    QString remoteDirectory() const { return remoteDirectory_; }
+
     // Text log of the output from now on (see SessionLog).
     bool isLogging() const;
     QString logPath() const { return logPath_; } // current or last log file
@@ -93,6 +97,7 @@ signals:
     // `newFingerprint` is the key the server sent, when ssh printed it.
     void hostKeyChanged(SessionView *self, const QString &hostName, const QString &newFingerprint);
     void stateChanged();
+    void remoteDirectoryChanged(SessionView *self, const QString &path);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -133,6 +138,9 @@ private:
     int reconnectAttempt_ = 0;
     int reconnectMax_ = 0;
     bool autoReconnecting_ = false;
+    QString remoteDirectory_;
+    QString directoryHost_;
+    bool directoryHostKnown_ = false;
     bool notifyOnSilence_ = false;
     bool sawOutput_ = false;
     bool terminating_ = false;

@@ -601,13 +601,17 @@ static SshPlan buildPlan(const Connection &connection, const QVector<Connection>
                                 : snippets::expandBuiltins(effective.startupCommand.trimmed(),
                                                            effective);
     const bool inTmux = mode == PlanMode::Session && !effective.tmuxSession.isEmpty();
-    if (!startup.isEmpty() || inTmux)
+    // OSC 7 from a shell inside tmux does not reach the terminal: not there.
+    const bool follow = mode == PlanMode::Session && effective.followDirectory && !inTmux;
+    if (!startup.isEmpty() || inTmux || follow)
         plan.args << QStringLiteral("-t");
 
     plan.args << QStringLiteral("-p") << QString::number(effective.port);
     plan.args << effective.user + QLatin1Char('@') + effective.host;
     if (inTmux)
         plan.args << tmux::remoteCommand(effective.tmuxSession, startup);
+    else if (follow)
+        plan.args << osc7::remoteCommand(startup);
     else if (!startup.isEmpty())
         plan.args << startup + QStringLiteral("; exec \"${SHELL:-/bin/sh}\" -l");
 
@@ -808,3 +812,36 @@ QString killCommand(const QString &session)
 }
 
 } // namespace tmux
+
+namespace osc7 {
+
+QString promptCommand()
+{
+    return QStringLiteral(
+        R"(__sshm_p=${PWD//%/%25}; __sshm_p=${__sshm_p//\#/%23}; __sshm_p=${__sshm_p//\?/%3F}; )"
+        R"(printf '\033]7;file://%s%s\007' "${HOSTNAME:-}" "$__sshm_p")");
+}
+
+QString remoteCommand(const QString &startup)
+{
+    QString script = QStringLiteral("PROMPT_COMMAND=") + tmux::quote(promptCommand())
+                     + QStringLiteral("; export PROMPT_COMMAND; ");
+    if (!startup.isEmpty())
+        script += startup + QStringLiteral("; ");
+    script += QStringLiteral("exec \"${SHELL:-/bin/sh}\" -l");
+    return QStringLiteral("exec sh -c ") + tmux::quote(script);
+}
+
+bool parse(const QUrl &url, QString *host, QString *path)
+{
+    if (!url.isValid() || url.scheme().compare(QLatin1String("file"), Qt::CaseInsensitive) != 0)
+        return false;
+    const QString decoded = url.path(QUrl::FullyDecoded);
+    if (!decoded.startsWith(QLatin1Char('/')))
+        return false;
+    *host = url.host().toLower();
+    *path = decoded;
+    return true;
+}
+
+} // namespace osc7

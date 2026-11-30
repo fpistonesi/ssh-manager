@@ -78,7 +78,9 @@ commands, snippets and host health checks.
   resume and retry, rename, delete and chmod, drag and drop, editing remote files with a
   local editor, and bookmarks.
 - **Files panel**: the same features in a dock that follows the active session, showing the
-  server's files next to the terminal; double-click to receive, drop files to send.
+  server's files next to the terminal; double-click to receive, drop files to send. With
+  "Follow" on, it goes to the folder the remote shell is in after each `cd` (OSC 7; a
+  per-connection option sets this up in bash; needs qtermwidget patch 0004).
 - **Tunnels**:
   - local (`-L`), remote (`-R`) and dynamic SOCKS (`-D`);
   - run as background services with status, automatic restart and a tray icon;
@@ -378,6 +380,10 @@ cmake --build build && ctest --test-dir build --output-on-failure
 `test_core` also has an optional check of the SSH options against a disposable `sshd` (for
 example a Docker container with `X11Forwarding yes` and `AcceptEnv SSHM_MARK`): set
 `SSHM_E2E_PORT`, `SSHM_E2E_USER` and `SSHM_E2E_PASSWORD` for a server on `127.0.0.1`.
+With the same variables `test_session` runs its server checks too (Files panel); add
+`SSHM_E2E_TMUX` for tmux, `SSHM_E2E_FOLLOW` for "follow the terminal folder" (the user's shell
+must be bash) and `SSHM_E2E_DROP`, a command that takes the server away (for example
+`wsl -e docker pause <container>`), for the network drop.
 
 On Windows, run it with Qt's `bin` folder on the `PATH`. Configure with
 `-DSSHMANAGER_BUILD_TESTS=OFF` to skip it.

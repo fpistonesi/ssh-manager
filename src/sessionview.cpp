@@ -159,6 +159,29 @@ SessionView::SessionView(const Connection &connection, const SshPlan &plan, QWid
         if (recentOutput_.size() > 8192)
             recentOutput_.remove(0, recentOutput_.size() - 8192);
     });
+#ifdef SSHMANAGER_QTW_WORKING_URL
+    // The remote shell reports its folder with OSC 7 (see osc7::promptCommand).
+    // The first host that reports is the session's: a shell on another host
+    // (ssh from inside the session) does not move the Files panel.
+    connect(terminal_, &QTermWidget::currentDirectoryChanged, this, [this](const QString &) {
+        if (connection_.local)
+            return;
+        QString host;
+        QString path;
+        if (!osc7::parse(terminal_->reportedWorkingUrl(), &host, &path))
+            return;
+        if (!directoryHostKnown_) {
+            directoryHostKnown_ = true;
+            directoryHost_ = host;
+        } else if (host != directoryHost_) {
+            return;
+        }
+        if (path == remoteDirectory_)
+            return;
+        remoteDirectory_ = path;
+        emit remoteDirectoryChanged(this, path);
+    });
+#endif
     // "Notify me when the output stops": after some output, 10 s of silence.
     connect(terminal_, &QTermWidget::silence, this, [this] {
         if (!notifyOnSilence_ || !sawOutput_ || finished_)

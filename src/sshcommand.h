@@ -4,6 +4,7 @@
 
 #include <QString>
 #include <QStringList>
+#include <QUrl>
 #include <QVector>
 
 // A fully resolved ssh invocation: program, argv and environment for the
@@ -62,6 +63,24 @@ QString remoteCommand(const QString &session, const QString &startup);
 QString killCommand(const QString &session);
 
 } // namespace tmux
+
+// "Follow the terminal folder": the remote shell reports its folder with
+// OSC 7 (ESC ] 7 ; file://host/path BEL) at every prompt.
+namespace osc7 {
+
+// The PROMPT_COMMAND that reports the folder (bash; '%', '#' and '?'
+// percent-encoded so the URL parses).
+QString promptCommand();
+
+// The remote command that exports it, runs `startup` (if any) and then the
+// login shell; through "sh -c", so the login shell's syntax does not matter.
+QString remoteCommand(const QString &startup);
+
+// Host and path of a reported URL; false unless it is a file:// URL with an
+// absolute path.
+bool parse(const QUrl &url, QString *host, QString *path);
+
+} // namespace osc7
 
 // Extra "-o" options of a connection (SshOptions::extra).
 namespace sshoptions {

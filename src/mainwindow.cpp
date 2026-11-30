@@ -4876,6 +4876,9 @@ void MainWindow::updateFilesPanel()
         filePanels_.insert(id, panel);
     }
     filesStack_->setCurrentWidget(panel);
+    // Two windows on one connection share the panel: it shows the folder of
+    // the one in front.
+    panel->followDirectory(session->remoteDirectory());
 }
 
 // Panels whose connection has no session left are closed (with their SFTP
@@ -5357,6 +5360,13 @@ void MainWindow::startSession(const Connection &connection, const SshPlan &plan)
     connect(session, &SessionView::quickConnectRequested, this, &MainWindow::connectQuick);
     connect(session, &SessionView::reconnectRequested, this, &MainWindow::reconnectSession);
     connect(session, &SessionView::tmuxKillRequested, this, &MainWindow::killTmuxSession);
+    connect(session, &SessionView::remoteDirectoryChanged, this,
+            [this](SessionView *from, const QString &path) {
+                if (from != activeSession())
+                    return;
+                if (FileTransferDialog *panel = filePanels_.value(from->connection().id))
+                    panel->followDirectory(path);
+            });
     connect(session, &SessionView::outputSettled, this, [this](SessionView *from) {
         const QString title = tr("Output fermo in %1").arg(from->connection().displayName());
         statusBar()->showMessage(title, 8000);

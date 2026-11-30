@@ -389,6 +389,24 @@ void FileTransferDialog::buildUi()
     remoteLayout->addWidget(remoteView_, 1);
 
     if (layout_ == Layout::Panel) {
+#ifdef SSHMANAGER_QTW_WORKING_URL
+        followButton_ = new QToolButton(remoteBox);
+        followButton_->setText(tr("Segui"));
+        followButton_->setCheckable(true);
+        followButton_->setAutoRaise(true);
+        followButton_->setChecked(
+            QSettings().value(QStringLiteral("transfer/followTerminal"), true).toBool());
+        followButton_->setToolTip(
+            tr("Segui la cartella del terminale: il pannello va dove ti sposti con cd. Serve "
+               "l'opzione \"Il pannello File segue la cartella del terminale\" della connessione "
+               "(scheda Terminale), o una shell che comunichi già la cartella (OSC 7)."));
+        remoteBar->insertWidget(remoteBar->indexOf(remoteRefresh), followButton_);
+        connect(followButton_, &QToolButton::toggled, this, [this](bool on) {
+            QSettings().setValue(QStringLiteral("transfer/followTerminal"), on);
+            if (on)
+                followDirectory(followPath_);
+        });
+#endif
         remoteBox->setTitle(QString());
         auto *receiveRow = new QHBoxLayout;
         receiveRow->addWidget(new QLabel(tr("Ricevi in"), remoteBox));
@@ -745,10 +763,23 @@ void FileTransferDialog::navigateLocal(const QString &path)
     updateControls();
 }
 
+void FileTransferDialog::followDirectory(const QString &path)
+{
+    if (path.isEmpty())
+        return;
+    followPath_ = path;
+    // Before the connection is up, onOpened() starts from followPath_.
+    if (!followButton_ || !followButton_->isChecked() || !connected_ || path == remoteDir_)
+        return;
+    navigateRemote(path);
+    quietFailure_ = true;
+}
+
 void FileTransferDialog::navigateRemote(const QString &path)
 {
     if (!browser_ || path.trimmed().isEmpty())
         return;
+    quietFailure_ = false;
     remoteDir_ = path.trimmed();
     remotePathEdit_->setText(remoteDir_);
     setStatus(tr("Lettura di %1…").arg(remoteDir_));
@@ -767,7 +798,12 @@ void FileTransferDialog::onOpened(const QString &home)
     connected_ = true;
     remoteHome_ = home;
     setStatus(tr("Connesso a %1").arg(connection_.target()));
-    navigateRemote(home);
+    if (followButton_ && followButton_->isChecked() && !followPath_.isEmpty()) {
+        navigateRemote(followPath_);
+        quietFailure_ = true;
+    } else {
+        navigateRemote(home);
+    }
     updateControls();
 }
 
@@ -776,6 +812,7 @@ void FileTransferDialog::onListed(const QString &path, const QVector<RemoteEntry
     if (path != remoteDir_)
         return;
     connected_ = true;
+    quietFailure_ = false;
     remoteEntries_ = entries;
     remoteModel_->removeRows(0, remoteModel_->rowCount());
     for (const RemoteEntry &entry : entries) {
@@ -809,6 +846,12 @@ void FileTransferDialog::onFailed(const QString &error)
     if (!connected_) {
         QMessageBox::critical(this, tr("Trasferimento file"), error);
         updateControls();
+        return;
+    }
+    // Following the terminal into a folder SFTP cannot list (no read
+    // permission, another user's home after su): no dialog at every prompt.
+    if (quietFailure_) {
+        quietFailure_ = false;
         return;
     }
     QMessageBox::warning(this, tr("Cartella remota"), error);

@@ -11,7 +11,9 @@
 #include "sshcommand.h"
 
 #include <QLabel>
+#include <QMessageBox>
 #include <QProcess>
+#include <QToolButton>
 #include <QTableWidget>
 #include <QTreeView>
 
@@ -38,6 +40,7 @@ private slots:
     void localShellsRun();
     void filesPanelAgainstServer();
     void tmuxAgainstServer();
+    void followAgainstServer();
     void reconnectCountdown();
     void networkDropAgainstServer();
 
@@ -447,6 +450,133 @@ void SessionTest::tmuxAgainstServer()
     connection.clearSensitive();
 }
 
+// "Follow the terminal folder" against a real server whose login shell is
+// bash: the hook goes through ssh's quoting, the shell reports its folder
+// after cd, and the Files panel lists it. A folder SFTP cannot read only
+// shows in the status line.
+void SessionTest::followAgainstServer()
+{
+#ifndef SSHMANAGER_QTW_WORKING_URL
+    QSKIP("qtermwidget without patch 0004");
+#else
+    const int port = qEnvironmentVariableIntValue("SSHM_E2E_PORT");
+    if (port <= 0 || !qEnvironmentVariableIsSet("SSHM_E2E_FOLLOW"))
+        QSKIP("set SSHM_E2E_PORT, SSHM_E2E_USER, SSHM_E2E_PASSWORD and SSHM_E2E_FOLLOW (bash) to run");
+    QTemporaryDir runtime;
+    QVERIFY(runtime.isValid());
+    const QString knownHosts = runtime.filePath(QStringLiteral("known_hosts"));
+    QSettings().setValue(QStringLiteral("transfer/followTerminal"), true);
+
+    Connection connection;
+    connection.id = QStringLiteral("follow");
+    connection.name = QStringLiteral("follow e2e");
+    connection.host = QStringLiteral("127.0.0.1");
+    connection.port = quint16(port);
+    connection.user = qEnvironmentVariable("SSHM_E2E_USER");
+    connection.password = qEnvironmentVariable("SSHM_E2E_PASSWORD").toUtf8();
+    connection.auth = AuthType::Password;
+    connection.followDirectory = true;
+    // Quotes, '#', '?' and a space: both quoting levels and the URL encoding.
+    const QString odd = QStringLiteral("/tmp/sshm f#?");
+    connection.startupCommand =
+        QStringLiteral("mkdir -p '/tmp/sshm f#?' /tmp/sshm-noread && touch '/tmp/sshm f#?/marker.txt' "
+                       "&& chmod 311 /tmp/sshm-noread");
+
+    const auto adjustArgs = [&](QStringList &args, QStringList &environment) {
+        for (QString &arg : args) {
+            if (arg.startsWith(QLatin1String("UserKnownHostsFile=")))
+                arg = QStringLiteral("UserKnownHostsFile=") + knownHosts;
+            else if (arg == QLatin1String("StrictHostKeyChecking=ask"))
+                arg = QStringLiteral("StrictHostKeyChecking=accept-new");
+        }
+        for (QString &entry : environment) {
+            if (entry.startsWith(QLatin1String("SSH_ASKPASS=")))
+                entry = QStringLiteral("SSH_ASKPASS=") + QStringLiteral(SSHMANAGER_EXE);
+        }
+    };
+    SshPlan plan = buildSshPlan(connection, {}, runtime.path());
+    adjustArgs(plan.args, plan.environment);
+    SftpPlan sftp = buildSftpPlan(connection, {}, runtime.path());
+    adjustArgs(sftp.args, sftp.environment);
+
+    SessionView view(connection, plan);
+    view.resize(800, 400);
+    view.show();
+    FileTransferDialog panel(connection, sftp, nullptr, FileTransferDialog::Layout::Panel);
+    panel.resize(500, 500);
+    panel.show();
+    connect(&view, &SessionView::remoteDirectoryChanged, &panel,
+            [&panel](SessionView *, const QString &path) { panel.followDirectory(path); });
+    QStringList reported;
+    connect(&view, &SessionView::remoteDirectoryChanged, this,
+            [&reported](SessionView *, const QString &path) { reported << path; });
+    // A warning box would block the test: close it and remember it.
+    int boxes = 0;
+    QTimer boxCloser;
+    connect(&boxCloser, &QTimer::timeout, this, [&boxes] {
+        for (QWidget *widget : QApplication::topLevelWidgets()) {
+            if (auto *box = qobject_cast<QMessageBox *>(widget); box && box->isVisible()) {
+                ++boxes;
+                box->reject();
+            }
+        }
+    });
+    boxCloser.start(200);
+    view.start();
+
+    const auto listed = [&](const QString &name) {
+        for (QTreeView *tree : panel.findChildren<QTreeView *>()) {
+            if (!tree->isVisible())
+                continue;
+            for (int row = 0; row < tree->model()->rowCount(); ++row) {
+                if (tree->model()->index(row, 0).data().toString() == name)
+                    return true;
+            }
+        }
+        return false;
+    };
+    const auto dump = [&] {
+        const QString screen = runtime.filePath(QStringLiteral("screen.txt"));
+        QString ignored;
+        view.saveOutput(screen, &ignored);
+        qInfo("terminal: %s", qPrintable(readAll(screen).simplified().right(1500)));
+        qInfo("reported: %s", qPrintable(reported.join(QStringLiteral(" | "))));
+    };
+
+    // The first prompt reports the home folder.
+    if (!waitFor([&] { return !view.remoteDirectory().isEmpty(); }, 30000))
+        dump();
+    QVERIFY2(view.remoteDirectory().startsWith(QLatin1Char('/')), "no folder reported");
+
+    view.sendText(QStringLiteral("cd '/tmp/sshm f#?'\r"));
+    if (!waitFor([&] { return view.remoteDirectory() == odd && listed(QStringLiteral("marker.txt")); },
+                 20000))
+        dump();
+    QCOMPARE(view.remoteDirectory(), odd);
+    QVERIFY2(listed(QStringLiteral("marker.txt")), "the panel did not follow");
+
+    // Readable by the shell (x) but not listable (no r): no dialog.
+    view.sendText(QStringLiteral("cd /tmp/sshm-noread\r"));
+    QVERIFY(waitFor([&] { return view.remoteDirectory() == QLatin1String("/tmp/sshm-noread"); }, 20000));
+    QTest::qWait(2000);
+    QCOMPARE(boxes, 0);
+
+    // Off: the panel stays where it is.
+    for (QToolButton *button : panel.findChildren<QToolButton *>()) {
+        if (button->isCheckable())
+            button->setChecked(false);
+    }
+    view.sendText(QStringLiteral("cd /\r"));
+    QVERIFY(waitFor([&] { return view.remoteDirectory() == QLatin1String("/"); }, 20000));
+    QTest::qWait(1500);
+    QVERIFY(!listed(QStringLiteral("etc")));
+
+    view.sendText(QStringLiteral("rm -rf '/tmp/sshm f#?' /tmp/sshm-noread; exit\r"));
+    QTest::qWait(1000);
+    connection.clearSensitive();
+#endif
+}
+
 // The end bar's countdown: cancel stops it, otherwise Reconnect is requested
 // once, as an automatic attempt.
 void SessionTest::reconnectCountdown()
@@ -478,7 +608,7 @@ void SessionTest::reconnectCountdown()
 }
 
 // Optional: the server goes away under an open session (SSHM_E2E_DROP is a
-// command that stops it, e.g. "wsl -e docker restart <container>"); the
+// command that stops it, e.g. "wsl -e docker pause <container>"); the
 // session must end as a network failure, worth reconnecting.
 void SessionTest::networkDropAgainstServer()
 {

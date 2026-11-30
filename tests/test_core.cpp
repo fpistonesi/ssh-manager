@@ -51,6 +51,7 @@ private slots:
     void logRetention();
     void vaultBackups();
     void tmuxCommands();
+    void followDirectory();
     void sessionEndNetwork_data();
     void sessionEndNetwork();
     void sessionRestoreRecord();
@@ -766,6 +767,69 @@ void CoreTest::tmuxCommands()
     QCOMPARE(plan.args.last(), plain);
     for (const QString &file : plan.temporaryFiles)
         QFile::remove(file);
+}
+
+// "Follow the terminal folder": the remote command and the reported URLs.
+void CoreTest::followDirectory()
+{
+    QString host;
+    QString path;
+    QVERIFY(osc7::parse(QUrl::fromUserInput("file://Srv01/home/a%20b/%23x%3F%25"), &host, &path));
+    QCOMPARE(host, QStringLiteral("srv01"));
+    QCOMPARE(path, QStringLiteral("/home/a b/#x?%"));
+    QVERIFY(osc7::parse(QUrl::fromUserInput("file:///tmp"), &host, &path));
+    QCOMPARE(host, QString());
+    QCOMPARE(path, QStringLiteral("/tmp"));
+    QVERIFY(osc7::parse(QUrl::fromUserInput("file://srv/home/caffè"), &host, &path));
+    QCOMPARE(path, QStringLiteral("/home/caffè"));
+    QVERIFY(!osc7::parse(QUrl::fromUserInput("http://srv/home"), &host, &path));
+    QVERIFY(!osc7::parse(QUrl(), &host, &path));
+
+    const QString command = osc7::remoteCommand(QStringLiteral("cd '/srv/www'"));
+    QVERIFY(command.startsWith(QStringLiteral("exec sh -c '")));
+    QVERIFY2(command.contains(QStringLiteral("export PROMPT_COMMAND")), qPrintable(command));
+    QVERIFY2(command.contains(QStringLiteral("/srv/www")), qPrintable(command));
+    QVERIFY(command.endsWith(QStringLiteral("exec \"${SHELL:-/bin/sh}\" -l'")));
+
+    QTemporaryDir runtime;
+    Connection connection;
+    connection.id = QStringLiteral("f");
+    connection.host = QStringLiteral("example.com");
+    connection.user = QStringLiteral("alice");
+    connection.auth = AuthType::Agent;
+    connection.followDirectory = true;
+    SshPlan plan = buildSshPlan(connection, {}, runtime.path());
+    QVERIFY(plan.valid);
+    QVERIFY(plan.args.contains(QStringLiteral("-t")));
+    QCOMPARE(plan.args.last(), osc7::remoteCommand(QString()));
+    for (const QString &file : plan.temporaryFiles)
+        QFile::remove(file);
+
+    // Inside tmux the report would not reach the terminal: tmux command only.
+    connection.useTmux = true;
+    connection.tmuxSession = QStringLiteral("sshm-f");
+    plan = buildSshPlan(connection, {}, runtime.path());
+    QCOMPARE(plan.args.last(), tmux::remoteCommand(QStringLiteral("sshm-f"), QString()));
+    for (const QString &file : plan.temporaryFiles)
+        QFile::remove(file);
+
+    // Saved in the vault and read back.
+    connection.useTmux = false;
+    ConnectionStore store;
+    Node node;
+    node.kind = Node::Kind::Host;
+    node.id = connection.id;
+    node.name = QStringLiteral("f");
+    node.conn = connection;
+    store.root.children.append(node);
+    ConnectionStore copy;
+    QString error;
+    QVERIFY2(copy.fromJson(store.toJson(), &error), qPrintable(error));
+    QVERIFY(copy.findConnection(connection.id));
+    QVERIFY(copy.findConnection(connection.id)->followDirectory);
+    store.findConnection(connection.id)->followDirectory = false;
+    QVERIFY(copy.fromJson(store.toJson(), &error));
+    QVERIFY(!copy.findConnection(connection.id)->followDirectory);
 }
 
 // Which session ends are worth an automatic reconnection.

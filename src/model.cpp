@@ -107,6 +107,8 @@ QJsonObject connectionToJson(const Connection &c)
         o[QStringLiteral("autoStartTunnels")] = true;
     if (c.useTmux)
         o[QStringLiteral("tmux")] = true;
+    if (c.followDirectory)
+        o[QStringLiteral("followDir")] = true;
     if (!c.ssh.isDefault()) {
         QJsonObject ssh;
         ssh[QStringLiteral("compression")] = c.ssh.compression;
@@ -167,6 +169,7 @@ Connection connectionFromJson(const QJsonObject &o, bool legacy)
     c.logSession = o.value(QStringLiteral("logSession")).toBool(false);
     c.autoStartTunnels = o.value(QStringLiteral("autoStartTunnels")).toBool(false);
     c.useTmux = o.value(QStringLiteral("tmux")).toBool(false);
+    c.followDirectory = o.value(QStringLiteral("followDir")).toBool(false);
     const QJsonObject ssh = o.value(QStringLiteral("ssh")).toObject();
     c.ssh.compression = ssh.value(QStringLiteral("compression")).toBool(false);
     c.ssh.forwardAgent = ssh.value(QStringLiteral("forwardAgent")).toBool(false);

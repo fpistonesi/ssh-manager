@@ -43,6 +43,10 @@ public:
     QString connectionId() const { return connection_.id; }
     bool hasTransfers() const { return hasActiveJobs(); }
 
+    // Panel: the terminal's shell is now in `path`; the remote side goes there
+    // while "Follow" is on (failures only show in the status line).
+    void followDirectory(const QString &path);
+
 signals:
     // The remote bookmarks of this connection changed (saved in the vault).
     void remoteBookmarksChanged(const QString &connectionId, const QStringList &bookmarks);
@@ -184,4 +188,8 @@ private:
     QString remoteHome_;
     QVector<RemoteEntry> remoteEntries_;
     bool connected_ = false;
+
+    QToolButton *followButton_ = nullptr; // Panel, with qtermwidget patch 0004
+    QString followPath_;                  // last folder reported by the terminal
+    bool quietFailure_ = false;           // the pending listing comes from following
 };

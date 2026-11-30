@@ -199,7 +199,7 @@ per modalità e prova con ssh.exe di Windows contro un container OpenSSH: X11 ac
 e opzione libera recapitata. Il caricamento delle chiavi del vault in ssh-agent resta escluso
 (l'agent di Windows le salva in modo persistente).
 
-### 22. Pannello file agganciato alla sessione — IN PARTE
+### 22. Pannello file agganciato alla sessione — FATTO
 Pannello "File" che mostra il lato remoto della sessione attiva e la segue; in seconda fase
 "segui la cartella del terminale" tramite OSC 7 (patch qtermwidget 0004).
 
@@ -208,14 +208,26 @@ senza aprire una finestra separata.
 
 **Sforzo:** M/L.
 
-Stato: fase A fatta. Invece di estrarre il pannello remoto, `FileTransferDialog` ha una
+Stato: FATTO. Fase A: invece di estrarre il pannello remoto, `FileTransferDialog` ha una
 modalità pannello (stessa coda parallela, ripresa, operazioni sui file, modifica remota e
 segnalibri, con il solo lato remoto) ospitata nel dock "File" (Visualizza › Pannelli). Segue la sessione attiva con un pannello per connessione; le connessioni
 SFTP si aprono solo con il dock visibile e si chiudono con l'ultima sessione della connessione o
 al blocco. Riga "Ricevi in" (predefinita: Download, ricordata), doppio clic per ricevere,
 trascinamento da Esplora file e "Invia file qui…" (anche nella finestra classica) per inviare.
 Prova facoltativa in `test_session` contro un container OpenSSH: elenco della home e ricezione
-di un file. Resta la fase B, "segui la cartella del terminale".
+di un file. Fase B fatta: qtermwidget interpretava già OSC 7 ma, per un host diverso dal PC,
+riportava la cartella locale; la patch 0004 (`reportedWorkingUrl()`, rilevata da CMake come le
+altre) dà l'URL ricevuto. Opzione per connessione "Il pannello File segue la cartella del
+terminale" (scheda Terminale, gruppo Comando all'avvio): il comando remoto esporta un
+`PROMPT_COMMAND` che emette OSC 7 (con `%`, `#` e `?` codificati) e poi apre la shell di login,
+quindi nulla viene digitato a vista; vale per bash, anche le shell che emettono OSC 7 da sé sono
+seguite. Pulsante "Segui" nel pannello (attivo per default): il lato remoto va nella cartella
+della shell, anche all'apertura del pannello e passando da una finestra all'altra della stessa
+connessione; le cartelle che SFTP non riesce a leggere compaiono solo nella riga di stato. Il primo
+host che comunica la cartella è quello della sessione: un ssh annidato verso un altro host non
+sposta il pannello. Limite: dentro tmux OSC 7 non arriva al terminale. Prova in `test_session`
+contro un container con bash: cartella con spazio, `#` e `?`, cartella non leggibile senza
+finestre di errore, "Segui" spento.
 
 ## Priorità media
 
@@ -527,16 +539,15 @@ condividere qualche host con un altro tecnico bisogna dargli tutto o ricopiare a
 
 ## Sequenza consigliata
 
-Completati: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 17, 19, 21, 24; PuTTY del 20. Prossimi
+Completati: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 17, 19, 21, 22, 24; PuTTY del 20. Prossimi
 passi, per milestone:
 
 1. **M1 — Migrazione:** fatta, tranne l'import da MobaXterm (20), in attesa di un file di
    esempio.
 2. **M2 — Compatibilità SSH:** fatta.
 3. **Backup automatici del vault (18):** fatti; resta l'audit delle credenziali.
-4. **M3 — Lavoro quotidiano:** pannello file (22, fase A) e sessioni persistenti (1: tmux,
-   riconnessione automatica, riapertura all'avvio) fatti; resta la fase B del 22 (segui la
-   cartella del terminale).
+4. **M3 — Lavoro quotidiano:** fatta: pannello file che segue la cartella del terminale (22)
+   e sessioni persistenti (1: tmux, riconnessione automatica, riapertura all'avvio).
 4. **M4 — Layout:** terminale diviso e finestre staccabili (14).
 5. **M5 — Protocolli:** seriale e Telnet (25), RDP/VNC via tunnel (23).
 6. **M6 — Rifiniture:** barra di monitoraggio (26), evidenziazione (27), registrazione

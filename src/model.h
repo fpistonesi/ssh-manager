@@ -103,6 +103,9 @@ struct Connection {
     bool logSession = false;
     // Run the session inside tmux on the server, so it survives disconnections.
     bool useTmux = false;
+    // Set PROMPT_COMMAND in the remote bash so that it reports its folder
+    // (OSC 7) and the Files panel can follow it.
+    bool followDirectory = false;
     // Transient: the tmux session this terminal attaches to ("sshm-web"),
     // kept by Reconnect; never saved.
     QString tmuxSession;

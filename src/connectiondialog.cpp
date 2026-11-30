@@ -356,6 +356,19 @@ ConnectionDialog::ConnectionDialog(const ConnectionStore &store, QWidget *parent
     tmuxLayout->addWidget(tmuxHint);
     terminalPageLayout->addWidget(tmuxGroup);
 
+#ifdef SSHMANAGER_QTW_WORKING_URL
+    followDirectory_ = new QCheckBox(tr("Il pannello File segue la cartella del terminale"),
+                                     startupGroup);
+    followDirectory_->setToolTip(
+        tr("All'apertura imposta nella shell bash del server un PROMPT_COMMAND che comunica la "
+           "cartella corrente a ogni prompt (OSC 7). Non vale dentro tmux. Un .bashrc che "
+           "riassegna PROMPT_COMMAND lo annulla; le shell che comunicano già la cartella da sé "
+           "non hanno bisogno di questa opzione."));
+    startupLayout->addWidget(followDirectory_);
+    connect(useTmux_, &QCheckBox::toggled, followDirectory_,
+            [this](bool tmux) { followDirectory_->setEnabled(!tmux); });
+#endif
+
     auto *logGroup = new QGroupBox(tr("Registrazione"), this);
     auto *logLayout = new QVBoxLayout(logGroup);
     logSession_ = new QCheckBox(tr("Registra le sessioni su file"), logGroup);
@@ -730,6 +743,8 @@ void ConnectionDialog::setConnection(const Connection &connection)
     startupCommand_->setText(connection.startupCommand);
     logSession_->setChecked(connection.logSession);
     useTmux_->setChecked(connection.useTmux);
+    if (followDirectory_)
+        followDirectory_->setChecked(connection.followDirectory);
     favorite_->setChecked(connection.favorite);
     tags_->setText(connection.tags.join(QStringLiteral(", ")));
     terminal_ = connection.terminal;
@@ -806,6 +821,8 @@ Connection ConnectionDialog::connection() const
     connection.startupCommand = startupCommand_->text().trimmed();
     connection.logSession = logSession_->isChecked();
     connection.useTmux = useTmux_->isChecked();
+    if (followDirectory_)
+        connection.followDirectory = followDirectory_->isChecked();
     connection.favorite = favorite_->isChecked();
     connection.jumpHost = jumpHost_->isChecked();
     for (const QString &tag : tags_->text().split(QLatin1Char(','), Qt::SkipEmptyParts)) {

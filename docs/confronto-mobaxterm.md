@@ -23,7 +23,7 @@ Legenda: ✅ presente · 🟡 parziale · ❌ assente.
 | Agent SSH | ✅ MobAgent, carica le chiavi | 🟡 agent di sistema con forwarding | Forwarding fatto (21); caricamento delle chiavi del vault escluso |
 | Autenticazione 2FA | ✅ "2-steps authentication" | ✅ prompt keyboard-interactive in finestra, TOTP dal vault | Fatto (2) |
 | Browser SFTP | ✅ pannello laterale aperto con la sessione | ✅ dock "File" che segue la sessione attiva, più la finestra a due pannelli | Fatto (22, fase A) |
-| "Segui la cartella del terminale" | ✅ | ❌ | **Da fare (22)**, seconda fase |
+| "Segui la cartella del terminale" | ✅ | ✅ OSC 7, hook bash per connessione (non dentro tmux) | Fatto (22, fase B) |
 | Modifica di file remoti | ✅ MobaTextEditor | ✅ editor locale associato, upload al salvataggio | Pari, nessun editor interno |
 | MultiExec (input a più sessioni) | ✅ | ✅ trasmissione `Ctrl+Shift+B` | Pari |
 | Esecuzione batch con esito per host | ❌ | ✅ | SSHManager è avanti |
@@ -148,6 +148,11 @@ OSC 7 (`ESC ] 7 ; file://host/percorso BEL`) ed emette `currentDirectoryChanged(
 da CMake come le patch 0002/0003. Opzione per connessione "Segui la cartella del terminale"
 che, all'avvio della shell, installa un hook di prompt che emette OSC 7 (bash
 `PROMPT_COMMAND`, zsh `precmd`) tramite lo stesso meccanismo del comando all'avvio.
+
+*Realizzazione:* qtermwidget interpretava già OSC 7, ma per un host remoto riportava la
+cartella locale; la patch 0004 si è ridotta a `reportedWorkingUrl()`, che dà l'URL ricevuto.
+L'hook è solo per bash (`PROMPT_COMMAND` esportato prima della shell di login); zsh resta
+seguito solo se emette OSC 7 da sé.
 
 ### 8. Registrazione delle sessioni — priorità alzata ad alta, sforzo M
 

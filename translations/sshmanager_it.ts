@@ -902,6 +902,16 @@ Ciphers=aes256-gcm@openssh.com</translation>
             <source>La sessione continua sul server anche se la connessione cade (VPN, sospensione, blocco): Riconnetti la riprende com'era. Chiudere la finestra la stacca soltanto; per chiuderla davvero usa &quot;Termina la sessione tmux&quot; dal menu del terminale o esci dalla shell. Serve tmux sul server, altrimenti si apre una shell normale. Dentro tmux la cronologia si scorre con Ctrl+B [ e la registrazione su file non riporta l'output.</source>
             <translation>La sessione continua sul server anche se la connessione cade (VPN, sospensione, blocco): Riconnetti la riprende com'era. Chiudere la finestra la stacca soltanto; per chiuderla davvero usa &quot;Termina la sessione tmux&quot; dal menu del terminale o esci dalla shell. Serve tmux sul server, altrimenti si apre una shell normale. Dentro tmux la cronologia si scorre con Ctrl+B [ e la registrazione su file non riporta l'output.</translation>
         </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Il pannello File segue la cartella del terminale</source>
+            <translation>Il pannello File segue la cartella del terminale</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>All'apertura imposta nella shell bash del server un PROMPT_COMMAND che comunica la cartella corrente a ogni prompt (OSC 7). Non vale dentro tmux. Un .bashrc che riassegna PROMPT_COMMAND lo annulla; le shell che comunicano già la cartella da sé non hanno bisogno di questa opzione.</source>
+            <translation>All'apertura imposta nella shell bash del server un PROMPT_COMMAND che comunica la cartella corrente a ogni prompt (OSC 7). Non vale dentro tmux. Un .bashrc che riassegna PROMPT_COMMAND lo annulla; le shell che comunicano già la cartella da sé non hanno bisogno di questa opzione.</translation>
+        </message>
     </context>
     <context>
         <name>ConnectionPicker</name>
@@ -1736,6 +1746,16 @@ trascina</translation>
             <location filename="../src/filetransferdialog.cpp" line="0" />
             <source>Doppio clic su un file per riceverlo; trascina qui i file da inviare.</source>
             <translation>Doppio clic su un file per riceverlo; trascina qui i file da inviare.</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Segui</source>
+            <translation>Segui</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Segui la cartella del terminale: il pannello va dove ti sposti con cd. Serve l'opzione &quot;Il pannello File segue la cartella del terminale&quot; della connessione (scheda Terminale), o una shell che comunichi già la cartella (OSC 7).</source>
+            <translation>Segui la cartella del terminale: il pannello va dove ti sposti con cd. Serve l'opzione &quot;Il pannello File segue la cartella del terminale&quot; della connessione (scheda Terminale), o una shell che comunichi già la cartella (OSC 7).</translation>
         </message>
     </context>
     <context>

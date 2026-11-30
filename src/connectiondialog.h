@@ -108,4 +108,5 @@ private:
     QLineEdit *startupCommand_ = nullptr;
     QCheckBox *logSession_ = nullptr;
     QCheckBox *useTmux_ = nullptr;
+    QCheckBox *followDirectory_ = nullptr; // only with qtermwidget patch 0004
 };
