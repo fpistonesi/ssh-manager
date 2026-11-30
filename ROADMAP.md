@@ -182,8 +182,7 @@ senza aprire una finestra separata.
 
 Stato: fase A fatta. Invece di estrarre il pannello remoto, `FileTransferDialog` ha una
 modalità pannello (stessa coda parallela, ripresa, operazioni sui file, modifica remota e
-segnalibri, con il solo lato remoto) ospitata nel dock "File" (Connessioni › Connetti e
-Visualizza › Pannelli). Segue la sessione attiva con un pannello per connessione; le connessioni
+segnalibri, con il solo lato remoto) ospitata nel dock "File" (Visualizza › Pannelli). Segue la sessione attiva con un pannello per connessione; le connessioni
 SFTP si aprono solo con il dock visibile e si chiudono con l'ultima sessione della connessione o
 al blocco. Riga "Ricevi in" (predefinita: Download, ricordata), doppio clic per ricevere,
 trascinamento da Esplora file e "Invia file qui…" (anche nella finestra classica) per inviare.
