@@ -43,8 +43,12 @@ senza altre finestre. `NumberOfPasswordPrompts=3`. Test automatici (`tests/test_
 ctest) con i vettori RFC 6238 e l'helper reale. Limiti: con OpenSSH senza prefisso
 `(utente@host)` nei prompt keyboard-interactive il codice di un jump host viene attribuito alla
 destinazione; i server che rifiutano il riuso dello stesso codice TOTP possono respingere
-connessioni parallele (esecuzione su più host) nello stesso intervallo. Non ancora provato
-contro un server 2FA reale.
+connessioni parallele (esecuzione su più host) nello stesso intervallo. Provato con ssh.exe di
+Windows contro un container OpenSSH 9.6 con `pam_google_authenticator`: password + TOTP e
+chiave con passphrase + TOTP (`AuthenticationMethods publickey,keyboard-interactive`)
+accedono; con la sola `publickey` di prima la chiave + OTP veniva rifiutata; una password
+salvata errata arriva al server una sola volta, poi si apre la finestra; in modalità "chiedi
+il codice" la finestra del codice compare dopo la password.
 
 ### 3. Connessione rapida, palette comandi e recenti — COMPLETATO
 `Ctrl+K` con ricerca fuzzy su connessioni, azioni e host recenti; barra `utente@host:porta`
