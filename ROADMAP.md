@@ -123,7 +123,7 @@ rwx/ottale; drag & drop tra i pannelli e da Esplora file; modifica remota con il
 associato e invio a ogni salvataggio; segnalibri locali e remoti (questi nel vault).
 Resta: conferma di sovrascrittura dei file già esistenti.
 
-### 20. Importazione da MobaXterm e PuTTY
+### 20. Importazione da MobaXterm e PuTTY — IN CORSO
 Import delle sessioni SSH da `MobaXterm.ini`/`.mxtsessions` (cartelle, chiavi, jump host,
 X11) e dal registro di PuTTY (tunnel compresi), con il dialogo dell'import selettivo; avviso
 per le chiavi `.ppk` e per i tipi di sessione non ancora supportati.
@@ -132,6 +132,17 @@ per le chiavi `.ppk` e per i tipi di sessione non ancora supportati.
 la barriera d'ingresso più alta per gli utenti Windows.
 
 **Sforzo:** S/M.
+
+Stato: PuTTY fatto (Archivio › Altri client › Importa da PuTTY), dal registro di questo
+computer o da un file `.reg` esportato con regedit (UTF-16 o ANSI, anche su Linux). Host,
+`utente@host`, porta, chiave, comando remoto, port forwarding `L`/`R`/`D` con indirizzo di
+ascolto, proxy SSH (anche tramite il nome di un'altra sessione) come jump host; host già presenti
+aggiornati, saltati o copiati con il dialogo dell'import selettivo, che ora è comune a tutte le
+sorgenti. Avvisi raggruppati per protocolli non SSH, sessioni senza host o utente, chiavi
+`.ppk`, X11/agent/compressione (punto 21), altri proxy, forwarding non riconosciuti. Senza chiave
+l'autenticazione è a password, chiesta alla prima connessione. Test con un `.reg` di esempio e
+lettura del registro reale. Resta MobaXterm: il formato delle sessioni non è documentato e serve
+un file di esempio per non scrivere il parser a memoria.
 
 ### 21. Opzioni SSH avanzate per connessione
 Compressione, agent forwarding, X11 forwarding (`-X`/`-Y`, `DISPLAY` verso un X server

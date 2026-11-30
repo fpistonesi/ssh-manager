@@ -4,6 +4,7 @@
 // OpenSSH does; its path comes from SSHMANAGER_EXE (set by CMake).
 
 #include "askpass.h"
+#include "foreignimport.h"
 #include "sessionlog.h"
 #include "totp.h"
 
@@ -31,6 +32,9 @@ private slots:
     void helperAnswers();
     void logFilter_data();
     void logFilter();
+    void puttyRegFile();
+    void puttyUnescape();
+    void puttyRegistrySmoke();
 
 private:
     QString runHelper(const QString &askpassFile, const QString &prompt, int *exitCode = nullptr);
@@ -269,6 +273,128 @@ void CoreTest::logFilter()
     QFETCH(QString, input);
     QFETCH(QString, expected);
     QCOMPARE(SessionLog::filterForTest(input), expected);
+}
+
+void CoreTest::puttyUnescape()
+{
+    QCOMPARE(foreignimport::unescapePuttyName(QStringLiteral("My%20server")),
+             QStringLiteral("My server"));
+    QCOMPARE(foreignimport::unescapePuttyName(QStringLiteral("a%5Cb%25c")), QStringLiteral("a\\b%c"));
+    QCOMPARE(foreignimport::unescapePuttyName(QStringLiteral("end%2")), QStringLiteral("end%2"));
+}
+
+// A regedit export (UTF-16 with BOM, CRLF), as made on another computer.
+void CoreTest::puttyRegFile()
+{
+    const QString text = QStringLiteral(
+        "Windows Registry Editor Version 5.00\r\n\r\n"
+        "[HKEY_CURRENT_USER\\Software\\SimonTatham\\PuTTY\\Sessions]\r\n\r\n"
+        "[HKEY_CURRENT_USER\\Software\\SimonTatham\\PuTTY\\Sessions\\Default%20Settings]\r\n"
+        "\"HostName\"=\"\"\r\n\r\n"
+        "[HKEY_CURRENT_USER\\Software\\SimonTatham\\PuTTY\\Sessions\\Web%20server]\r\n"
+        "\"HostName\"=\"deploy@web.example.com\"\r\n"
+        "\"PortNumber\"=dword:00000822\r\n"
+        "\"Protocol\"=\"ssh\"\r\n"
+        "\"PublicKeyFile\"=\"C:\\\\Keys\\\\web.ppk\"\r\n"
+        "\"PortForwardings\"=\"L8080=localhost:80,4L127.0.0.1:5433=db:5432,R2222=localhost:22,D1080,Xbad\"\r\n"
+        "\"X11Forward\"=dword:00000001\r\n"
+        "\"Colour0\"=hex:01,02,\\\r\n  03,04\r\n\r\n"
+        "[HKEY_CURRENT_USER\\Software\\SimonTatham\\PuTTY\\Sessions\\bastion]\r\n"
+        "\"HostName\"=\"bastion.example.com\"\r\n"
+        "\"UserName\"=\"ops\"\r\n"
+        "\"PortNumber\"=dword:00000016\r\n"
+        "\"Protocol\"=\"ssh\"\r\n\r\n"
+        "[HKEY_CURRENT_USER\\Software\\SimonTatham\\PuTTY\\Sessions\\internal]\r\n"
+        "\"HostName\"=\"10.0.0.5\"\r\n"
+        "\"UserName\"=\"root\"\r\n"
+        "\"Protocol\"=\"ssh\"\r\n"
+        "\"ProxyMethod\"=dword:00000006\r\n"
+        "\"ProxyHost\"=\"bastion\"\r\n\r\n"
+        "[HKEY_CURRENT_USER\\Software\\SimonTatham\\PuTTY\\Sessions\\switch]\r\n"
+        "\"HostName\"=\"192.168.1.2\"\r\n"
+        "\"Protocol\"=\"telnet\"\r\n");
+    QByteArray data("\xFF\xFE", 2);
+    data.append(reinterpret_cast<const char *>(text.utf16()), text.size() * 2);
+
+    QString error;
+    const QVector<foreignimport::PuttySession> sessions = foreignimport::parsePuttyRegFile(data, &error);
+    QCOMPARE(sessions.size(), 5);
+    QCOMPARE(sessions.at(1).name, QStringLiteral("Web server"));
+    QCOMPARE(sessions.at(1).values.value(QStringLiteral("PortNumber")).toInt(), 0x822);
+    QCOMPARE(sessions.at(1).values.value(QStringLiteral("PublicKeyFile")).toString(),
+             QStringLiteral("C:\\Keys\\web.ppk"));
+
+    // "bastion" is already saved: it keeps its id.
+    ConnectionStore current;
+    Node existing;
+    existing.kind = Node::Kind::Host;
+    existing.id = existing.conn.id = QStringLiteral("existing-bastion");
+    existing.conn.host = QStringLiteral("bastion.example.com");
+    existing.conn.user = QStringLiteral("ops");
+    existing.conn.port = 22;
+    current.root.children.append(existing);
+
+    QStringList warnings;
+    const ConnectionStore store = foreignimport::fromPutty(sessions, current, &warnings);
+    QCOMPARE(store.root.children.size(), 3); // Default Settings and telnet skipped
+
+    const Connection &web = store.root.children.at(0).conn;
+    QCOMPARE(web.name, QStringLiteral("Web server"));
+    QCOMPARE(web.host, QStringLiteral("web.example.com"));
+    QCOMPARE(web.user, QStringLiteral("deploy"));
+    QCOMPARE(web.port, quint16(2082));
+    QCOMPARE(web.auth, AuthType::KeyFile);
+    QCOMPARE(web.tunnels.size(), 4);
+    QCOMPARE(web.tunnels.at(0).type, TunnelType::Local);
+    QCOMPARE(web.tunnels.at(0).localPort, quint16(8080));
+    QCOMPARE(web.tunnels.at(0).remoteHost, QStringLiteral("localhost"));
+    QCOMPARE(web.tunnels.at(1).localAddress, QStringLiteral("127.0.0.1"));
+    QCOMPARE(web.tunnels.at(1).remoteHost, QStringLiteral("db"));
+    QCOMPARE(web.tunnels.at(1).remotePort, quint16(5432));
+    QCOMPARE(web.tunnels.at(2).type, TunnelType::Remote);
+    QCOMPARE(web.tunnels.at(2).remotePort, quint16(2222));
+    QCOMPARE(web.tunnels.at(2).localPort, quint16(22));
+    QCOMPARE(web.tunnels.at(3).type, TunnelType::Dynamic);
+    QCOMPARE(web.tunnels.at(3).localPort, quint16(1080));
+
+    const Connection &bastion = store.root.children.at(1).conn;
+    QCOMPARE(bastion.id, QStringLiteral("existing-bastion"));
+    QVERIFY(bastion.jumpHost);
+    QCOMPARE(bastion.auth, AuthType::Password);
+
+    const Connection &internal = store.root.children.at(2).conn;
+    QCOMPARE(internal.jumpId, QStringLiteral("existing-bastion"));
+
+    const QString all = warnings.join(QLatin1Char('\n'));
+    QVERIFY2(all.contains(QStringLiteral("telnet")) && all.contains(QStringLiteral("switch")), qPrintable(all));
+    QVERIFY2(all.contains(QStringLiteral(".ppk")), qPrintable(all));
+    QVERIFY2(all.contains(QStringLiteral("X11")), qPrintable(all));
+    QVERIFY2(all.contains(QStringLiteral("Xbad")), qPrintable(all));
+}
+
+// Read-only: the current user's PuTTY sessions, when there are any, are read
+// and converted without errors. Only counts are printed.
+void CoreTest::puttyRegistrySmoke()
+{
+#ifdef _WIN32
+    QString error;
+    const QVector<foreignimport::PuttySession> sessions = foreignimport::readPuttyRegistry(&error);
+    if (sessions.isEmpty())
+        QSKIP("no PuTTY sessions on this computer");
+    QStringList warnings;
+    const ConnectionStore store = foreignimport::fromPutty(sessions, ConnectionStore(), &warnings);
+    QVector<const Connection *> connections;
+    store.collectConnections(connections);
+    for (const Connection *connection : std::as_const(connections)) {
+        QVERIFY(!connection->host.isEmpty());
+        QVERIFY(!connection->user.isEmpty());
+        QVERIFY(connection->port > 0);
+    }
+    qInfo("PuTTY sessions: %d, connections: %d, warnings: %d", int(sessions.size()),
+          int(connections.size()), int(warnings.size()));
+#else
+    QSKIP("Windows only");
+#endif
 }
 
 QTEST_GUILESS_MAIN(CoreTest)

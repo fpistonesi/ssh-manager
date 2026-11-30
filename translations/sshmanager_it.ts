@@ -4225,6 +4225,66 @@ Include config_sshmanager</translation>
             <source>Impossibile creare la cartella %1.</source>
             <translation>Impossibile creare la cartella %1.</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Importa da PuTTY</source>
+            <translation>Importa da PuTTY</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Da dove vuoi importare le sessioni salvate di PuTTY?</source>
+            <translation>Da dove vuoi importare le sessioni salvate di PuTTY?</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Da questo computer</source>
+            <translation>Da questo computer</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Da un file .reg…</source>
+            <translation>Da un file .reg…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Il file .reg si ottiene esportando con regedit la chiave HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions su un altro computer.</source>
+            <translation>Il file .reg si ottiene esportando con regedit la chiave HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions su un altro computer.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>File di registro (*.reg);;Tutti i file (*)</source>
+            <translation>File di registro (*.reg);;Tutti i file (*)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Impossibile leggere %1.</source>
+            <translation>Impossibile leggere %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Nessuna sessione SSH da importare.</source>
+            <translation>Nessuna sessione SSH da importare.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Importa da PuTTY…</source>
+            <translation>Importa da PuTTY…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Da PuTTY</source>
+            <translation>Da PuTTY</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Crea connessioni dalle sessioni SSH salvate in PuTTY (da questo computer o da un file .reg)</source>
+            <translation>Crea connessioni dalle sessioni SSH salvate in PuTTY (da questo computer o da un file .reg)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Altri client</source>
+            <translation>Altri client</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -5150,6 +5210,64 @@ Include config_sshmanager</translation>
             <location filename="../src/sessionlog.cpp" line="0" />
             <source>[programma a schermo intero: output non registrato]</source>
             <translation>[programma a schermo intero: output non registrato]</translation>
+        </message>
+    </context>
+    <context>
+        <name>foreignimport</name>
+        <message>
+            <location filename="../src/foreignimport.cpp" line="0" />
+            <source>Nessuna sessione PuTTY salvata per questo utente.</source>
+            <translation>Nessuna sessione PuTTY salvata per questo utente.</translation>
+        </message>
+        <message>
+            <location filename="../src/foreignimport.cpp" line="0" />
+            <source>Il file non contiene sessioni PuTTY (chiave HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions).</source>
+            <translation>Il file non contiene sessioni PuTTY (chiave HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions).</translation>
+        </message>
+        <message>
+            <location filename="../src/foreignimport.cpp" line="0" />
+            <source>Protocollo %1 non supportato, sessioni non importate: %2</source>
+            <translation>Protocollo %1 non supportato, sessioni non importate: %2</translation>
+        </message>
+        <message>
+            <location filename="../src/foreignimport.cpp" line="0" />
+            <source>Senza host, non importate: %1</source>
+            <translation>Senza host, non importate: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/foreignimport.cpp" line="0" />
+            <source>Utente non indicato, impostato a %1: %2</source>
+            <translation>Utente non indicato, impostato a %1: %2</translation>
+        </message>
+        <message>
+            <location filename="../src/foreignimport.cpp" line="0" />
+            <source>Chiavi .ppk di PuTTY, che OpenSSH non legge: convertile con PuTTYgen (Conversioni › Esporta chiave OpenSSH) e aggiorna la connessione: %1</source>
+            <translation>Chiavi .ppk di PuTTY, che OpenSSH non legge: convertile con PuTTYgen (Conversioni › Esporta chiave OpenSSH) e aggiorna la connessione: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/foreignimport.cpp" line="0" />
+            <source>X11 forwarding non ancora supportato: %1</source>
+            <translation>X11 forwarding non ancora supportato: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/foreignimport.cpp" line="0" />
+            <source>Inoltro dell'agent non ancora supportato: %1</source>
+            <translation>Inoltro dell'agent non ancora supportato: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/foreignimport.cpp" line="0" />
+            <source>Compressione non ancora supportata: %1</source>
+            <translation>Compressione non ancora supportata: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/foreignimport.cpp" line="0" />
+            <source>Proxy diverso da SSH non supportato: %1</source>
+            <translation>Proxy diverso da SSH non supportato: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/foreignimport.cpp" line="0" />
+            <source>Port forwarding non riconosciuti: %1</source>
+            <translation>Port forwarding non riconosciuti: %1</translation>
         </message>
     </context>
 </TS>

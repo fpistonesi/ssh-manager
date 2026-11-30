@@ -43,6 +43,8 @@ commands, snippets and host health checks.
   - import and export of `~/.ssh/config` (`Host *`, wildcards, `Include`, `ProxyJump` and forwards);
   - key generation with `ssh-keygen` (ed25519 or RSA 4096);
   - an `ssh-copy-id`-style "copy public key to host".
+- Import of PuTTY saved sessions, from this computer's registry or from a `.reg` export
+  (port forwardings and SSH proxies included).
 
 **Sessions and terminal**
 - Tabbed or MDI view, with dockable panels whose layout is saved.

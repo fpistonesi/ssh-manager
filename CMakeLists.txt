@@ -59,6 +59,8 @@ add_executable(sshmanager
   src/icons.h
   src/openssh.cpp
   src/openssh.h
+  src/foreignimport.cpp
+  src/foreignimport.h
   src/archivetransfer.cpp
   src/archivetransfer.h
   src/externaltools.cpp
@@ -145,6 +147,8 @@ if(SSHMANAGER_BUILD_TESTS)
     src/askpass.cpp
     src/totp.cpp
     src/sessionlog.cpp
+    src/foreignimport.cpp
+    src/model.cpp
     src/crypto.cpp
     src/paths.cpp
   )

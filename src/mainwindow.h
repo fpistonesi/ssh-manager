@@ -77,6 +77,10 @@ private:
     void importArchive();
     void backupArchive();
     void importSshConfig();
+    void importPutty();
+    // Selection dialog, merge and summary shared by every import source.
+    void importConnections(const QString &title, const ConnectionStore &imported,
+                           const QStringList &warnings);
     void exportSshConfig();
     void generateKey(const QString &id);
     // `publicKeyPath` empty: ask which key. Returns true when the key is on
@@ -245,6 +249,7 @@ private:
     QAction *importAction_ = nullptr;
     QAction *backupAction_ = nullptr;
     QAction *importSshConfigAction_ = nullptr;
+    QAction *importPuttyAction_ = nullptr;
     QAction *exportSshConfigAction_ = nullptr;
     QAction *generateKeyAction_ = nullptr;
     QAction *copyKeyAction_ = nullptr;

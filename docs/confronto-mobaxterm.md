@@ -17,7 +17,7 @@ Legenda: ✅ presente · 🟡 parziale · ❌ assente.
 |---|---|---|---|
 | Sessioni SSH | ✅ | ✅ OpenSSH di sistema, jump host ricorsivi | Pari; i jump host di SSHManager sono più flessibili |
 | Archivio credenziali | ✅ master password | ✅ vault AES-256-GCM, chiavi private nel vault, blocco automatico | SSHManager è avanti |
-| Importazione sessioni | ✅ da PuTTY | 🟡 solo `~/.ssh/config` | **Da fare (20)**: import da MobaXterm e PuTTY, chiave per la migrazione |
+| Importazione sessioni | ✅ da PuTTY | 🟡 `~/.ssh/config` e PuTTY (registro o `.reg`) | **In corso (20)**: manca MobaXterm |
 | Opzioni SSH per sessione | ✅ compressione, X11, agent forwarding, keepalive | ❌ opzioni fisse in `sshcommand.cpp` | **Da fare (21)** |
 | X11 forwarding | ✅ con X server integrato | ❌ (`DISPLAY` rimosso su Windows) | **Da fare (21)** il forwarding con un X server esterno; X server integrato no |
 | Agent SSH | ✅ MobAgent, carica le chiavi | 🟡 usa l'agent di sistema, niente forwarding | Forwarding in (21); caricamento delle chiavi del vault da valutare (vedi 21) |

@@ -4,6 +4,7 @@
 #include "connectiondialog.h"
 #include "crypto.h"
 #include "filetransferdialog.h"
+#include "foreignimport.h"
 #include "masterdialog.h"
 #include "paths.h"
 #include "sessionlog.h"
@@ -563,6 +564,12 @@ void MainWindow::createActions()
                                           "di OpenSSH (HostName, User, Port, IdentityFile, ProxyJump)"));
     connect(importSshConfigAction_, &QAction::triggered, this, &MainWindow::importSshConfig);
 
+    importPuttyAction_ = new QAction(tr("Importa da PuTTY…"), this);
+    importPuttyAction_->setIconText(tr("Da PuTTY"));
+    importPuttyAction_->setToolTip(tr("Crea connessioni dalle sessioni SSH salvate in PuTTY "
+                                      "(da questo computer o da un file .reg)"));
+    connect(importPuttyAction_, &QAction::triggered, this, &MainWindow::importPutty);
+
     exportSshConfigAction_ = new QAction(tr("Esporta per ~/.ssh/config…"), this);
     exportSshConfigAction_->setIconText(tr("Per OpenSSH"));
     exportSshConfigAction_->setToolTip(tr("Blocchi Host per il file di configurazione di OpenSSH, "
@@ -879,6 +886,7 @@ void MainWindow::createActions()
         {externalToolsAction_, "tools"},        {importSshConfigAction_, "file-import"},
         {exportSshConfigAction_, "file-export"}, {generateKeyAction_, "key-add"},
         {copyKeyAction_, "key-send"},           {recordAction_, "record"},
+        {importPuttyAction_, "file-import"},
         {saveOutputAction_, "save"},            {logSettingsAction_, "folder-log"},
     };
     for (const auto &entry : actionIcons) {
@@ -1151,6 +1159,7 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
                                   generateKeyAction_, copyKeyAction_},
                                  tabs)},
                       tabs),
+            makeGroup(tr("Altri client"), {makeStack({importPuttyAction_}, tabs)}, tabs),
             makeGroup(tr("Sicurezza"),
                       {makeButton(lockAction_, tabs),
                        makeStackOf({makeSmallButton(unlockAction_, tabs),
@@ -3700,8 +3709,70 @@ void MainWindow::importSshConfig()
         return;
     }
 
+    importConnections(tr("Importa da OpenSSH"), imported, warnings);
+}
+
+void MainWindow::importPutty()
+{
+    if (locked_ || !vault_.isUnlocked())
+        return;
+    const QString title = tr("Importa da PuTTY");
+    QVector<foreignimport::PuttySession> sessions;
+    QString error;
+
+    bool fromFile = true;
+#ifdef _WIN32
+    QMessageBox source(QMessageBox::Question, title,
+                       tr("Da dove vuoi importare le sessioni salvate di PuTTY?"),
+                       QMessageBox::Cancel, this);
+    QPushButton *registry = source.addButton(tr("Da questo computer"), QMessageBox::AcceptRole);
+    QPushButton *file = source.addButton(tr("Da un file .reg…"), QMessageBox::ActionRole);
+    source.setInformativeText(tr("Il file .reg si ottiene esportando con regedit la chiave "
+                                 "HKEY_CURRENT_USER\\Software\\SimonTatham\\PuTTY\\Sessions su "
+                                 "un altro computer."));
+    source.exec();
+    if (source.clickedButton() == registry) {
+        fromFile = false;
+        sessions = foreignimport::readPuttyRegistry(&error);
+    } else if (source.clickedButton() != file) {
+        return;
+    }
+#endif
+    if (fromFile) {
+        const QString path = QFileDialog::getOpenFileName(
+            this, title, QDir::homePath(), tr("File di registro (*.reg);;Tutti i file (*)"));
+        if (path.isEmpty())
+            return;
+        QFile in(path);
+        if (!in.open(QIODevice::ReadOnly) || in.size() > 16 * 1024 * 1024) {
+            QMessageBox::warning(this, title, tr("Impossibile leggere %1.")
+                                                  .arg(QDir::toNativeSeparators(path)));
+            return;
+        }
+        sessions = foreignimport::parsePuttyRegFile(in.readAll(), &error);
+    }
+    if (sessions.isEmpty()) {
+        QMessageBox::information(this, title, error);
+        return;
+    }
+
+    QStringList warnings;
+    ConnectionStore imported = foreignimport::fromPutty(sessions, store_, &warnings);
+    if (imported.root.children.isEmpty()) {
+        QString message = tr("Nessuna sessione SSH da importare.");
+        if (!warnings.isEmpty())
+            message += QStringLiteral("\n\n• ") + warnings.join(QStringLiteral("\n• "));
+        QMessageBox::information(this, title, message);
+        return;
+    }
+    importConnections(title, imported, warnings);
+}
+
+void MainWindow::importConnections(const QString &title, const ConnectionStore &imported,
+                                   const QStringList &warnings)
+{
     ImportSelectionDialog selection(store_, imported, false, this);
-    selection.setWindowTitle(tr("Importa da OpenSSH"));
+    selection.setWindowTitle(title);
     if (selection.exec() != QDialog::Accepted)
         return;
     const archivetransfer::MergeResult result =
@@ -3727,7 +3798,7 @@ void MainWindow::importSshConfig()
     if (!warnings.isEmpty())
         message += QStringLiteral("\n\n") + tr("Da controllare:") + QStringLiteral("\n• ")
                    + warnings.join(QStringLiteral("\n• "));
-    QMessageBox::information(this, tr("Importa da OpenSSH"), message);
+    QMessageBox::information(this, title, message);
 }
 
 void MainWindow::exportSshConfig()
@@ -4428,6 +4499,7 @@ void MainWindow::showQuickPalette()
         gridAction_, cascadeAction_, maximizeSessionAction_, restoreSessionAction_,
         previousSessionAction_, nextSessionAction_, externalToolsAction_,
         importSshConfigAction_, exportSshConfigAction_, generateKeyAction_, copyKeyAction_,
+        importPuttyAction_, recordAction_, saveOutputAction_, logSettingsAction_,
         aboutAction_,
     };
     for (QAction *action : actions) {
