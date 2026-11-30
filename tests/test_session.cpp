@@ -4,6 +4,7 @@
 // Settings go to an .ini file in a temporary folder, so the user's SSH
 // Manager settings are never touched.
 
+#include "detachedwindow.h"
 #include "filetransferdialog.h"
 #include "localshells.h"
 #include "sessionlog.h"
@@ -11,6 +12,8 @@
 #include "sshcommand.h"
 
 #include <QLabel>
+#include <QMdiArea>
+#include <QMdiSubWindow>
 #include <QMessageBox>
 #include <QProcess>
 #include <QToolButton>
@@ -41,6 +44,7 @@ private slots:
     void filesPanelAgainstServer();
     void tmuxAgainstServer();
     void followAgainstServer();
+    void detachAndReattach();
     void reconnectCountdown();
     void networkDropAgainstServer();
 
@@ -611,6 +615,94 @@ void SessionTest::followAgainstServer()
     }
     connection.clearSensitive();
 #endif
+}
+
+// Detach and reattach, as MainWindow does them: the same shell process keeps
+// running and answering; closing the detached window ends the session.
+void SessionTest::detachAndReattach()
+{
+    Connection connection;
+    connection.id = QStringLiteral("detach");
+    connection.name = QStringLiteral("detach");
+    connection.local = true;
+    SshPlan plan;
+    plan.valid = true;
+#ifdef _WIN32
+    plan.program = qEnvironmentVariable("COMSPEC", QStringLiteral("cmd.exe"));
+    plan.args = {QStringLiteral("/k"), QStringLiteral("echo ready")};
+#else
+    plan.program = QStringLiteral("/bin/sh");
+    plan.args = {QStringLiteral("-i")};
+#endif
+
+    QMdiArea area;
+    area.resize(900, 500);
+    area.show();
+    auto *session = new SessionView(connection, plan);
+    QMdiSubWindow *sub = area.addSubWindow(session);
+    sub->setAttribute(Qt::WA_DeleteOnClose);
+    sub->show();
+    session->start();
+    QPointer<SessionView> guard(session);
+
+    const QString screen = dir_.filePath(QStringLiteral("detach.txt"));
+    const auto shows = [&](const QString &text) {
+        return waitFor([&] {
+            QString ignored;
+            return guard && guard->saveOutput(screen, &ignored)
+                   && readAll(screen).contains(text);
+        });
+    };
+    // The shell prints "<marker>-ok", which the typed line does not contain:
+    // only a living shell can produce it.
+    const auto echo = [&](const QString &marker) {
+#ifdef _WIN32
+        guard->sendText(QStringLiteral("echo ") + marker + QStringLiteral("-%COMSPEC:~0,0%ok\r"));
+#else
+        guard->sendText(QStringLiteral("echo ") + marker + QStringLiteral("-$(printf ok)\r"));
+#endif
+        return shows(marker + QStringLiteral("-ok"));
+    };
+    QVERIFY(waitFor([&] { return session->terminal()->getShellPID() > 0; }));
+    const int pid = session->terminal()->getShellPID();
+    QVERIFY(echo(QStringLiteral("before-move")));
+
+    // Detach.
+    sub->setWidget(nullptr);
+    sub->close();
+    auto *window = new DetachedWindow(session);
+    window->resize(700, 400);
+    window->show();
+    QTest::qWait(300);
+    QVERIFY(guard);
+    QVERIFY(session->isDetached());
+    QCOMPARE(window->session(), session);
+    QVERIFY(area.subWindowList().isEmpty());
+    QCOMPARE(session->terminal()->getShellPID(), pid);
+    QVERIFY2(echo(QStringLiteral("after-detach")), "the detached terminal does not answer");
+
+    // Reattach.
+    QCOMPARE(window->takeSession(), session);
+    window->hide();
+    window->deleteLater();
+    QTest::qWait(300);
+    QVERIFY(guard);
+    QVERIFY(!session->isDetached());
+    sub = area.addSubWindow(session);
+    sub->setAttribute(Qt::WA_DeleteOnClose);
+    sub->show();
+    session->show();
+    QCOMPARE(session->terminal()->getShellPID(), pid);
+    QVERIFY2(echo(QStringLiteral("after-reattach")), "the reattached terminal does not answer");
+
+    // Detach again; closing the window ends the session.
+    sub->setWidget(nullptr);
+    sub->close();
+    window = new DetachedWindow(session);
+    window->show();
+    QTest::qWait(200);
+    window->close();
+    QVERIFY(waitFor([&] { return guard.isNull(); }, 5000));
 }
 
 // The end bar's countdown: cancel stops it, otherwise Reconnect is requested

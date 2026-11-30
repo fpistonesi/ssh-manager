@@ -3,6 +3,7 @@
 #include "commandpalette.h"
 #include "connectiondialog.h"
 #include "crypto.h"
+#include "detachedwindow.h"
 #include "filetransferdialog.h"
 #include "foreignimport.h"
 #include "localshells.h"
@@ -280,18 +281,13 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 
     qApp->installEventFilter(this);
 
-    connect(mdi_, &QMdiArea::subWindowActivated, this, [this](QMdiSubWindow *) {
-        const SessionView *current = activeSession();
-        for (SessionView *session : std::as_const(sessions_))
-            session->setActive(session == current);
-        updateSessionAction();
-        highlightActiveSession();
-        rebuildHistoryList();
-        updateFilesPanel();
-        if (!locked_) {
-            if (SessionView *session = activeSession())
-                session->terminal()->setFocus();
-        }
+    connect(mdi_, &QMdiArea::subWindowActivated, this,
+            [this](QMdiSubWindow *) { refreshActiveSession(true); });
+    // Between the main window and detached sessions: no focus change here,
+    // the user may have clicked the tree or a panel.
+    connect(qApp, &QGuiApplication::focusWindowChanged, this, [this](QWindow *window) {
+        if (window)
+            refreshActiveSession(false);
     });
 
     rebuildTree();
@@ -483,6 +479,11 @@ MainWindow::~MainWindow()
     sessionRecordFrozen_ = true; // also when the system ends the app without closeEvent
     // Sessions first, while the window is intact: their "destroyed" handlers
     // update the lists and close the Files panels.
+    const QList<SessionView *> sessions = sessions_;
+    for (SessionView *session : sessions) {
+        if (DetachedWindow *window = detachedWindowOf(session))
+            delete window; // top-level: nothing else would delete it
+    }
     const auto windows = mdi_->subWindowList();
     for (QMdiSubWindow *sub : windows)
         delete sub;
@@ -725,15 +726,28 @@ void MainWindow::createActions()
     closeSessionAction_ = new QAction(tr("Chiudi sessione"), this);
     closeSessionAction_->setShortcut(QKeySequence(QStringLiteral("Ctrl+W")));
     connect(closeSessionAction_, &QAction::triggered, this, [this] {
-        if (QMdiSubWindow *sub = mdi_->activeSubWindow())
+        if (SessionView *session = activeSession())
+            closeSessionWindow(session);
+        else if (QMdiSubWindow *sub = mdi_->activeSubWindow())
             sub->close();
     });
 
     closeAllAction_ = new QAction(tr("Chiudi tutte le sessioni"), this);
-    connect(closeAllAction_, &QAction::triggered, this, [this] {
-        const auto windows = mdi_->subWindowList();
-        for (QMdiSubWindow *sub : windows)
-            sub->close();
+    connect(closeAllAction_, &QAction::triggered, this, &MainWindow::closeAllSessionWindows);
+
+    detachAction_ = new QAction(tr("Stacca in una finestra separata"), this);
+    detachAction_->setIconText(tr("Stacca"));
+    detachAction_->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+D")));
+    detachAction_->setToolTip(
+        tr("Sposta la sessione attiva in una finestra a sé, ad esempio su un altro monitor, senza "
+           "riavviarla; di nuovo per riagganciarla (Ctrl+Shift+D)"));
+    connect(detachAction_, &QAction::triggered, this, [this] {
+        if (SessionView *session = activeSession()) {
+            if (session->isDetached())
+                reattachSession(session);
+            else
+                detachSession(session);
+        }
     });
 
     tileAction_ = new QAction(tr("Disposizione automatica"), this);
@@ -940,7 +954,7 @@ void MainWindow::createActions()
         {favoriteAction_, "star"},              {favoritesOnlyAction_, "star"},
         {closeSessionAction_, "close"},         {closeAllAction_, "close-all"},
         {maximizeSessionAction_, "maximize"},   {restoreSessionAction_, "restore"},
-        {fullScreenAction_, "fullscreen"},
+        {fullScreenAction_, "fullscreen"},      {detachAction_, "detach"},
         {previousSessionAction_, "previous"},   {nextSessionAction_, "next"},
         {externalToolsAction_, "tools"},        {importSshConfigAction_, "file-import"},
         {exportSshConfigAction_, "file-export"}, {generateKeyAction_, "key-add"},
@@ -973,7 +987,7 @@ void MainWindow::createActions()
         tileAction_,             tileVerticalAction_,
         tileHorizontalAction_,   gridAction_,           cascadeAction_,
         tabbedViewAction_,       maximizeSessionAction_,  restoreSessionAction_, previousSessionAction_,
-        nextSessionAction_,      fullScreenAction_,
+        nextSessionAction_,      fullScreenAction_,     detachAction_,
     };
     for (QAction *action : globalActions)
         addAction(action);
@@ -1207,7 +1221,8 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
             makeGroup(tr("Aspetto"), {themeButton_, languageButton_}, tabs),
             makeGroup(tr("Finestra attiva"),
                       {makeButton(fullScreenAction_, tabs),
-                       makeStack({maximizeSessionAction_, restoreSessionAction_}, tabs)},
+                       makeStack({detachAction_, maximizeSessionAction_, restoreSessionAction_},
+                                 tabs)},
                       tabs),
             makeGroup(tr("Pannelli"),
                       {makeStack({connectionsDock_->toggleViewAction(),
@@ -1753,13 +1768,7 @@ void MainWindow::createDocks()
         if (chosen == activate) {
             activateSession(session);
         } else if (chosen == close) {
-            const auto windows = mdi_->subWindowList();
-            for (QMdiSubWindow *sub : windows) {
-                if (sub->widget() == session) {
-                    sub->close();
-                    break;
-                }
-            }
+            closeSessionWindow(session);
         }
     });
 
@@ -2635,15 +2644,8 @@ void MainWindow::handleHostKeyChanged(const QString &hostName, const QString &ne
         return;
     }
     // Replace the dead session window with a fresh connection.
-    if (guardedSession) {
-        const auto windows = mdi_->subWindowList();
-        for (QMdiSubWindow *sub : windows) {
-            if (sub->widget() == guardedSession.data()) {
-                sub->close();
-                break;
-            }
-        }
-    }
+    if (guardedSession)
+        closeSessionWindow(guardedSession.data());
     if (!locked_ && store_.findConnection(connectionId))
         openConnection(connectionId);
 }
@@ -2923,14 +2925,18 @@ void MainWindow::activateSession(SessionView *session)
 {
     if (!session)
         return;
-    const auto windows = mdi_->subWindowList();
-    for (QMdiSubWindow *sub : windows) {
-        if (sub->widget() == session) {
-            mdi_->setActiveSubWindow(sub);
-            sub->raise();
-            session->terminal()->setFocus();
-            return;
-        }
+    if (DetachedWindow *window = detachedWindowOf(session)) {
+        if (window->isMinimized())
+            window->showNormal();
+        window->raise();
+        window->activateWindow();
+        session->terminal()->setFocus();
+        return;
+    }
+    if (QMdiSubWindow *sub = subWindowOf(session)) {
+        mdi_->setActiveSubWindow(sub);
+        sub->raise();
+        session->terminal()->setFocus();
     }
 }
 
@@ -3128,16 +3134,15 @@ void MainWindow::updateSessionAttention(SessionView *session)
 {
     // The window or tab title carries a marker too: visible in tabbed view
     // and on the MDI title bars.
-    for (QMdiSubWindow *sub : mdi_->subWindowList()) {
-        if (sub->widget() != session)
-            continue;
-        QString prefix;
-        if (session->attention() == SessionView::Attention::Bell)
-            prefix = QStringLiteral("🔔 ");
-        else if (session->attention() == SessionView::Attention::Activity)
-            prefix = QStringLiteral("● ");
+    QString prefix;
+    if (session->attention() == SessionView::Attention::Bell)
+        prefix = QStringLiteral("🔔 ");
+    else if (session->attention() == SessionView::Attention::Activity)
+        prefix = QStringLiteral("● ");
+    if (QMdiSubWindow *sub = subWindowOf(session))
         sub->setWindowTitle(prefix + session->title());
-    }
+    else if (DetachedWindow *window = detachedWindowOf(session))
+        window->setTitle(prefix + session->title());
     rebuildSessionList();
 }
 
@@ -3264,11 +3269,7 @@ void MainWindow::reconnectSession(SessionView *old)
 {
     if (!sessions_.contains(old))
         return;
-    QMdiSubWindow *oldSub = nullptr;
-    for (QMdiSubWindow *sub : mdi_->subWindowList()) {
-        if (sub->widget() == old)
-            oldSub = sub;
-    }
+    QMdiSubWindow *oldSub = subWindowOf(old);
     const Connection connection = old->connection();
     const QList<SessionView *> before = sessions_;
 
@@ -3300,14 +3301,29 @@ void MainWindow::reconnectSession(SessionView *old)
     }
     // Automatic attempts keep counting; a click on Reconnect starts over.
     fresh->setReconnectAttempt(old->isAutoReconnecting() ? old->reconnectAttempt() : 0);
-    // Same place and size as the window it replaces.
-    for (QMdiSubWindow *sub : mdi_->subWindowList()) {
-        if (sub->widget() == fresh && oldSub && !tabbedView_) {
-            if (oldSub->isMaximized())
-                sub->showMaximized();
-            else
-                sub->setGeometry(oldSub->geometry());
+    // A detached session comes back in the same window.
+    if (DetachedWindow *window = detachedWindowOf(old)) {
+        if (QMdiSubWindow *freshSub = subWindowOf(fresh)) {
+            freshSub->setWidget(nullptr);
+            freshSub->close();
         }
+        window->takeSession();
+        old->close(); // ends ssh and deletes the temporary files
+        old->deleteLater();
+        window->setSession(fresh);
+        updateSessionAttention(fresh);
+        if (window->isActiveWindow())
+            fresh->terminal()->setFocus();
+        rebuildSessionList();
+        updateSessionAction();
+        return;
+    }
+    // Same place and size as the window it replaces.
+    if (QMdiSubWindow *sub = subWindowOf(fresh); sub && oldSub && !tabbedView_) {
+        if (oldSub->isMaximized())
+            sub->showMaximized();
+        else
+            sub->setGeometry(oldSub->geometry());
     }
     if (oldSub)
         oldSub->close();
@@ -3720,9 +3736,7 @@ void MainWindow::lockVault()
 
     // The sessions closed by the lock are offered again after the unlock.
     sessionRecordFrozen_ = true;
-    const auto windows = mdi_->subWindowList();
-    for (QMdiSubWindow *sub : windows)
-        sub->close();
+    closeAllSessionWindows();
     closeFilePanels(true);
 
     store_.clearSensitive();
@@ -4742,8 +4756,13 @@ void MainWindow::updateSessionAction()
     saveOutputAction_->setEnabled(session != nullptr);
     closeSessionAction_->setEnabled(session != nullptr);
     // Window geometry commands make no sense when every session is a tab.
-    maximizeSessionAction_->setEnabled(session != nullptr && !tabbedView_ && !fullScreen_);
-    restoreSessionAction_->setEnabled(session != nullptr && !tabbedView_ && !fullScreen_);
+    const bool inArea = session != nullptr && !session->isDetached();
+    maximizeSessionAction_->setEnabled(inArea && !tabbedView_ && !fullScreen_);
+    restoreSessionAction_->setEnabled(inArea && !tabbedView_ && !fullScreen_);
+    detachAction_->setEnabled(session != nullptr);
+    detachAction_->setText(session && session->isDetached() ? tr("Riaggancia alla finestra principale")
+                                                            : tr("Stacca in una finestra separata"));
+    detachAction_->setIconText(session && session->isDetached() ? tr("Riaggancia") : tr("Stacca"));
     // Always possible to leave; entering needs a session.
     fullScreenAction_->setEnabled(fullScreen_ || session != nullptr);
     nextSessionAction_->setEnabled(sessions_.size() > 1);
@@ -4773,6 +4792,11 @@ SessionView *MainWindow::activeSession() const
 {
     if (!mdi_)
         return nullptr;
+    // A detached session is the active one while its window is.
+    if (auto *window = qobject_cast<DetachedWindow *>(QApplication::activeWindow())) {
+        if (SessionView *session = window->session(); session && sessions_.contains(session))
+            return session;
+    }
     QMdiSubWindow *sub = mdi_->activeSubWindow();
     return sub ? qobject_cast<SessionView *>(sub->widget()) : nullptr;
 }
@@ -4873,11 +4897,8 @@ void MainWindow::killTmuxSession(SessionView *session)
                                  8000);
     });
     run->start();
-    // The window only detached: close it now.
-    for (QMdiSubWindow *sub : mdi_->subWindowList()) {
-        if (sub->widget() == session)
-            sub->close();
-    }
+    // The window only detached from tmux: close it now.
+    closeSessionWindow(session);
 }
 
 void MainWindow::openConnection(const QString &id, const QString &tmuxSession)
@@ -5450,6 +5471,139 @@ void MainWindow::checkX11Server()
 #endif
 }
 
+QMdiSubWindow *MainWindow::addSessionSubWindow(SessionView *session)
+{
+    QMdiSubWindow *sub = mdi_->addSubWindow(session);
+    sub->setAttribute(Qt::WA_DeleteOnClose);
+    sub->setWindowTitle(session->title());
+    sub->setWindowIcon(style()->standardIcon(QStyle::SP_ComputerIcon));
+    if (tabbedView_) {
+        // showMaximized() on a hidden subwindow sets the state but keeps the
+        // initial size: show it first, then maximize again once the tab
+        // and the area layout have settled.
+        sub->setGeometry(mdi_->viewport()->rect());
+        sub->show();
+        sub->showMaximized();
+        QTimer::singleShot(0, sub, [this, sub] {
+            if (tabbedView_)
+                sub->showMaximized();
+        });
+    } else {
+        sub->resize(940, 580);
+        sub->show();
+    }
+    session->show();
+    return sub;
+}
+
+QMdiSubWindow *MainWindow::subWindowOf(const SessionView *session) const
+{
+    for (QMdiSubWindow *sub : mdi_->subWindowList()) {
+        if (sub->widget() == session)
+            return sub;
+    }
+    return nullptr;
+}
+
+DetachedWindow *MainWindow::detachedWindowOf(const SessionView *session) const
+{
+    return session && session->isDetached() ? qobject_cast<DetachedWindow *>(session->window())
+                                            : nullptr;
+}
+
+void MainWindow::closeSessionWindow(SessionView *session)
+{
+    if (!session)
+        return;
+    if (DetachedWindow *window = detachedWindowOf(session))
+        window->close();
+    else if (QMdiSubWindow *sub = subWindowOf(session))
+        sub->close();
+}
+
+void MainWindow::closeAllSessionWindows()
+{
+    const QList<SessionView *> sessions = sessions_;
+    for (SessionView *session : sessions)
+        closeSessionWindow(session);
+    // Anything left in the area (not a session).
+    const auto windows = mdi_->subWindowList();
+    for (QMdiSubWindow *sub : windows)
+        sub->close();
+}
+
+// The session moves into its own window: same terminal, same ssh process.
+void MainWindow::detachSession(SessionView *session)
+{
+    if (!session || session->isDetached() || locked_)
+        return;
+    QMdiSubWindow *sub = subWindowOf(session);
+    if (!sub)
+        return;
+    if (fullScreen_)
+        setFullScreenSession(false);
+    // setWidget(nullptr) gives the session back without closing it; the
+    // empty subwindow then goes away.
+    sub->setWidget(nullptr);
+    sub->close();
+
+    auto *window = new DetachedWindow(session);
+    window->setWindowIcon(windowIcon());
+    // The main window's shortcuts work there too (close, broadcast, palette...).
+    window->addActions({closeSessionAction_, broadcastAction_, includeAction_, quickAction_,
+                        terminalAction_, recordAction_, saveOutputAction_, transferAction_,
+                        detachAction_});
+    connect(window, &DetachedWindow::activated, this, [this] { refreshActiveSession(false); });
+    window->restoreGeometryForConnection();
+    window->show();
+    window->raise();
+    window->activateWindow();
+    session->terminal()->setFocus();
+    rebuildSessionList();
+    updateSessionAction();
+}
+
+// Back into the main window's area, as a window or a tab.
+void MainWindow::reattachSession(SessionView *session)
+{
+    DetachedWindow *window = detachedWindowOf(session);
+    if (!window)
+        return;
+    window->saveGeometryForConnection();
+    window->takeSession();
+    window->hide();
+    window->deleteLater();
+    QMdiSubWindow *sub = addSessionSubWindow(session);
+    updateSessionAttention(session); // title with the activity marker
+    activateWindow();
+    raise();
+    mdi_->setActiveSubWindow(sub);
+    session->terminal()->setFocus();
+    rebuildSessionList();
+    updateSessionAction();
+}
+
+// The active session changed (MDI window, detached window, focus between
+// windows): markers, actions, history and Files panel follow.
+void MainWindow::refreshActiveSession(bool focusTerminal)
+{
+    const SessionView *current = activeSession();
+    for (SessionView *session : std::as_const(sessions_)) {
+        // A detached window on screen is in sight even when not focused.
+        const DetachedWindow *window = detachedWindowOf(session);
+        session->setActive(session == current
+                           || (window && window->isVisible() && !window->isMinimized()));
+    }
+    updateSessionAction();
+    highlightActiveSession();
+    rebuildHistoryList();
+    updateFilesPanel();
+    if (focusTerminal && !locked_) {
+        if (SessionView *session = activeSession())
+            session->terminal()->setFocus();
+    }
+}
+
 void MainWindow::startSession(const Connection &connection, const SshPlan &plan)
 {
     if (!connection.local && connection.ssh.x11 != SshOptions::X11::Off)
@@ -5506,26 +5660,14 @@ void MainWindow::startSession(const Connection &connection, const SshPlan &plan)
         updateStatus();
         updateSessionAction();
     });
+    connect(session, &SessionView::detachToggleRequested, this, [this](SessionView *from) {
+        if (from->isDetached())
+            reattachSession(from);
+        else
+            detachSession(from);
+    });
 
-    QMdiSubWindow *sub = mdi_->addSubWindow(session);
-    sub->setAttribute(Qt::WA_DeleteOnClose);
-    sub->setWindowTitle(session->title());
-    sub->setWindowIcon(style()->standardIcon(QStyle::SP_ComputerIcon));
-    if (tabbedView_) {
-        // showMaximized() on a hidden subwindow sets the state but keeps the
-        // initial size: show it first, then maximize again once the tab
-        // and the area layout have settled.
-        sub->setGeometry(mdi_->viewport()->rect());
-        sub->show();
-        sub->showMaximized();
-        QTimer::singleShot(0, sub, [this, sub] {
-            if (tabbedView_)
-                sub->showMaximized();
-        });
-    } else {
-        sub->resize(940, 580);
-        sub->show();
-    }
+    addSessionSubWindow(session);
 
     sessions_.append(session);
     session->setBroadcastActive(broadcastAction_->isChecked());
@@ -5856,9 +5998,7 @@ void MainWindow::closeEvent(QCloseEvent *event)
 
     // Quitting: the open sessions stay recorded for the next start.
     sessionRecordFrozen_ = true;
-    const auto windows = mdi_->subWindowList();
-    for (QMdiSubWindow *sub : windows)
-        sub->close();
+    closeAllSessionWindows();
 
     store_.clearSensitive();
     vault_.lock();

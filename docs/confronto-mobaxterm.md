@@ -28,7 +28,7 @@ Legenda: ✅ presente · 🟡 parziale · ❌ assente.
 | MultiExec (input a più sessioni) | ✅ | ✅ trasmissione `Ctrl+Shift+B` | Pari |
 | Esecuzione batch con esito per host | ❌ | ✅ | SSHManager è avanti |
 | Terminale diviso (2/4 riquadri) | ✅ | ❌ (solo MDI/schede) | **Da fare**, ampliando (14) |
-| Schede staccabili, schermo intero | ✅ | 🟡 schermo intero (F11) | Schermo intero fatto; staccabili in roadmap (14) |
+| Schede staccabili, schermo intero | ✅ | ✅ stacca/riaggancia (Ctrl+Shift+D), schermo intero (F11) | Fatto (14) |
 | Tunnel grafici (MobaSSHTunnel) | ✅ con avvio automatico | ✅ `-L/-R/-D`, servizi con riavvio, tray e avvio all'apertura | Fatto (7) |
 | Macro | ✅ registrazione dei tasti | 🟡 snippet con variabili (anche nella palette), comando all'avvio | Niente registrazione dei tasti |
 | Registrazione delle sessioni | ✅ log automatico su file | ✅ log in testo con data e ora, regole per tag, conservazione, "Salva output" | Fatto (8); replay, cifratura e oscuramento nel punto 28 |

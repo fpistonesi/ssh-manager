@@ -4779,6 +4779,31 @@ Le sessioni aperte verranno chiuse. Prima viene salvata una copia dell'archivio 
             <source>Schermo intero: premi F11 per uscire</source>
             <translation>Schermo intero: premi F11 per uscire</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riaggancia alla finestra principale</source>
+            <translation>Riaggancia alla finestra principale</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Stacca in una finestra separata</source>
+            <translation>Stacca in una finestra separata</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Stacca</source>
+            <translation>Stacca</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riaggancia</source>
+            <translation>Riaggancia</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Sposta la sessione attiva in una finestra a sé, ad esempio su un altro monitor, senza riavviarla; di nuovo per riagganciarla (Ctrl+Shift+D)</source>
+            <translation>Sposta la sessione attiva in una finestra a sé, ad esempio su un altro monitor, senza riavviarla; di nuovo per riagganciarla (Ctrl+Shift+D)</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -5263,6 +5288,16 @@ Le sessioni aperte verranno chiuse. Prima viene salvata una copia dell'archivio 
             <location filename="../src/sessionview.cpp" line="0" />
             <source>riconnessione automatica tra %1 s (tentativo %2 di %3)</source>
             <translation>riconnessione automatica tra %1 s (tentativo %2 di %3)</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Riaggancia alla finestra principale</source>
+            <translation>Riaggancia alla finestra principale</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Stacca in una finestra separata</source>
+            <translation>Stacca in una finestra separata</translation>
         </message>
     </context>
     <context>

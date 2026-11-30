@@ -4779,6 +4779,31 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <source>Schermo intero: premi F11 per uscire</source>
             <translation>Full screen: press F11 to leave</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riaggancia alla finestra principale</source>
+            <translation>Reattach to the main window</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Stacca in una finestra separata</source>
+            <translation>Detach into a separate window</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Stacca</source>
+            <translation>Detach</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riaggancia</source>
+            <translation>Reattach</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Sposta la sessione attiva in una finestra a sé, ad esempio su un altro monitor, senza riavviarla; di nuovo per riagganciarla (Ctrl+Shift+D)</source>
+            <translation>Move the active session into a window of its own, for example on another monitor, without restarting it; again to reattach it (Ctrl+Shift+D)</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -5263,6 +5288,16 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <location filename="../src/sessionview.cpp" line="0" />
             <source>riconnessione automatica tra %1 s (tentativo %2 di %3)</source>
             <translation>reconnecting automatically in %1 s (attempt %2 of %3)</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Riaggancia alla finestra principale</source>
+            <translation>Reattach to the main window</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Stacca in una finestra separata</source>
+            <translation>Detach into a separate window</translation>
         </message>
     </context>
     <context>

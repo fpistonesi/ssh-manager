@@ -404,7 +404,18 @@ l'area. All'uscita tornano pannelli, stato della finestra, posizione e stato di 
 Si esce solo con F11 (Esc resta al terminale per vim, less...); un avviso lo ricorda all'ingresso.
 Esce da solo al blocco dell'archivio, alla chiusura dell'app (il layout salvato è quello normale)
 e quando si chiude l'ultima sessione. Verificata con un programma di prova la parte MDI
-(geometrie e stati ripristinati, cornice tolta e rimessa).
+(geometrie e stati ripristinati, cornice tolta e rimessa). 2) Stacca e riaggancia, fatto:
+"Stacca in una finestra separata" (Visualizza › Finestra attiva, menu del terminale,
+Ctrl+Shift+D) sposta la sessione in una finestra di primo livello (`DetachedWindow`, con voce
+nella barra delle applicazioni) senza riavviare ssh; lo stesso comando la riaggancia come finestra
+o scheda. Posizione, dimensione e schermo sono ricordati per connessione; F11 lì mette a schermo
+intero quella finestra. Chiudere la finestra chiude la sessione, come una sottofinestra. La
+sessione staccata è quella attiva quando la sua finestra lo è: Ctrl+W, trasmissione, palette,
+registrazione e pannello File funzionano anche da lì; resta "in vista" (niente indicatore di
+attività) finché la finestra è visibile. Riconnetti la riporta nella stessa finestra; blocco e
+uscita chiudono anche le finestre staccate. Le sessioni riaperte all'avvio tornano nell'area
+principale. Test in `test_session`: stessa shell (stesso PID) che risponde da staccata e da
+riagganciata, sessione chiusa con la finestra.
 
 ### 23. Desktop remoto e VNC attraverso un tunnel
 Tipi di connessione RDP e VNC che aprono un tunnel `-L` su una porta libera e avviano

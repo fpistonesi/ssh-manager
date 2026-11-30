@@ -62,6 +62,10 @@ public:
     // does not report it (see Connection::followDirectory).
     QString remoteDirectory() const { return remoteDirectory_; }
 
+    // Shown in its own top-level window instead of the main window's area.
+    bool isDetached() const { return detached_; }
+    void setDetached(bool detached) { detached_ = detached; }
+
     // Text log of the output from now on (see SessionLog).
     bool isLogging() const;
     QString logPath() const { return logPath_; } // current or last log file
@@ -98,6 +102,8 @@ signals:
     void hostKeyChanged(SessionView *self, const QString &hostName, const QString &newFingerprint);
     void stateChanged();
     void remoteDirectoryChanged(SessionView *self, const QString &path);
+    // "Detach into a separate window" / "Reattach" from the context menu.
+    void detachToggleRequested(SessionView *self);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -141,6 +147,7 @@ private:
     QString remoteDirectory_;
     QString directoryHost_;
     bool directoryHostKnown_ = false;
+    bool detached_ = false;
     bool notifyOnSilence_ = false;
     bool sawOutput_ = false;
     bool terminating_ = false;

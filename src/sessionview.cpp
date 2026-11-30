@@ -626,6 +626,11 @@ void SessionView::showContextMenu(const QPoint &pos)
         });
     }
 
+    menu.addSeparator();
+    menu.addAction(detached_ ? tr("Riaggancia alla finestra principale")
+                             : tr("Stacca in una finestra separata"),
+                   this, [this] { emit detachToggleRequested(this); });
+
     if (!connection_.tmuxSession.isEmpty()) {
         menu.addSeparator();
         QAction *kill = menu.addAction(tr("Termina la sessione tmux sul server…"), this,

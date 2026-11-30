@@ -78,6 +78,8 @@ const QHash<QString, QString> &bodies()
          QStringLiteral(R"(<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>)")},
         {QStringLiteral("restore"),
          QStringLiteral(R"(<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>)")},
+        {QStringLiteral("detach"),
+         QStringLiteral(R"(<path d="M12 4.5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6"/><path stroke="AC" d="M11 13l9-9M14.5 4H20v5.5"/>)")},
         {QStringLiteral("fullscreen"),
          QStringLiteral(R"(<rect x="3" y="4.5" width="18" height="15" rx="2"/><path stroke="AC" d="M7 12.5V8.5h4M17 11.5v4h-4"/>)")},
         {QStringLiteral("panel-tree"),

@@ -31,6 +31,8 @@ add_executable(sshmanager
   src/totp.h
   src/sessionview.cpp
   src/sessionview.h
+  src/detachedwindow.cpp
+  src/detachedwindow.h
   src/sessionlog.cpp
   src/sessionlog.h
   src/connectiondialog.cpp
@@ -184,6 +186,7 @@ if(SSHMANAGER_BUILD_TESTS)
   # Session logging through a real SessionView and terminal.
   add_executable(test_session
     tests/test_session.cpp
+    src/detachedwindow.cpp
     src/filetransferdialog.cpp
     src/sftpclient.cpp
     src/apptheme.cpp

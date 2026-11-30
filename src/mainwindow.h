@@ -29,6 +29,7 @@ class QTimer;
 class QToolButton;
 class QTreeWidget;
 class QTreeWidgetItem;
+class DetachedWindow;
 class FileTransferDialog;
 class QStackedWidget;
 class SessionView;
@@ -77,6 +78,15 @@ private:
     // F11: the active session alone on the whole screen (no ribbon, docks,
     // status bar or tabs); everything comes back as it was.
     void setFullScreenSession(bool on);
+    // Sessions live in an MDI window/tab or, detached, in a DetachedWindow.
+    QMdiSubWindow *addSessionSubWindow(SessionView *session);
+    QMdiSubWindow *subWindowOf(const SessionView *session) const;
+    DetachedWindow *detachedWindowOf(const SessionView *session) const;
+    void closeSessionWindow(SessionView *session);
+    void closeAllSessionWindows();
+    void detachSession(SessionView *session);
+    void reattachSession(SessionView *session);
+    void refreshActiveSession(bool focusTerminal);
     void arrangeSessions(SessionLayout layout);
     void customizeActiveTerminal();
     void showLogSettings();
@@ -319,6 +329,7 @@ private:
     QAction *tabbedViewAction_ = nullptr;
     QAction *maximizeSessionAction_ = nullptr;
     QAction *fullScreenAction_ = nullptr;
+    QAction *detachAction_ = nullptr;
     bool fullScreen_ = false;
     QByteArray fullScreenDocks_;              // dock layout before F11
     Qt::WindowStates fullScreenWindowState_;  // maximized or not before F11
