@@ -1456,6 +1456,7 @@ void MainWindow::cycleSession(int direction)
         index = direction > 0 ? -1 : 0;
     const int next = ((index + direction) % count + count) % count;
 
+    lastDetached_ = nullptr;
     mdi_->setActiveSubWindow(windows.at(next));
     windows.at(next)->raise();
 }
@@ -2934,9 +2935,12 @@ void MainWindow::activateSession(SessionView *session)
         return;
     }
     if (QMdiSubWindow *sub = subWindowOf(session)) {
+        lastDetached_ = nullptr;
+        activateWindow();
         mdi_->setActiveSubWindow(sub);
         sub->raise();
         session->terminal()->setFocus();
+        refreshActiveSession(false);
     }
 }
 
@@ -4792,11 +4796,14 @@ SessionView *MainWindow::activeSession() const
 {
     if (!mdi_)
         return nullptr;
-    // A detached session is the active one while its window is.
+    // A detached session is the active one while its window is, and stays
+    // so for the ribbon until a session of the main area is used again.
     if (auto *window = qobject_cast<DetachedWindow *>(QApplication::activeWindow())) {
         if (SessionView *session = window->session(); session && sessions_.contains(session))
             return session;
     }
+    if (lastDetached_ && lastDetached_->isDetached() && sessions_.contains(lastDetached_.data()))
+        return lastDetached_.data();
     QMdiSubWindow *sub = mdi_->activeSubWindow();
     return sub ? qobject_cast<SessionView *>(sub->widget()) : nullptr;
 }
@@ -5553,7 +5560,11 @@ void MainWindow::detachSession(SessionView *session)
     window->addActions({closeSessionAction_, broadcastAction_, includeAction_, quickAction_,
                         terminalAction_, recordAction_, saveOutputAction_, transferAction_,
                         detachAction_});
-    connect(window, &DetachedWindow::activated, this, [this] { refreshActiveSession(false); });
+    connect(window, &DetachedWindow::activated, this, [this](DetachedWindow *from) {
+        lastDetached_ = from->session();
+        refreshActiveSession(false);
+    });
+    lastDetached_ = session;
     window->restoreGeometryForConnection();
     window->show();
     window->raise();
@@ -5581,6 +5592,14 @@ void MainWindow::reattachSession(SessionView *session)
     session->terminal()->setFocus();
     rebuildSessionList();
     updateSessionAction();
+}
+
+void MainWindow::forgetDetachedFocus()
+{
+    if (!lastDetached_)
+        return;
+    lastDetached_ = nullptr;
+    refreshActiveSession(false);
 }
 
 // The active session changed (MDI window, detached window, focus between
@@ -5668,6 +5687,7 @@ void MainWindow::startSession(const Connection &connection, const SshPlan &plan)
     });
 
     addSessionSubWindow(session);
+    lastDetached_ = nullptr; // the new session is the one in use
 
     sessions_.append(session);
     session->setBroadcastActive(broadcastAction_->isChecked());
@@ -6008,6 +6028,13 @@ void MainWindow::closeEvent(QCloseEvent *event)
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 {
+    // A click in the main session area: its sessions are the ones in use
+    // again (until then the ribbon acts on the last detached session).
+    if (lastDetached_ && event->type() == QEvent::MouseButtonPress && watched->isWidgetType()
+        && mdi_ && mdi_->isAncestorOf(static_cast<QWidget *>(watched))) {
+        forgetDetachedFocus();
+    }
+
     // A drop in the connection tree has just moved items: once the widget
     // has done it, write the new structure to the archive.
     if (tree_ && watched == tree_->viewport() && event->type() == QEvent::Drop && !locked_)

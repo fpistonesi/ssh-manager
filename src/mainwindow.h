@@ -330,6 +330,10 @@ private:
     QAction *maximizeSessionAction_ = nullptr;
     QAction *fullScreenAction_ = nullptr;
     QAction *detachAction_ = nullptr;
+    // The detached session used last: the ribbon acts on it until a session
+    // of the main area is clicked or chosen.
+    QPointer<SessionView> lastDetached_;
+    void forgetDetachedFocus();
     bool fullScreen_ = false;
     QByteArray fullScreenDocks_;              // dock layout before F11
     Qt::WindowStates fullScreenWindowState_;  // maximized or not before F11

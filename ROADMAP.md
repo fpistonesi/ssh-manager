@@ -410,8 +410,10 @@ Ctrl+Shift+D) sposta la sessione in una finestra di primo livello (`DetachedWind
 nella barra delle applicazioni) senza riavviare ssh; lo stesso comando la riaggancia come finestra
 o scheda. Posizione, dimensione e schermo sono ricordati per connessione; F11 lì mette a schermo
 intero quella finestra. Chiudere la finestra chiude la sessione, come una sottofinestra. La
-sessione staccata è quella attiva quando la sua finestra lo è: Ctrl+W, trasmissione, palette,
-registrazione e pannello File funzionano anche da lì; resta "in vista" (niente indicatore di
+sessione staccata è quella attiva quando la sua finestra lo è, e resta l'obiettivo della ribbon
+(Riaggancia, Registra...) finché non si clicca una sessione dell'area principale o ci si passa con
+Ctrl+PgUp/PgDn o dall'elenco; Ctrl+W, trasmissione, palette, registrazione e pannello File
+funzionano anche dalla finestra staccata; resta "in vista" (niente indicatore di
 attività) finché la finestra è visibile. Riconnetti la riporta nella stessa finestra; blocco e
 uscita chiudono anche le finestre staccate. Le sessioni riaperte all'avvio tornano nell'area
 principale. Test in `test_session`: stessa shell (stesso PID) che risponde da staccata e da
