@@ -46,6 +46,9 @@ public:
     // Panel: the terminal's shell is now in `path`; the remote side goes there
     // while "Follow" is on (failures only show in the status line).
     void followDirectory(const QString &path);
+    // Panel: whether the session in front was opened with the folder reports
+    // set up; without them and without reports, "Follow" explains what to do.
+    void setFollowConfigured(bool configured);
 
 signals:
     // The remote bookmarks of this connection changed (saved in the vault).
@@ -189,7 +192,10 @@ private:
     QVector<RemoteEntry> remoteEntries_;
     bool connected_ = false;
 
+    void updateFollowHint();
     QToolButton *followButton_ = nullptr; // Panel, with qtermwidget patch 0004
+    QLabel *followHint_ = nullptr;
+    bool followConfigured_ = true;
     QString followPath_;                  // last folder reported by the terminal
     bool quietFailure_ = false;           // the pending listing comes from following
 };

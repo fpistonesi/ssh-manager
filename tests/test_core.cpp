@@ -805,11 +805,16 @@ void CoreTest::followDirectory()
     for (const QString &file : plan.temporaryFiles)
         QFile::remove(file);
 
-    // Inside tmux the report would not reach the terminal: tmux command only.
+    // Inside tmux: through the passthrough, and for windows opened later too.
+    QVERIFY(osc7::promptCommand().contains(QStringLiteral("allow-passthrough")));
     connection.useTmux = true;
     connection.tmuxSession = QStringLiteral("sshm-f");
     plan = buildSshPlan(connection, {}, runtime.path());
-    QCOMPARE(plan.args.last(), tmux::remoteCommand(QStringLiteral("sshm-f"), QString()));
+    const QString inTmux = tmux::remoteCommand(QStringLiteral("sshm-f"), QString(), true);
+    QCOMPARE(plan.args.last(), inTmux);
+    QVERIFY2(inTmux.contains(QStringLiteral("set-environment PROMPT_COMMAND")), qPrintable(inTmux));
+    QCOMPARE(inTmux.count(QStringLiteral("export PROMPT_COMMAND")), 2); // with and without tmux
+    QVERIFY(!tmux::remoteCommand(QStringLiteral("sshm-f"), QString()).contains(QStringLiteral("PROMPT_COMMAND")));
     for (const QString &file : plan.temporaryFiles)
         QFile::remove(file);
 

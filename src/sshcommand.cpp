@@ -601,15 +601,14 @@ static SshPlan buildPlan(const Connection &connection, const QVector<Connection>
                                 : snippets::expandBuiltins(effective.startupCommand.trimmed(),
                                                            effective);
     const bool inTmux = mode == PlanMode::Session && !effective.tmuxSession.isEmpty();
-    // OSC 7 from a shell inside tmux does not reach the terminal: not there.
-    const bool follow = mode == PlanMode::Session && effective.followDirectory && !inTmux;
+    const bool follow = mode == PlanMode::Session && effective.followDirectory;
     if (!startup.isEmpty() || inTmux || follow)
         plan.args << QStringLiteral("-t");
 
     plan.args << QStringLiteral("-p") << QString::number(effective.port);
     plan.args << effective.user + QLatin1Char('@') + effective.host;
     if (inTmux)
-        plan.args << tmux::remoteCommand(effective.tmuxSession, startup);
+        plan.args << tmux::remoteCommand(effective.tmuxSession, startup, follow);
     else if (follow)
         plan.args << osc7::remoteCommand(startup);
     else if (!startup.isEmpty())
@@ -788,21 +787,32 @@ QString baseName(const QString &connectionName)
     return QStringLiteral("sshm-") + name.left(40);
 }
 
-QString remoteCommand(const QString &session, const QString &startup)
+QString remoteCommand(const QString &session, const QString &startup, bool followDirectory)
 {
     const QString shell = QStringLiteral("exec \"${SHELL:-/bin/sh}\" -l");
     const QString notice = QCoreApplication::translate(
         "tmux", "SSH Manager: tmux non è installato su questo server, si apre una shell normale "
                 "(la sessione non sopravvive alle disconnessioni).");
+    // The shell of the first window: startup command, folder reports.
+    const QString first = followDirectory ? osc7::shellScript(startup)
+                          : startup.isEmpty() ? QString()
+                                              : startup + QStringLiteral("; ") + shell;
     QString script = QStringLiteral("if command -v tmux >/dev/null 2>&1; then exec tmux new-session -A -s ")
                      + quote(session);
     // Only when the session is created: tmux ignores the command on attach.
-    if (!startup.isEmpty())
-        script += QLatin1Char(' ') + quote(startup + QStringLiteral("; ") + shell);
+    if (!first.isEmpty())
+        script += QLatin1Char(' ') + quote(first);
+    // Windows opened later inside tmux report their folder too.
+    if (followDirectory) {
+        script += QStringLiteral(" \\; set-environment PROMPT_COMMAND ")
+                  + quote(osc7::promptCommand());
+    }
     script += QStringLiteral("; else printf '%s\\n' ") + quote(notice) + QStringLiteral("; ");
-    if (!startup.isEmpty())
-        script += startup + QStringLiteral("; ");
-    script += shell + QStringLiteral("; fi");
+    if (followDirectory)
+        script += osc7::shellScript(startup);
+    else
+        script += (startup.isEmpty() ? QString() : startup + QStringLiteral("; ")) + shell;
+    script += QStringLiteral("; fi");
     return QStringLiteral("exec sh -c ") + quote(script);
 }
 
@@ -817,19 +827,29 @@ namespace osc7 {
 
 QString promptCommand()
 {
+    // Inside tmux the sequence goes through tmux's passthrough (DCS tmux;
+    // with ESC doubled), which each shell turns on once for its own pane
+    // (tmux 3.3+; older versions just do not follow).
     return QStringLiteral(
         R"(__sshm_p=${PWD//%/%25}; __sshm_p=${__sshm_p//\#/%23}; __sshm_p=${__sshm_p//\?/%3F}; )"
-        R"(printf '\033]7;file://%s%s\007' "${HOSTNAME:-}" "$__sshm_p")");
+        R"(if [ -n "$TMUX" ]; then )"
+        R"([ -n "$__sshm_t" ] || { tmux set-option -p allow-passthrough on >/dev/null 2>&1; __sshm_t=1; }; )"
+        R"(printf '\033Ptmux;\033\033]7;file://%s%s\007\033\\' "${HOSTNAME:-}" "$__sshm_p"; )"
+        R"(else printf '\033]7;file://%s%s\007' "${HOSTNAME:-}" "$__sshm_p"; fi)");
 }
 
-QString remoteCommand(const QString &startup)
+QString shellScript(const QString &startup)
 {
     QString script = QStringLiteral("PROMPT_COMMAND=") + tmux::quote(promptCommand())
                      + QStringLiteral("; export PROMPT_COMMAND; ");
     if (!startup.isEmpty())
         script += startup + QStringLiteral("; ");
-    script += QStringLiteral("exec \"${SHELL:-/bin/sh}\" -l");
-    return QStringLiteral("exec sh -c ") + tmux::quote(script);
+    return script + QStringLiteral("exec \"${SHELL:-/bin/sh}\" -l");
+}
+
+QString remoteCommand(const QString &startup)
+{
+    return QStringLiteral("exec sh -c ") + tmux::quote(shellScript(startup));
 }
 
 bool parse(const QUrl &url, QString *host, QString *path)

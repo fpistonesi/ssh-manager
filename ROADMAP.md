@@ -225,9 +225,12 @@ seguite. Pulsante "Segui" nel pannello (attivo per default): il lato remoto va n
 della shell, anche all'apertura del pannello e passando da una finestra all'altra della stessa
 connessione; le cartelle che SFTP non riesce a leggere compaiono solo nella riga di stato. Il primo
 host che comunica la cartella è quello della sessione: un ssh annidato verso un altro host non
-sposta il pannello. Limite: dentro tmux OSC 7 non arriva al terminale. Prova in `test_session`
-contro un container con bash: cartella con spazio, `#` e `?`, cartella non leggibile senza
-finestre di errore, "Segui" spento.
+sposta il pannello. Dentro tmux (3.3 o successivo) l'hook passa dal passthrough di tmux e lo
+attiva solo per il proprio riquadro; `set-environment` lo porta anche alle finestre aperte dopo.
+Se la sessione in primo piano non comunica la cartella ed è stata aperta senza l'opzione, il
+pannello spiega cosa fare. Prova in `test_session` contro un container con bash: cartella con
+spazio, `#` e `?`, cartella non leggibile senza finestre di errore, "Segui" spento, tmux con
+una seconda finestra.
 
 ## Priorità media
 

@@ -23,7 +23,7 @@ Legenda: ✅ presente · 🟡 parziale · ❌ assente.
 | Agent SSH | ✅ MobAgent, carica le chiavi | 🟡 agent di sistema con forwarding | Forwarding fatto (21); caricamento delle chiavi del vault escluso |
 | Autenticazione 2FA | ✅ "2-steps authentication" | ✅ prompt keyboard-interactive in finestra, TOTP dal vault | Fatto (2) |
 | Browser SFTP | ✅ pannello laterale aperto con la sessione | ✅ dock "File" che segue la sessione attiva, più la finestra a due pannelli | Fatto (22, fase A) |
-| "Segui la cartella del terminale" | ✅ | ✅ OSC 7, hook bash per connessione (non dentro tmux) | Fatto (22, fase B) |
+| "Segui la cartella del terminale" | ✅ | ✅ OSC 7, hook bash per connessione (anche in tmux 3.3+) | Fatto (22, fase B) |
 | Modifica di file remoti | ✅ MobaTextEditor | ✅ editor locale associato, upload al salvataggio | Pari, nessun editor interno |
 | MultiExec (input a più sessioni) | ✅ | ✅ trasmissione `Ctrl+Shift+B` | Pari |
 | Esecuzione batch con esito per host | ❌ | ✅ | SSHManager è avanti |

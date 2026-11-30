@@ -80,7 +80,8 @@ commands, snippets and host health checks.
 - **Files panel**: the same features in a dock that follows the active session, showing the
   server's files next to the terminal; double-click to receive, drop files to send. With
   "Follow" on, it goes to the folder the remote shell is in after each `cd` (OSC 7; a
-  per-connection option sets this up in bash; needs qtermwidget patch 0004).
+  per-connection option sets this up in bash, also inside tmux 3.3+; needs qtermwidget patch
+  0004).
 - **Tunnels**:
   - local (`-L`), remote (`-R`) and dynamic SOCKS (`-D`);
   - run as background services with status, automatic restart and a tray icon;

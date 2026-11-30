@@ -4878,6 +4878,7 @@ void MainWindow::updateFilesPanel()
     filesStack_->setCurrentWidget(panel);
     // Two windows on one connection share the panel: it shows the folder of
     // the one in front.
+    panel->setFollowConfigured(session->connection().followDirectory);
     panel->followDirectory(session->remoteDirectory());
 }
 

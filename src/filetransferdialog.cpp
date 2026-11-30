@@ -401,10 +401,20 @@ void FileTransferDialog::buildUi()
                "l'opzione \"Il pannello File segue la cartella del terminale\" della connessione "
                "(scheda Terminale), o una shell che comunichi già la cartella (OSC 7)."));
         remoteBar->insertWidget(remoteBar->indexOf(remoteRefresh), followButton_);
+        followHint_ = new QLabel(
+            tr("Questa sessione non comunica la sua cartella. Modifica la connessione, attiva "
+               "\"Il pannello File segue la cartella del terminale\" (scheda Terminale) e riapri "
+               "la sessione."),
+            remoteBox);
+        followHint_->setWordWrap(true);
+        followHint_->setEnabled(false);
+        followHint_->hide();
+        remoteLayout->insertWidget(remoteLayout->indexOf(remoteView_), followHint_);
         connect(followButton_, &QToolButton::toggled, this, [this](bool on) {
             QSettings().setValue(QStringLiteral("transfer/followTerminal"), on);
             if (on)
                 followDirectory(followPath_);
+            updateFollowHint();
         });
 #endif
         remoteBox->setTitle(QString());
@@ -763,11 +773,26 @@ void FileTransferDialog::navigateLocal(const QString &path)
     updateControls();
 }
 
+void FileTransferDialog::setFollowConfigured(bool configured)
+{
+    followConfigured_ = configured;
+    updateFollowHint();
+}
+
+void FileTransferDialog::updateFollowHint()
+{
+    if (followHint_) {
+        followHint_->setVisible(followButton_->isChecked() && !followConfigured_
+                                && followPath_.isEmpty());
+    }
+}
+
 void FileTransferDialog::followDirectory(const QString &path)
 {
     if (path.isEmpty())
         return;
     followPath_ = path;
+    updateFollowHint();
     // Before the connection is up, onOpened() starts from followPath_.
     if (!followButton_ || !followButton_->isChecked() || !connected_ || path == remoteDir_)
         return;

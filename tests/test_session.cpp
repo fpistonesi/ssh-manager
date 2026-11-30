@@ -573,6 +573,42 @@ void SessionTest::followAgainstServer()
 
     view.sendText(QStringLiteral("rm -rf '/tmp/sshm f#?' /tmp/sshm-noread; exit\r"));
     QTest::qWait(1000);
+
+    // Inside tmux (3.3+): the first window and one opened later.
+    if (qEnvironmentVariableIsSet("SSHM_E2E_TMUX")) {
+        Connection inTmux = connection;
+        inTmux.startupCommand.clear();
+        inTmux.useTmux = true;
+        inTmux.tmuxSession = QStringLiteral("sshm-follow");
+        SshPlan tmuxPlan = buildSshPlan(inTmux, {}, runtime.path());
+        adjustArgs(tmuxPlan.args, tmuxPlan.environment);
+        SessionView tmuxView(inTmux, tmuxPlan);
+        tmuxView.resize(800, 400);
+        tmuxView.show();
+        tmuxView.start();
+        const auto dumpTmux = [&] {
+            const QString screen = runtime.filePath(QStringLiteral("tmux.txt"));
+            QString ignored;
+            tmuxView.saveOutput(screen, &ignored);
+            qInfo("tmux terminal: %s", qPrintable(readAll(screen).simplified().right(1500)));
+        };
+        if (!waitFor([&] { return !tmuxView.remoteDirectory().isEmpty(); }, 30000))
+            dumpTmux();
+        QVERIFY2(!tmuxView.remoteDirectory().isEmpty(), "no folder reported inside tmux");
+        tmuxView.sendText(QStringLiteral("cd /tmp\r"));
+        if (!waitFor([&] { return tmuxView.remoteDirectory() == QLatin1String("/tmp"); }, 20000))
+            dumpTmux();
+        QCOMPARE(tmuxView.remoteDirectory(), QStringLiteral("/tmp"));
+        // Ctrl+B c: a new tmux window, then cd there.
+        tmuxView.sendText(QString(QChar(0x02)) + QStringLiteral("c"));
+        QTest::qWait(1500);
+        tmuxView.sendText(QStringLiteral("cd /var\r"));
+        if (!waitFor([&] { return tmuxView.remoteDirectory() == QLatin1String("/var"); }, 20000))
+            dumpTmux();
+        QCOMPARE(tmuxView.remoteDirectory(), QStringLiteral("/var"));
+        tmuxView.sendText(QStringLiteral("tmux kill-session\r"));
+        QTest::qWait(1000);
+    }
     connection.clearSensitive();
 #endif
 }

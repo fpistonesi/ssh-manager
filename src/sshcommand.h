@@ -56,8 +56,10 @@ QString baseName(const QString &connectionName);
 // The remote command of a tmux session: attach to `session` or create it
 // (running `startup` first, if any, then a login shell); without tmux on the
 // server, a notice and a plain login shell. Run through "sh -c", so the login
-// shell's syntax does not matter.
-QString remoteCommand(const QString &session, const QString &startup);
+// shell's syntax does not matter. `followDirectory`: the shells report their
+// folder (osc7::promptCommand), through tmux's passthrough.
+QString remoteCommand(const QString &session, const QString &startup,
+                      bool followDirectory = false);
 
 // "tmux kill-session -t <session>", for a non-interactive ssh.
 QString killCommand(const QString &session);
@@ -72,8 +74,10 @@ namespace osc7 {
 // percent-encoded so the URL parses).
 QString promptCommand();
 
-// The remote command that exports it, runs `startup` (if any) and then the
-// login shell; through "sh -c", so the login shell's syntax does not matter.
+// sh script that exports it, runs `startup` (if any) and then the login shell.
+QString shellScript(const QString &startup);
+
+// shellScript() through "sh -c", so the login shell's syntax does not matter.
 QString remoteCommand(const QString &startup);
 
 // Host and path of a reported URL; false unless it is a file:// URL with an

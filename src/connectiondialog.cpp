@@ -361,12 +361,11 @@ ConnectionDialog::ConnectionDialog(const ConnectionStore &store, QWidget *parent
                                      startupGroup);
     followDirectory_->setToolTip(
         tr("All'apertura imposta nella shell bash del server un PROMPT_COMMAND che comunica la "
-           "cartella corrente a ogni prompt (OSC 7). Non vale dentro tmux. Un .bashrc che "
-           "riassegna PROMPT_COMMAND lo annulla; le shell che comunicano già la cartella da sé "
-           "non hanno bisogno di questa opzione."));
+           "cartella corrente a ogni prompt (OSC 7); con tmux serve la versione 3.3 o successiva. "
+           "Vale per le sessioni aperte dopo averla attivata. Un .bashrc che riassegna "
+           "PROMPT_COMMAND lo annulla; le shell che comunicano già la cartella da sé non hanno "
+           "bisogno di questa opzione."));
     startupLayout->addWidget(followDirectory_);
-    connect(useTmux_, &QCheckBox::toggled, followDirectory_,
-            [this](bool tmux) { followDirectory_->setEnabled(!tmux); });
 #endif
 
     auto *logGroup = new QGroupBox(tr("Registrazione"), this);

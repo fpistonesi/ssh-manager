@@ -909,8 +909,8 @@ Ciphers=aes256-gcm@openssh.com</translation>
         </message>
         <message>
             <location filename="../src/connectiondialog.cpp" line="0" />
-            <source>All'apertura imposta nella shell bash del server un PROMPT_COMMAND che comunica la cartella corrente a ogni prompt (OSC 7). Non vale dentro tmux. Un .bashrc che riassegna PROMPT_COMMAND lo annulla; le shell che comunicano già la cartella da sé non hanno bisogno di questa opzione.</source>
-            <translation>All'apertura imposta nella shell bash del server un PROMPT_COMMAND che comunica la cartella corrente a ogni prompt (OSC 7). Non vale dentro tmux. Un .bashrc che riassegna PROMPT_COMMAND lo annulla; le shell che comunicano già la cartella da sé non hanno bisogno di questa opzione.</translation>
+            <source>All'apertura imposta nella shell bash del server un PROMPT_COMMAND che comunica la cartella corrente a ogni prompt (OSC 7); con tmux serve la versione 3.3 o successiva. Vale per le sessioni aperte dopo averla attivata. Un .bashrc che riassegna PROMPT_COMMAND lo annulla; le shell che comunicano già la cartella da sé non hanno bisogno di questa opzione.</source>
+            <translation>All'apertura imposta nella shell bash del server un PROMPT_COMMAND che comunica la cartella corrente a ogni prompt (OSC 7); con tmux serve la versione 3.3 o successiva. Vale per le sessioni aperte dopo averla attivata. Un .bashrc che riassegna PROMPT_COMMAND lo annulla; le shell che comunicano già la cartella da sé non hanno bisogno di questa opzione.</translation>
         </message>
     </context>
     <context>
@@ -1756,6 +1756,11 @@ trascina</translation>
             <location filename="../src/filetransferdialog.cpp" line="0" />
             <source>Segui la cartella del terminale: il pannello va dove ti sposti con cd. Serve l'opzione &quot;Il pannello File segue la cartella del terminale&quot; della connessione (scheda Terminale), o una shell che comunichi già la cartella (OSC 7).</source>
             <translation>Segui la cartella del terminale: il pannello va dove ti sposti con cd. Serve l'opzione &quot;Il pannello File segue la cartella del terminale&quot; della connessione (scheda Terminale), o una shell che comunichi già la cartella (OSC 7).</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Questa sessione non comunica la sua cartella. Modifica la connessione, attiva &quot;Il pannello File segue la cartella del terminale&quot; (scheda Terminale) e riapri la sessione.</source>
+            <translation>Questa sessione non comunica la sua cartella. Modifica la connessione, attiva &quot;Il pannello File segue la cartella del terminale&quot; (scheda Terminale) e riapri la sessione.</translation>
         </message>
     </context>
     <context>
