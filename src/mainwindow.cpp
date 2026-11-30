@@ -6,6 +6,8 @@
 #include "filetransferdialog.h"
 #include "foreignimport.h"
 #include "localshells.h"
+#include "vault.h"
+#include "vaultbackup.h"
 #include "masterdialog.h"
 #include "paths.h"
 #include "sessionlog.h"
@@ -598,6 +600,12 @@ void MainWindow::createActions()
     backupAction_ = new QAction(tr("Backup archivio…"), this);
     connect(backupAction_, &QAction::triggered, this, &MainWindow::backupArchive);
 
+    backupsAction_ = new QAction(tr("Backup automatici e ripristino…"), this);
+    backupsAction_->setIconText(tr("Ripristina"));
+    backupsAction_->setToolTip(tr("Copie automatiche dell'archivio cifrato e ripristino di una "
+                                  "copia precedente"));
+    connect(backupsAction_, &QAction::triggered, this, &MainWindow::showBackups);
+
     quitAction_ = new QAction(tr("Esci"), this);
     quitAction_->setShortcut(QKeySequence::Quit);
     connect(quitAction_, &QAction::triggered, this, &MainWindow::quitApplication);
@@ -893,7 +901,7 @@ void MainWindow::createActions()
         {externalToolsAction_, "tools"},        {importSshConfigAction_, "file-import"},
         {exportSshConfigAction_, "file-export"}, {generateKeyAction_, "key-add"},
         {copyKeyAction_, "key-send"},           {recordAction_, "record"},
-        {importPuttyAction_, "file-import"},
+        {importPuttyAction_, "file-import"},    {backupsAction_, "refresh"},
         {saveOutputAction_, "save"},            {logSettingsAction_, "folder-log"},
     };
     for (const auto &entry : actionIcons) {
@@ -1164,7 +1172,8 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
     addTab(tr("Archivio"),
            {makeGroup(tr("Dati"),
                       {makeButton(saveAction_, tabs),
-                       makeStack({exportAction_, importAction_, backupAction_}, tabs)},
+                       makeStack({exportAction_, importAction_, backupAction_, backupsAction_},
+                                 tabs)},
                       tabs),
             makeGroup(tr("OpenSSH"),
                       {makeStack({importSshConfigAction_, exportSshConfigAction_,
@@ -3252,6 +3261,8 @@ bool MainWindow::persist()
     if (locked_ || !vault_.isUnlocked())
         return false;
 
+    // The version about to be replaced, at most once a day.
+    backupVault(false);
     QByteArray payload = QJsonDocument(store_.toJson()).toJson(QJsonDocument::Compact);
     QString error;
     const bool ok = vault_.save(payload, &error);
@@ -3259,6 +3270,19 @@ bool MainWindow::persist()
     if (!ok)
         QMessageBox::warning(this, tr("Salvataggio non riuscito"), error);
     return ok;
+}
+
+void MainWindow::backupVault(bool force)
+{
+    if (!vaultbackup::enabled())
+        return;
+    QString error;
+    const QString made = vaultbackup::makeIfDue(vault_.path(), vaultbackup::folder(),
+                                                vaultbackup::keep(), 24 * 3600, force, &error);
+    if (!error.isEmpty())
+        statusBar()->showMessage(tr("Backup automatico non riuscito: %1").arg(error), 10000);
+    else if (!made.isEmpty() && force)
+        statusBar()->showMessage(tr("Backup dell'archivio salvato"), 4000);
 }
 
 void MainWindow::initializeVault()
@@ -3535,6 +3559,7 @@ void MainWindow::changeMasterPassword()
         QByteArray next = dialog.password();
         QByteArray payload = QJsonDocument(store_.toJson()).toJson(QJsonDocument::Compact);
         QString error;
+        backupVault(true); // still opens with the old password
         const bool ok = vault_.changePassword(current, next, payload, &error);
         crypto::cleanse(current);
         crypto::cleanse(next);
@@ -3681,6 +3706,7 @@ void MainWindow::importArchive()
         imported.clearSensitive();
         return;
     }
+    backupVault(true);
 
     if (selection.replaceAll()) {
         QVector<const Connection *> connections;
@@ -3828,6 +3854,7 @@ void MainWindow::importConnections(const QString &title, const ConnectionStore &
     selection.setWindowTitle(title);
     if (selection.exec() != QDialog::Accepted)
         return;
+    backupVault(true);
     const archivetransfer::MergeResult result =
         archivetransfer::merge(store_, selection.destinationId(), imported.root,
                                selection.hostIds(), selection.conflict());
@@ -4095,6 +4122,210 @@ void MainWindow::backupArchive()
     }
     QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     statusBar()->showMessage(tr("Backup salvato in %1").arg(path), 8000);
+}
+
+void MainWindow::showBackups()
+{
+    if (locked_ || !vault_.isUnlocked())
+        return;
+
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Backup dell'archivio"));
+    dialog.resize(640, 480);
+    auto *layout = new QVBoxLayout(&dialog);
+
+    auto *enabled = new QCheckBox(tr("Backup automatici"), &dialog);
+    enabled->setChecked(vaultbackup::enabled());
+    enabled->setToolTip(tr("Una copia dell'archivio cifrato al primo salvataggio di ogni giorno, "
+                           "prima di ogni importazione e prima di cambiare la master password"));
+    layout->addWidget(enabled);
+
+    auto *form = new QFormLayout();
+    auto *folderRow = new QHBoxLayout();
+    auto *folder = new QLineEdit(QDir::toNativeSeparators(vaultbackup::folder()), &dialog);
+    auto *browse = new QPushButton(tr("Sfoglia…"), &dialog);
+    auto *open = new QPushButton(tr("Apri"), &dialog);
+    folderRow->addWidget(folder, 1);
+    folderRow->addWidget(browse);
+    folderRow->addWidget(open);
+    form->addRow(tr("Cartella"), folderRow);
+    auto *keep = new QSpinBox(&dialog);
+    keep->setRange(1, 365);
+    keep->setValue(vaultbackup::keep());
+    keep->setSuffix(tr(" backup"));
+    form->addRow(tr("Conserva gli ultimi"), keep);
+    layout->addLayout(form);
+
+    auto *hint = new QLabel(tr("I backup sono copie dell'archivio già cifrato e si aprono con la "
+                               "master password valida quando sono stati fatti. Per proteggerti anche "
+                               "dalla perdita del disco scegli una cartella su un altro disco o "
+                               "sincronizzata (OneDrive, Nextcloud…)."),
+                            &dialog);
+    hint->setWordWrap(true);
+    hint->setEnabled(false);
+    layout->addWidget(hint);
+
+    auto *list = new QTreeWidget(&dialog);
+    list->setHeaderLabels({tr("Data"), tr("Dimensione"), tr("File")});
+    list->setRootIsDecorated(false);
+    list->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    list->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    layout->addWidget(list, 1);
+
+    const auto currentFolder = [folder] {
+        const QString text = QDir::fromNativeSeparators(folder->text().trimmed());
+        return text.isEmpty() ? vaultbackup::defaultFolder() : text;
+    };
+    const auto refresh = [list, currentFolder] {
+        list->clear();
+        const QLocale locale;
+        for (const vaultbackup::Entry &entry : vaultbackup::list(currentFolder())) {
+            auto *item = new QTreeWidgetItem(list);
+            item->setText(0, locale.toString(entry.time, QLocale::ShortFormat));
+            item->setText(1, locale.formattedDataSize(entry.size));
+            item->setText(2, QFileInfo(entry.path).fileName());
+            item->setData(0, Qt::UserRole, entry.path);
+        }
+        if (list->topLevelItemCount() > 0)
+            list->setCurrentItem(list->topLevelItem(0));
+    };
+    refresh();
+
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
+    QPushButton *backupNow = buttons->addButton(tr("Backup ora"), QDialogButtonBox::ActionRole);
+    QPushButton *restore = buttons->addButton(tr("Ripristina…"), QDialogButtonBox::ActionRole);
+    layout->addWidget(buttons);
+
+    const auto saveSettings = [=] {
+        const QString chosen = currentFolder();
+        vaultbackup::setFolder(chosen == vaultbackup::defaultFolder() ? QString() : chosen);
+        vaultbackup::setKeep(keep->value());
+        vaultbackup::setEnabled(enabled->isChecked());
+    };
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    connect(folder, &QLineEdit::editingFinished, &dialog, refresh);
+    connect(browse, &QPushButton::clicked, &dialog, [&dialog, folder, refresh] {
+        const QString chosen = QFileDialog::getExistingDirectory(&dialog, tr("Cartella dei backup"),
+                                                                 folder->text());
+        if (!chosen.isEmpty()) {
+            folder->setText(QDir::toNativeSeparators(chosen));
+            refresh();
+        }
+    });
+    connect(open, &QPushButton::clicked, &dialog, [currentFolder] {
+        QDir().mkpath(currentFolder());
+        QDesktopServices::openUrl(QUrl::fromLocalFile(currentFolder()));
+    });
+    connect(backupNow, &QPushButton::clicked, &dialog, [this, &dialog, currentFolder, keep, refresh] {
+        if (!persist())
+            return;
+        QString error;
+        const QString made = vaultbackup::makeIfDue(vault_.path(), currentFolder(), keep->value(), 0,
+                                                    true, &error);
+        if (!error.isEmpty())
+            QMessageBox::warning(&dialog, tr("Backup non riuscito"), error);
+        else if (made.isEmpty())
+            QMessageBox::information(&dialog, tr("Backup dell'archivio"),
+                                     tr("L'ultimo backup è già identico all'archivio attuale."));
+        refresh();
+    });
+    QString chosenBackup;
+    connect(restore, &QPushButton::clicked, &dialog, [&dialog, list, &chosenBackup] {
+        if (QTreeWidgetItem *item = list->currentItem()) {
+            chosenBackup = item->data(0, Qt::UserRole).toString();
+            dialog.accept();
+        }
+    });
+    connect(list, &QTreeWidget::itemSelectionChanged, &dialog,
+            [list, restore] { restore->setEnabled(list->currentItem() != nullptr); });
+    restore->setEnabled(list->currentItem() != nullptr);
+
+    const bool restoreRequested = dialog.exec() == QDialog::Accepted;
+    saveSettings();
+    if (restoreRequested && !chosenBackup.isEmpty())
+        restoreBackup(chosenBackup);
+}
+
+void MainWindow::restoreBackup(const QString &path)
+{
+    if (locked_ || !vault_.isUnlocked())
+        return;
+
+    // The backup's own password: it may predate a change of master password.
+    MasterPasswordDialog dialog(MasterPasswordDialog::Mode::Unlock, this);
+    dialog.setWindowTitle(tr("Password del backup"));
+    QByteArray password;
+    while (true) {
+        if (dialog.exec() != QDialog::Accepted)
+            return;
+        password = dialog.password();
+        Vault candidate(path);
+        QByteArray payload;
+        QString error;
+        bool ok = candidate.unlock(password, &payload, &error);
+        if (ok) {
+            ConnectionStore check;
+            const QJsonDocument document = QJsonDocument::fromJson(payload);
+            ok = !document.isNull() && check.fromJson(document.object(), &error);
+            check.clearSensitive();
+            if (!ok && error.isEmpty())
+                error = tr("Il contenuto del backup non è valido.");
+        }
+        crypto::cleanse(payload);
+        candidate.lock();
+        if (ok)
+            break;
+        crypto::cleanse(password);
+        dialog.setError(error);
+        dialog.clearFields();
+    }
+
+    const QFileInfo info(path);
+    if (QMessageBox::question(this, tr("Ripristina backup"),
+                              tr("Sostituire l'archivio attuale con il backup %1?\n\nLe sessioni "
+                                 "aperte verranno chiuse. Prima viene salvata una copia "
+                                 "dell'archivio attuale, ripristinabile allo stesso modo. Dopo il "
+                                 "ripristino la master password è quella del backup.")
+                                  .arg(info.fileName()),
+                              QMessageBox::Yes | QMessageBox::No, QMessageBox::No)
+        != QMessageBox::Yes) {
+        crypto::cleanse(password);
+        return;
+    }
+
+    // A copy of the current state first, even with automatic backups off.
+    if (!persist()) {
+        crypto::cleanse(password);
+        return;
+    }
+    QString error;
+    vaultbackup::makeIfDue(vault_.path(), vaultbackup::folder(), vaultbackup::keep(), 0, true, &error);
+    if (!error.isEmpty()) {
+        crypto::cleanse(password);
+        QMessageBox::critical(this, tr("Ripristino annullato"),
+                              tr("Impossibile salvare una copia dell'archivio attuale: %1").arg(error));
+        return;
+    }
+
+    lockVault();
+    if (!vaultbackup::restore(path, vault_.path(), &error)) {
+        crypto::cleanse(password);
+        QMessageBox::critical(this, tr("Ripristino non riuscito"), error);
+        requestUnlock();
+        return;
+    }
+    QByteArray payload;
+    const bool ok = vault_.unlock(password, &payload, &error);
+    crypto::cleanse(password);
+    if (!ok) {
+        crypto::cleanse(payload);
+        QMessageBox::critical(this, tr("Ripristino non riuscito"), error);
+        requestUnlock();
+        return;
+    }
+    finishUnlock(payload);
+    crypto::cleanse(payload);
+    statusBar()->showMessage(tr("Archivio ripristinato dal backup %1").arg(info.fileName()), 8000);
 }
 
 void MainWindow::customizeActiveTerminal()
@@ -4605,7 +4836,7 @@ void MainWindow::showQuickPalette()
         previousSessionAction_, nextSessionAction_, externalToolsAction_,
         importSshConfigAction_, exportSshConfigAction_, generateKeyAction_, copyKeyAction_,
         importPuttyAction_, recordAction_, saveOutputAction_, logSettingsAction_,
-        aboutAction_,
+        backupsAction_, aboutAction_,
     };
     // Snippets go to the active session, as from the Snippets panel.
     if (activeSession()) {

@@ -413,7 +413,7 @@ lampeggio nella barra delle applicazioni al campanello; tema Sistema/Chiaro/Scur
 (Visualizza > Aspetto) applicato dal vivo, e schema terminale "Automatico" (predefinito per le
 nuove connessioni) che segue il tema.
 
-### 18. Backup versionato, sincronizzazione e igiene del vault
+### 18. Backup versionato, sincronizzazione e igiene del vault — IN PARTE
 Backup cifrati automatici con rotazione, sincronizzazione opzionale via cartella/cloud
 dell'utente, merge in importazione; audit di password/chiavi vecchie o duplicate, fingerprint
 delle chiavi.
@@ -422,6 +422,17 @@ delle chiavi.
 l'export è manuale.
 
 **Sforzo:** M.
+
+Stato: backup automatici (`vaultbackup.cpp`), attivi per default: copia del file del vault,
+già cifrato, al primo salvataggio di ogni giorno (la versione che sta per essere sostituita) e
+sempre prima di importazioni e cambio della master password; saltata se identica all'ultima.
+Rotazione sugli ultimi N (default 10), cartella predefinita `backups/` accanto al vault o una
+cartella a scelta, anche sincronizzata (OneDrive, Nextcloud). Archivio › Dati › "Backup automatici
+e ripristino…": impostazioni, elenco, "Backup ora" e ripristino, che verifica la password del
+backup e il contenuto prima di toccare qualcosa, salva una copia dell'archivio attuale e lo
+riapre. Il merge in importazione c'era già (punto 19). Test con un vault reale: backup solo
+quando dovuti e cambiati, rotazione, ordine anche nello stesso secondo, ripristino apribile con
+la sua password. Resta l'audit di password e chiavi vecchie o duplicate.
 
 ### 28. Registrazione avanzata delle sessioni
 Log cifrati con la chiave del vault e consultabili ad archivio sbloccato; formato asciicast con
@@ -485,8 +496,7 @@ passi, per milestone:
 1. **M1 — Migrazione:** fatta, tranne l'import da MobaXterm (20), in attesa di un file di
    esempio.
 2. **M2 — Compatibilità SSH:** fatta.
-3. **Backup automatici del vault (18)**, anticipato: la perdita di `vault.db` significa perdere
-   tutte le credenziali.
+3. **Backup automatici del vault (18):** fatti; resta l'audit delle credenziali.
 4. **M3 — Lavoro quotidiano:** pannello file (22); tmux (1) subito dopo.
 4. **M4 — Layout:** terminale diviso e finestre staccabili (14).
 5. **M5 — Protocolli:** seriale e Telnet (25), RDP/VNC via tunnel (23).

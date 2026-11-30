@@ -81,6 +81,11 @@ private:
     void openLocalShell(const QString &shellId); // empty: the default shell
     void rebuildLocalShellMenu();
     void checkX11Server();
+    // Automatic backups of the vault file (vaultbackup.h); `force` ignores
+    // the once-a-day limit.
+    void backupVault(bool force);
+    void showBackups();
+    void restoreBackup(const QString &path);
     // Selection dialog, merge and summary shared by every import source.
     void importConnections(const QString &title, const ConnectionStore &imported,
                            const QStringList &warnings);
@@ -259,6 +264,7 @@ private:
     QAction *importSshConfigAction_ = nullptr;
     QAction *importPuttyAction_ = nullptr;
     QMenu *localShellMenu_ = nullptr;
+    QAction *backupsAction_ = nullptr;
     QAction *exportSshConfigAction_ = nullptr;
     QAction *generateKeyAction_ = nullptr;
     QAction *copyKeyAction_ = nullptr;

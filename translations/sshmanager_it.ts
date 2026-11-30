@@ -4470,6 +4470,130 @@ Include config_sshmanager</translation>
                 <numerusform>Eliminati %n log scaduti</numerusform>
             </translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Backup automatico non riuscito: %1</source>
+            <translation>Backup automatico non riuscito: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Backup dell'archivio salvato</source>
+            <translation>Backup dell'archivio salvato</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Backup dell'archivio</source>
+            <translation>Backup dell'archivio</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Backup automatici</source>
+            <translation>Backup automatici</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Una copia dell'archivio cifrato al primo salvataggio di ogni giorno, prima di ogni importazione e prima di cambiare la master password</source>
+            <translation>Una copia dell'archivio cifrato al primo salvataggio di ogni giorno, prima di ogni importazione e prima di cambiare la master password</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source> backup</source>
+            <translation> backup</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Conserva gli ultimi</source>
+            <translation>Conserva gli ultimi</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>I backup sono copie dell'archivio già cifrato e si aprono con la master password valida quando sono stati fatti. Per proteggerti anche dalla perdita del disco scegli una cartella su un altro disco o sincronizzata (OneDrive, Nextcloud…).</source>
+            <translation>I backup sono copie dell'archivio già cifrato e si aprono con la master password valida quando sono stati fatti. Per proteggerti anche dalla perdita del disco scegli una cartella su un altro disco o sincronizzata (OneDrive, Nextcloud…).</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Data</source>
+            <translation>Data</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Dimensione</source>
+            <translation>Dimensione</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Backup ora</source>
+            <translation>Backup ora</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ripristina…</source>
+            <translation>Ripristina…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Cartella dei backup</source>
+            <translation>Cartella dei backup</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>L'ultimo backup è già identico all'archivio attuale.</source>
+            <translation>L'ultimo backup è già identico all'archivio attuale.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Password del backup</source>
+            <translation>Password del backup</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Il contenuto del backup non è valido.</source>
+            <translation>Il contenuto del backup non è valido.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ripristina backup</source>
+            <translation>Ripristina backup</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Sostituire l'archivio attuale con il backup %1?
+
+Le sessioni aperte verranno chiuse. Prima viene salvata una copia dell'archivio attuale, ripristinabile allo stesso modo. Dopo il ripristino la master password è quella del backup.</source>
+            <translation>Sostituire l'archivio attuale con il backup %1?
+
+Le sessioni aperte verranno chiuse. Prima viene salvata una copia dell'archivio attuale, ripristinabile allo stesso modo. Dopo il ripristino la master password è quella del backup.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ripristino annullato</source>
+            <translation>Ripristino annullato</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Impossibile salvare una copia dell'archivio attuale: %1</source>
+            <translation>Impossibile salvare una copia dell'archivio attuale: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ripristino non riuscito</source>
+            <translation>Ripristino non riuscito</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Archivio ripristinato dal backup %1</source>
+            <translation>Archivio ripristinato dal backup %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Backup automatici e ripristino…</source>
+            <translation>Backup automatici e ripristino…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Copie automatiche dell'archivio cifrato e ripristino di una copia precedente</source>
+            <translation>Copie automatiche dell'archivio cifrato e ripristino di una copia precedente</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -5499,6 +5623,29 @@ Include config_sshmanager</translation>
             <location filename="../src/sshcommand.cpp" line="0" />
             <source>Opzione «%1» non consentita: è impostata da SSH Manager dai dati della connessione</source>
             <translation>Opzione «%1» non consentita: è impostata da SSH Manager dai dati della connessione</translation>
+        </message>
+    </context>
+    <context>
+        <name>vaultbackup</name>
+        <message>
+            <location filename="../src/vaultbackup.cpp" line="0" />
+            <source>Impossibile creare la cartella dei backup %1.</source>
+            <translation>Impossibile creare la cartella dei backup %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/vaultbackup.cpp" line="0" />
+            <source>Impossibile scrivere il backup %1.</source>
+            <translation>Impossibile scrivere il backup %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/vaultbackup.cpp" line="0" />
+            <source>Impossibile leggere %1.</source>
+            <translation>Impossibile leggere %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/vaultbackup.cpp" line="0" />
+            <source>Impossibile sostituire l'archivio %1.</source>
+            <translation>Impossibile sostituire l'archivio %1.</translation>
         </message>
     </context>
 </TS>

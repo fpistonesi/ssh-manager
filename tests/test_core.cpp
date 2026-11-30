@@ -9,6 +9,8 @@
 #include "sessionlog.h"
 #include "sshcommand.h"
 #include "totp.h"
+#include "vault.h"
+#include "vaultbackup.h"
 
 #include <QDateTime>
 #include <QFile>
@@ -45,6 +47,7 @@ private slots:
     void sshOptionsAgainstServer();
     void logRules();
     void logRetention();
+    void vaultBackups();
 
 private:
     QTemporaryDir settingsDir_;
@@ -660,6 +663,70 @@ void CoreTest::logRetention()
     QVERIFY(QFile::exists(dir.filePath(QStringLiteral("notes.log"))));
     QVERIFY(QFile::exists(dir.filePath(QStringLiteral("2026-01-01_10-00-00_saved.txt"))));
     QVERIFY(QFileInfo(dir.filePath(QStringLiteral("2026-01-01_10-00-00_dir.log"))).isDir());
+}
+
+// A real vault: backups are made only when due or forced and when the
+// contents changed, rotated, and a restored backup opens with its password.
+void CoreTest::vaultBackups()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString vaultPath = dir.filePath(QStringLiteral("vault.db"));
+    const QString folder = dir.filePath(QStringLiteral("backups"));
+    const QByteArray password("correct horse battery staple");
+    QString error;
+
+    // Nothing to back up before the vault exists.
+    QVERIFY(vaultbackup::makeIfDue(vaultPath, folder, 3, 86400, true, &error).isEmpty());
+    QVERIFY(error.isEmpty());
+
+    Vault vault(vaultPath);
+    QVERIFY2(vault.create(password, QByteArray(R"({"version":4,"root":{"id":"root","type":"folder","children":[]}})"), &error),
+             qPrintable(error));
+    const QByteArray original = [&] {
+        QFile f(vaultPath);
+        return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    }();
+
+    const QString first = vaultbackup::makeIfDue(vaultPath, folder, 3, 86400, false, &error);
+    QVERIFY2(!first.isEmpty(), qPrintable(error));
+    // Too recent, and identical even when forced.
+    QVERIFY(vaultbackup::makeIfDue(vaultPath, folder, 3, 86400, false, &error).isEmpty());
+    QVERIFY(vaultbackup::makeIfDue(vaultPath, folder, 3, 86400, true, &error).isEmpty());
+
+    // New contents: forced backups, rotated to the newest 3.
+    for (int i = 0; i < 4; ++i) {
+        QVERIFY(vault.save(QByteArray(R"({"version":4,"root":{"id":"root","type":"folder","children":[]},"n":)")
+                               + QByteArray::number(i) + "}",
+                           &error));
+        QVERIFY2(!vaultbackup::makeIfDue(vaultPath, folder, 3, 86400, true, &error).isEmpty(),
+                 qPrintable(error));
+    }
+    const QVector<vaultbackup::Entry> entries = vaultbackup::list(folder);
+    QCOMPARE(entries.size(), 3);
+    QVERIFY(!QFile::exists(first)); // the oldest went first
+    // Newest first, even within the same second.
+    QFile newest(entries.first().path);
+    QVERIFY(newest.open(QIODevice::ReadOnly));
+    QFile current(vaultPath);
+    QVERIFY(current.open(QIODevice::ReadOnly));
+    QCOMPARE(newest.readAll(), current.readAll());
+    newest.close();
+    current.close();
+
+    // Restore the oldest kept backup and open it with the password.
+    vault.lock();
+    QVERIFY2(vaultbackup::restore(entries.last().path, vaultPath, &error), qPrintable(error));
+    Vault restored(vaultPath);
+    QByteArray payload;
+    QVERIFY2(restored.unlock(password, &payload, &error), qPrintable(error));
+    QVERIFY(payload.contains("\"n\":1"));
+    restored.lock();
+    QVERIFY(original != payload); // different from the very first version
+
+    QVERIFY(!vaultbackup::restore(dir.filePath(QStringLiteral("missing.db")), vaultPath, &error));
+    QCOMPARE(vaultbackup::prune(folder, 1), 2);
+    QCOMPARE(vaultbackup::list(folder).size(), 1);
 }
 
 QTEST_GUILESS_MAIN(CoreTest)

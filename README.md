@@ -21,6 +21,8 @@ commands, snippets and host health checks.
 - Auto-lock after inactivity (1–60 minutes or never) and manual lock with `Ctrl+L`. On lock,
   sessions are closed and decrypted data is wiped from memory.
 - Private keys can be imported into the vault, so they never sit unencrypted on disk.
+- Automatic, rotated backups of the encrypted vault (daily, and before imports and password
+  changes), optionally to a synced folder, with a restore that checks the backup first.
 - Host key verification on first connection (SHA-256 fingerprint) and a known-hosts manager
   that shows the fingerprint, first-seen date and the connections that use each key.
 
@@ -315,6 +317,7 @@ can change it from *View › Appearance › Language*.
 | Accepted host keys | `~/.config/sshmanager/known_hosts` | `%LOCALAPPDATA%\sshmanager\known_hosts` |
 | Settings (no secrets) | `~/.config/sshmanager/sshmanager.conf` | registry, `HKCU\Software\sshmanager\sshmanager` |
 | Session temp files | `~/.config/sshmanager/run/` (mode `0700`) | `%LOCALAPPDATA%\sshmanager\run\` |
+| Vault backups (default, configurable) | `~/.config/sshmanager/backups/` | `%LOCALAPPDATA%\sshmanager\backups\` |
 | Session logs (default, configurable) | `~/Documents/SSH Manager/logs/` | `Documents\SSH Manager\logs\` |
 
 ### Portable mode

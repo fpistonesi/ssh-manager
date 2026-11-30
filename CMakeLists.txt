@@ -19,6 +19,8 @@ add_executable(sshmanager
   src/model.h
   src/vault.cpp
   src/vault.h
+  src/vaultbackup.cpp
+  src/vaultbackup.h
   src/masterdialog.cpp
   src/masterdialog.h
   src/sshcommand.cpp
@@ -153,6 +155,8 @@ if(SSHMANAGER_BUILD_TESTS)
     src/localshells.cpp
     src/sshcommand.cpp
     src/snippets.cpp
+    src/vault.cpp
+    src/vaultbackup.cpp
     src/model.cpp
     src/crypto.cpp
     src/paths.cpp

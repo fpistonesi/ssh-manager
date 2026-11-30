@@ -4470,6 +4470,130 @@ Include config_sshmanager</translation>
                 <numerusform>Deleted %n expired logs</numerusform>
             </translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Backup automatico non riuscito: %1</source>
+            <translation>Automatic backup failed: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Backup dell'archivio salvato</source>
+            <translation>Vault backup saved</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Backup dell'archivio</source>
+            <translation>Vault backups</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Backup automatici</source>
+            <translation>Automatic backups</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Una copia dell'archivio cifrato al primo salvataggio di ogni giorno, prima di ogni importazione e prima di cambiare la master password</source>
+            <translation>A copy of the encrypted vault at the first save of each day, before every import and before changing the master password</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source> backup</source>
+            <translation> backups</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Conserva gli ultimi</source>
+            <translation>Keep the last</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>I backup sono copie dell'archivio già cifrato e si aprono con la master password valida quando sono stati fatti. Per proteggerti anche dalla perdita del disco scegli una cartella su un altro disco o sincronizzata (OneDrive, Nextcloud…).</source>
+            <translation>Backups are copies of the already encrypted vault and open with the master password that was valid when they were made. To be safe from losing the disk too, choose a folder on another disk or a synchronised one (OneDrive, Nextcloud…).</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Data</source>
+            <translation>Date</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Dimensione</source>
+            <translation>Size</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Backup ora</source>
+            <translation>Back up now</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ripristina…</source>
+            <translation>Restore…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Cartella dei backup</source>
+            <translation>Backup folder</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>L'ultimo backup è già identico all'archivio attuale.</source>
+            <translation>The latest backup is already identical to the current vault.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Password del backup</source>
+            <translation>Backup password</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Il contenuto del backup non è valido.</source>
+            <translation>The backup contents are not valid.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ripristina backup</source>
+            <translation>Restore backup</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Sostituire l'archivio attuale con il backup %1?
+
+Le sessioni aperte verranno chiuse. Prima viene salvata una copia dell'archivio attuale, ripristinabile allo stesso modo. Dopo il ripristino la master password è quella del backup.</source>
+            <translation>Replace the current vault with the backup %1?
+
+Open sessions will be closed. A copy of the current vault is saved first and can be restored the same way. After the restore the master password is the backup's one.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ripristino annullato</source>
+            <translation>Restore cancelled</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Impossibile salvare una copia dell'archivio attuale: %1</source>
+            <translation>Cannot save a copy of the current vault: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ripristino non riuscito</source>
+            <translation>Restore failed</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Archivio ripristinato dal backup %1</source>
+            <translation>Vault restored from the backup %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Backup automatici e ripristino…</source>
+            <translation>Automatic backups and restore…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Copie automatiche dell'archivio cifrato e ripristino di una copia precedente</source>
+            <translation>Automatic copies of the encrypted vault and restore of an earlier copy</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -5499,6 +5623,29 @@ Include config_sshmanager</translation>
             <location filename="../src/sshcommand.cpp" line="0" />
             <source>Opzione «%1» non consentita: è impostata da SSH Manager dai dati della connessione</source>
             <translation>Option «%1» not allowed: SSH Manager sets it from the connection</translation>
+        </message>
+    </context>
+    <context>
+        <name>vaultbackup</name>
+        <message>
+            <location filename="../src/vaultbackup.cpp" line="0" />
+            <source>Impossibile creare la cartella dei backup %1.</source>
+            <translation>Cannot create the backup folder %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/vaultbackup.cpp" line="0" />
+            <source>Impossibile scrivere il backup %1.</source>
+            <translation>Cannot write the backup %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/vaultbackup.cpp" line="0" />
+            <source>Impossibile leggere %1.</source>
+            <translation>Cannot read %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/vaultbackup.cpp" line="0" />
+            <source>Impossibile sostituire l'archivio %1.</source>
+            <translation>Cannot replace the vault %1.</translation>
         </message>
     </context>
 </TS>
