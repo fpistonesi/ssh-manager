@@ -64,6 +64,9 @@ signals:
     // The program ended; `unexpected` when it was not a normal logout.
     void sessionEnded(SessionView *self, const QString &reason, bool unexpected);
     void reconnectRequested(SessionView *self);
+    // "Terminate the tmux session on the server" (closing the window only
+    // detaches from it).
+    void tmuxKillRequested(SessionView *self);
     void attentionChanged(SessionView *self);
     void bellRang(SessionView *self);
     // "Quick connection to <selected host>" from the context menu.

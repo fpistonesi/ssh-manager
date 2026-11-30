@@ -107,4 +107,5 @@ private:
     QPlainTextEdit *notes_ = nullptr;
     QLineEdit *startupCommand_ = nullptr;
     QCheckBox *logSession_ = nullptr;
+    QCheckBox *useTmux_ = nullptr;
 };

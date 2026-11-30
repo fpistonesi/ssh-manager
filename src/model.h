@@ -101,6 +101,11 @@ struct Connection {
     QString startupCommand;
     // Write every session of this connection to a text log (see SessionLog).
     bool logSession = false;
+    // Run the session inside tmux on the server, so it survives disconnections.
+    bool useTmux = false;
+    // Transient: the tmux session this terminal attaches to ("sshm-web"),
+    // kept by Reconnect; never saved.
+    QString tmuxSession;
     // Remote folders bookmarked in the file transfer window.
     QStringList remoteBookmarks;
     bool local = false;  // transient local shell, never saved in the vault

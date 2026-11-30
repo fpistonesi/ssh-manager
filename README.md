@@ -57,6 +57,8 @@ commands, snippets and host health checks.
 - Local terminal with a choice of shell: Command Prompt, Windows PowerShell, PowerShell 7, each
   WSL distribution and Git Bash on Windows; the shells of `/etc/shells` on Linux.
 - Session end bar showing the reason, exit code and duration, with one-click **Reconnect**.
+- Persistent sessions with tmux (per connection): the session keeps running on the server
+  when the connection drops, and Reconnect attaches to it again.
 - Broadcast input to several sessions at once (`Ctrl+Shift+B`).
 - Snippets with variables (`${host}`, `${user}`, `${port}`, …) and per-host command history.
 - Scrollback search, clickable links, copy-on-select, and activity/bell indicators.

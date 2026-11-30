@@ -48,6 +48,7 @@ private slots:
     void logRules();
     void logRetention();
     void vaultBackups();
+    void tmuxCommands();
 
 private:
     QTemporaryDir settingsDir_;
@@ -727,6 +728,39 @@ void CoreTest::vaultBackups()
     QVERIFY(!vaultbackup::restore(dir.filePath(QStringLiteral("missing.db")), vaultPath, &error));
     QCOMPARE(vaultbackup::prune(folder, 1), 2);
     QCOMPARE(vaultbackup::list(folder).size(), 1);
+}
+
+void CoreTest::tmuxCommands()
+{
+    QCOMPARE(tmux::baseName(QStringLiteral("Web Server (prod)")), QStringLiteral("sshm-web-server-prod"));
+    QCOMPARE(tmux::baseName(QStringLiteral("***")), QStringLiteral("sshm-session"));
+    QCOMPARE(tmux::baseName(QString(60, QLatin1Char('a'))).size(), 5 + 40);
+
+    const QString plain = tmux::remoteCommand(QStringLiteral("sshm-web"), QString());
+    QVERIFY(plain.startsWith(QStringLiteral("exec sh -c '")));
+    QVERIFY2(plain.contains(QStringLiteral("new-session -A -s '\\''sshm-web'\\''")), qPrintable(plain));
+
+    // A startup command with quotes survives both quoting levels.
+    const QString startup = tmux::remoteCommand(QStringLiteral("sshm-web"), QStringLiteral("echo 'hi' && cd /srv"));
+    QVERIFY2(startup.contains(QStringLiteral("echo")), qPrintable(startup));
+    QCOMPARE(startup.count(QStringLiteral("cd /srv")), 2); // in tmux, and without tmux
+    QCOMPARE(tmux::killCommand(QStringLiteral("sshm-web")), QStringLiteral("tmux kill-session -t 'sshm-web'"));
+
+    // The plan of a tmux session asks for a terminal and carries the command.
+    QTemporaryDir runtime;
+    Connection connection;
+    connection.id = QStringLiteral("t");
+    connection.host = QStringLiteral("example.com");
+    connection.user = QStringLiteral("alice");
+    connection.auth = AuthType::Agent;
+    connection.useTmux = true;
+    connection.tmuxSession = QStringLiteral("sshm-web");
+    const SshPlan plan = buildSshPlan(connection, {}, runtime.path());
+    QVERIFY(plan.valid);
+    QVERIFY(plan.args.contains(QStringLiteral("-t")));
+    QCOMPARE(plan.args.last(), plain);
+    for (const QString &file : plan.temporaryFiles)
+        QFile::remove(file);
 }
 
 QTEST_GUILESS_MAIN(CoreTest)

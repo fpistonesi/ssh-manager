@@ -11,6 +11,7 @@
 #include "sshcommand.h"
 
 #include <QLabel>
+#include <QProcess>
 #include <QTableWidget>
 #include <QTreeView>
 
@@ -36,6 +37,7 @@ private slots:
     void localShellsRun_data();
     void localShellsRun();
     void filesPanelAgainstServer();
+    void tmuxAgainstServer();
 
 private:
     SshPlan shellPlan(const QString &command) const;
@@ -350,6 +352,97 @@ void SessionTest::filesPanelAgainstServer()
         QTest::qWait(300);
         panel.grab().save(QDir(snapshot).filePath(QStringLiteral("files-panel.png")));
     }
+}
+
+// Optional, against a disposable sshd with tmux (same variables as above):
+// a second window with the same tmux name reattaches to the session left by
+// the first one, the startup command runs once, and the kill command ends it.
+void SessionTest::tmuxAgainstServer()
+{
+    const int port = qEnvironmentVariableIntValue("SSHM_E2E_PORT");
+    if (port <= 0 || !qEnvironmentVariableIsSet("SSHM_E2E_TMUX"))
+        QSKIP("set SSHM_E2E_PORT, SSHM_E2E_USER, SSHM_E2E_PASSWORD and SSHM_E2E_TMUX to run");
+    QTemporaryDir runtime;
+    QVERIFY(runtime.isValid());
+    const QString knownHosts = runtime.filePath(QStringLiteral("known_hosts"));
+
+    Connection connection;
+    connection.id = QStringLiteral("tmux");
+    connection.name = QStringLiteral("tmux e2e");
+    connection.host = QStringLiteral("127.0.0.1");
+    connection.port = quint16(port);
+    connection.user = qEnvironmentVariable("SSHM_E2E_USER");
+    connection.password = qEnvironmentVariable("SSHM_E2E_PASSWORD").toUtf8();
+    connection.auth = AuthType::Password;
+    connection.useTmux = true;
+    connection.tmuxSession = QStringLiteral("sshm-e2e");
+    connection.startupCommand = QStringLiteral("echo created >> /tmp/sshm-count");
+
+    // The app's plans, with a temporary known_hosts and the real helper.
+    const auto adjust = [&](SshPlan plan) {
+        for (QString &arg : plan.args) {
+            if (arg.startsWith(QLatin1String("UserKnownHostsFile=")))
+                arg = QStringLiteral("UserKnownHostsFile=") + knownHosts;
+            else if (arg == QLatin1String("StrictHostKeyChecking=ask"))
+                arg = QStringLiteral("StrictHostKeyChecking=accept-new");
+        }
+        for (QString &entry : plan.environment) {
+            if (entry.startsWith(QLatin1String("SSH_ASKPASS=")))
+                entry = QStringLiteral("SSH_ASKPASS=") + QStringLiteral(SSHMANAGER_EXE);
+        }
+        return plan;
+    };
+    const auto remote = [&](const QString &command) {
+        SshPlan plan = adjust(buildCommandPlan(connection, {}, runtime.path()));
+        QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+        for (const QString &entry : std::as_const(plan.environment)) {
+            const int equals = entry.indexOf(QLatin1Char('='));
+            environment.insert(entry.left(equals), entry.mid(equals + 1));
+        }
+        QProcess ssh;
+        ssh.setProcessEnvironment(environment);
+        ssh.start(plan.program, plan.args << command);
+        ssh.waitForFinished(30000);
+        for (const QString &file : std::as_const(plan.temporaryFiles))
+            QFile::remove(file);
+        const QString err = QString::fromUtf8(ssh.readAllStandardError()).trimmed();
+        if (ssh.exitCode() != 0 && !err.isEmpty())
+            qInfo("ssh: %s", qPrintable(err.left(400)));
+        return QString::fromUtf8(ssh.readAllStandardOutput()).trimmed();
+    };
+    QCOMPARE(remote(QStringLiteral("echo control-ok")), QStringLiteral("control-ok"));
+    remote(QStringLiteral("rm -f /tmp/sshm-count; tmux kill-server 2>/dev/null; true"));
+
+    for (int window = 0; window < 2; ++window) {
+        auto *view = new SessionView(connection, adjust(buildSshPlan(connection, {}, runtime.path())));
+        view->resize(800, 400);
+        view->show();
+        view->start();
+        // Wait until the tmux session exists on the server, then close the
+        // window: ssh ends, tmux keeps running (detached).
+        const bool created = waitFor([&] {
+            return remote(QStringLiteral("tmux has-session -t sshm-e2e 2>/dev/null && echo yes"))
+                   == QLatin1String("yes");
+        }, 30000);
+        if (!created) {
+            const QString screen = runtime.filePath(QStringLiteral("screen.txt"));
+            QString ignored;
+            view->saveOutput(screen, &ignored);
+            qInfo("terminal: %s", qPrintable(readAll(screen).simplified().left(1500)));
+            qInfo("args: %s", qPrintable(view->plan().args.join(QStringLiteral(" | ")).right(600)));
+        }
+        QVERIFY2(created, "tmux session not created");
+        QTest::qWait(500);
+        delete view;
+        QTest::qWait(500);
+    }
+    QCOMPARE(remote(QStringLiteral("tmux list-sessions -F '#S'")), QStringLiteral("sshm-e2e"));
+    QCOMPARE(remote(QStringLiteral("wc -l < /tmp/sshm-count")), QStringLiteral("1"));
+
+    remote(tmux::killCommand(connection.tmuxSession));
+    QCOMPARE(remote(QStringLiteral("tmux has-session -t sshm-e2e 2>/dev/null && echo yes || echo no")),
+             QStringLiteral("no"));
+    connection.clearSensitive();
 }
 
 QTEST_MAIN(SessionTest)

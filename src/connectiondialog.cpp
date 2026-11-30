@@ -340,6 +340,22 @@ ConnectionDialog::ConnectionDialog(const ConnectionStore &store, QWidget *parent
     startupLayout->addWidget(startupHint);
     terminalPageLayout->addWidget(startupGroup);
 
+    auto *tmuxGroup = new QGroupBox(tr("Sessione persistente"), this);
+    auto *tmuxLayout = new QVBoxLayout(tmuxGroup);
+    useTmux_ = new QCheckBox(tr("Usa tmux sul server"), tmuxGroup);
+    tmuxLayout->addWidget(useTmux_);
+    auto *tmuxHint = new QLabel(
+        tr("La sessione continua sul server anche se la connessione cade (VPN, sospensione, "
+           "blocco): Riconnetti la riprende com'era. Chiudere la finestra la stacca soltanto; per "
+           "chiuderla davvero usa \"Termina la sessione tmux\" dal menu del terminale o esci dalla "
+           "shell. Serve tmux sul server, altrimenti si apre una shell normale. Dentro tmux la "
+           "cronologia si scorre con Ctrl+B [ e la registrazione su file non riporta l'output."),
+        tmuxGroup);
+    tmuxHint->setWordWrap(true);
+    tmuxHint->setEnabled(false);
+    tmuxLayout->addWidget(tmuxHint);
+    terminalPageLayout->addWidget(tmuxGroup);
+
     auto *logGroup = new QGroupBox(tr("Registrazione"), this);
     auto *logLayout = new QVBoxLayout(logGroup);
     logSession_ = new QCheckBox(tr("Registra le sessioni su file"), logGroup);
@@ -713,6 +729,7 @@ void ConnectionDialog::setConnection(const Connection &connection)
     notes_->setPlainText(connection.notes);
     startupCommand_->setText(connection.startupCommand);
     logSession_->setChecked(connection.logSession);
+    useTmux_->setChecked(connection.useTmux);
     favorite_->setChecked(connection.favorite);
     tags_->setText(connection.tags.join(QStringLiteral(", ")));
     terminal_ = connection.terminal;
@@ -788,6 +805,7 @@ Connection ConnectionDialog::connection() const
     connection.notes = notes_->toPlainText();
     connection.startupCommand = startupCommand_->text().trimmed();
     connection.logSession = logSession_->isChecked();
+    connection.useTmux = useTmux_->isChecked();
     connection.favorite = favorite_->isChecked();
     connection.jumpHost = jumpHost_->isChecked();
     for (const QString &tag : tags_->text().split(QLatin1Char(','), Qt::SkipEmptyParts)) {

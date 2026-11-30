@@ -600,12 +600,15 @@ static SshPlan buildPlan(const Connection &connection, const QVector<Connection>
                                 ? QString()
                                 : snippets::expandBuiltins(effective.startupCommand.trimmed(),
                                                            effective);
-    if (!startup.isEmpty())
+    const bool inTmux = mode == PlanMode::Session && !effective.tmuxSession.isEmpty();
+    if (!startup.isEmpty() || inTmux)
         plan.args << QStringLiteral("-t");
 
     plan.args << QStringLiteral("-p") << QString::number(effective.port);
     plan.args << effective.user + QLatin1Char('@') + effective.host;
-    if (!startup.isEmpty())
+    if (inTmux)
+        plan.args << tmux::remoteCommand(effective.tmuxSession, startup);
+    else if (!startup.isEmpty())
         plan.args << startup + QStringLiteral("; exec \"${SHELL:-/bin/sh}\" -l");
 
     plan.askpassFile = askpassFile;
@@ -756,3 +759,52 @@ QString x11Display()
 }
 
 } // namespace sshoptions
+
+namespace tmux {
+
+namespace {
+
+// POSIX single quoting for the remote sh.
+QString quote(const QString &text)
+{
+    QString escaped = text;
+    escaped.replace(QLatin1Char('\''), QLatin1String("'\\''"));
+    return QLatin1Char('\'') + escaped + QLatin1Char('\'');
+}
+
+} // namespace
+
+QString baseName(const QString &connectionName)
+{
+    QString name = connectionName.toLower();
+    name.replace(QRegularExpression(QStringLiteral("[^a-z0-9_-]+")), QStringLiteral("-"));
+    name.remove(QRegularExpression(QStringLiteral("^-+|-+$")));
+    if (name.isEmpty())
+        name = QStringLiteral("session");
+    return QStringLiteral("sshm-") + name.left(40);
+}
+
+QString remoteCommand(const QString &session, const QString &startup)
+{
+    const QString shell = QStringLiteral("exec \"${SHELL:-/bin/sh}\" -l");
+    const QString notice = QCoreApplication::translate(
+        "tmux", "SSH Manager: tmux non è installato su questo server, si apre una shell normale "
+                "(la sessione non sopravvive alle disconnessioni).");
+    QString script = QStringLiteral("if command -v tmux >/dev/null 2>&1; then exec tmux new-session -A -s ")
+                     + quote(session);
+    // Only when the session is created: tmux ignores the command on attach.
+    if (!startup.isEmpty())
+        script += QLatin1Char(' ') + quote(startup + QStringLiteral("; ") + shell);
+    script += QStringLiteral("; else printf '%s\\n' ") + quote(notice) + QStringLiteral("; ");
+    if (!startup.isEmpty())
+        script += startup + QStringLiteral("; ");
+    script += shell + QStringLiteral("; fi");
+    return QStringLiteral("exec sh -c ") + quote(script);
+}
+
+QString killCommand(const QString &session)
+{
+    return QStringLiteral("tmux kill-session -t ") + quote(session);
+}
+
+} // namespace tmux

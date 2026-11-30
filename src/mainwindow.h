@@ -106,7 +106,12 @@ private:
     void loadSettings();
 
     bool resolveConnection(const QString &id, Connection *effective, QVector<Connection> *chain);
-    void openConnection(const QString &id);
+    // `tmuxSession`: reattach to this tmux session (Reconnect); empty picks a
+    // free name when the connection uses tmux.
+    void openConnection(const QString &id, const QString &tmuxSession = QString());
+    QString freeTmuxName(const Connection &connection) const;
+    // "Terminate the tmux session": kill it on the server, then close the window.
+    void killTmuxSession(SessionView *session);
     void openLocalTerminal();
     void showQuickPalette();
     void connectQuick(const QString &target);

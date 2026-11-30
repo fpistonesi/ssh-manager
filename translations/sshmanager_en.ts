@@ -887,6 +887,21 @@ Ciphers=aes256-gcm@openssh.com</translation>
             <source>Opzione SSH non valida</source>
             <translation>Invalid SSH option</translation>
         </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Sessione persistente</source>
+            <translation>Persistent session</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Usa tmux sul server</source>
+            <translation>Use tmux on the server</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>La sessione continua sul server anche se la connessione cade (VPN, sospensione, blocco): Riconnetti la riprende com'era. Chiudere la finestra la stacca soltanto; per chiuderla davvero usa &quot;Termina la sessione tmux&quot; dal menu del terminale o esci dalla shell. Serve tmux sul server, altrimenti si apre una shell normale. Dentro tmux la cronologia si scorre con Ctrl+B [ e la registrazione su file non riporta l'output.</source>
+            <translation>The session keeps running on the server even if the connection drops (VPN, sleep, lock): Reconnect resumes it as it was. Closing the window only detaches it; to really close it use &quot;Terminate the tmux session&quot; from the terminal menu or exit the shell. tmux is needed on the server, otherwise a plain shell opens. Inside tmux, scroll back with Ctrl+B [; logging to a file does not record the output.</translation>
+        </message>
     </context>
     <context>
         <name>ConnectionPicker</name>
@@ -4644,6 +4659,26 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <source>Apri una sessione SSH: qui compariranno i file del server, con invio e ricezione.</source>
             <translation>Open an SSH session: the server's files will appear here, to send and receive.</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Termina la sessione tmux</source>
+            <translation>Terminate the tmux session</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Terminare la sessione tmux «%1» su %2? I programmi in esecuzione al suo interno verranno chiusi.</source>
+            <translation>Terminate the tmux session «%1» on %2? The programs running inside it will be closed.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Sessione tmux «%1» terminata</source>
+            <translation>tmux session «%1» terminated</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Sessione tmux «%1» non terminata: %2</source>
+            <translation>tmux session «%1» not terminated: %2</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -5098,6 +5133,16 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <location filename="../src/sessionview.cpp" line="0" />
             <source>Apri il file di log</source>
             <translation>Open the log file</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Termina la sessione tmux sul server…</source>
+            <translation>Terminate the tmux session on the server…</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Chiudendo la finestra la sessione tmux resta attiva sul server; così invece viene chiusa con i programmi al suo interno</source>
+            <translation>Closing the window leaves the tmux session running on the server; this closes it with the programs inside it</translation>
         </message>
     </context>
     <context>
@@ -5696,6 +5741,14 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <location filename="../src/vaultbackup.cpp" line="0" />
             <source>Impossibile sostituire l'archivio %1.</source>
             <translation>Cannot replace the vault %1.</translation>
+        </message>
+    </context>
+    <context>
+        <name>tmux</name>
+        <message>
+            <location filename="../src/sshcommand.cpp" line="0" />
+            <source>SSH Manager: tmux non è installato su questo server, si apre una shell normale (la sessione non sopravvive alle disconnessioni).</source>
+            <translation>SSH Manager: tmux is not installed on this server, opening a plain shell (the session does not survive disconnections).</translation>
         </message>
     </context>
 </TS>

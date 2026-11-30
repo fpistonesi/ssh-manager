@@ -251,6 +251,8 @@ void SessionView::refreshStatus()
     QString text = connection_.local ? tr("sessione locale") : connection_.target();
     if (tunnels > 0)
         text += QStringLiteral(" · %1 tunnel").arg(tunnels);
+    if (!connection_.tmuxSession.isEmpty())
+        text += QStringLiteral(" · tmux %1").arg(connection_.tmuxSession);
     if (finished_)
         text += QStringLiteral(" · sessione terminata");
     else if (started_)
@@ -545,6 +547,13 @@ void SessionView::showContextMenu(const QPoint &pos)
         });
     }
 
+    if (!connection_.tmuxSession.isEmpty()) {
+        menu.addSeparator();
+        QAction *kill = menu.addAction(tr("Termina la sessione tmux sul server…"), this,
+                                       [this] { emit tmuxKillRequested(this); });
+        kill->setToolTip(tr("Chiudendo la finestra la sessione tmux resta attiva sul server; "
+                            "così invece viene chiusa con i programmi al suo interno"));
+    }
     if (finished_) {
         menu.addAction(QIcon::fromTheme(QStringLiteral("view-refresh"),
                                         style()->standardIcon(QStyle::SP_BrowserReload)),

@@ -105,6 +105,8 @@ QJsonObject connectionToJson(const Connection &c)
         o[QStringLiteral("logSession")] = true;
     if (c.autoStartTunnels)
         o[QStringLiteral("autoStartTunnels")] = true;
+    if (c.useTmux)
+        o[QStringLiteral("tmux")] = true;
     if (!c.ssh.isDefault()) {
         QJsonObject ssh;
         ssh[QStringLiteral("compression")] = c.ssh.compression;
@@ -164,6 +166,7 @@ Connection connectionFromJson(const QJsonObject &o, bool legacy)
     c.startupCommand = o.value(QStringLiteral("startupCommand")).toString();
     c.logSession = o.value(QStringLiteral("logSession")).toBool(false);
     c.autoStartTunnels = o.value(QStringLiteral("autoStartTunnels")).toBool(false);
+    c.useTmux = o.value(QStringLiteral("tmux")).toBool(false);
     const QJsonObject ssh = o.value(QStringLiteral("ssh")).toObject();
     c.ssh.compression = ssh.value(QStringLiteral("compression")).toBool(false);
     c.ssh.forwardAgent = ssh.value(QStringLiteral("forwardAgent")).toBool(false);
@@ -328,7 +331,7 @@ QJsonObject ConnectionStore::toJson() const
 {
     QJsonObject document;
     // 3: per-connection jumpHost flag.
-    // 4: second factor (otp, totpSecret, totp), logSession, autoStartTunnels, ssh.
+    // 4: second factor (otp, totpSecret, totp), logSession, autoStartTunnels, ssh, tmux.
     document[QStringLiteral("version")] = 4;
     document[QStringLiteral("root")] = nodeToJson(root);
 

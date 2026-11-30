@@ -47,6 +47,22 @@ SftpPlan buildSftpPlan(const Connection &connection, const QVector<Connection> &
 
 QString expandUserPath(const QString &path);
 
+namespace tmux {
+
+// "sshm-" plus the connection name reduced to letters, digits, '-' and '_'.
+QString baseName(const QString &connectionName);
+
+// The remote command of a tmux session: attach to `session` or create it
+// (running `startup` first, if any, then a login shell); without tmux on the
+// server, a notice and a plain login shell. Run through "sh -c", so the login
+// shell's syntax does not matter.
+QString remoteCommand(const QString &session, const QString &startup);
+
+// "tmux kill-session -t <session>", for a non-interactive ssh.
+QString killCommand(const QString &session);
+
+} // namespace tmux
+
 // Extra "-o" options of a connection (SshOptions::extra).
 namespace sshoptions {
 

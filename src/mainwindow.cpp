@@ -3029,7 +3029,8 @@ void MainWindow::reconnectSession(SessionView *old)
     if (connection.local) {
         startSession(connection, old->plan()); // local shell or external tool: same command
     } else if (!locked_ && store_.findConnection(connection.id)) {
-        openConnection(connection.id); // fresh credentials and key files
+        // Fresh credentials and key files; back into the same tmux session.
+        openConnection(connection.id, connection.tmuxSession);
     } else if (old->plan().temporaryFiles.isEmpty()) {
         startSession(connection, old->plan()); // quick connection: nothing stored
     } else {
@@ -4555,7 +4556,71 @@ bool MainWindow::resolveConnection(const QString &id, Connection *effective,
     return true;
 }
 
-void MainWindow::openConnection(const QString &id)
+QString MainWindow::freeTmuxName(const Connection &connection) const
+{
+    // A second window of the same connection gets its own tmux session, so
+    // the two do not mirror each other.
+    const QString base = tmux::baseName(connection.displayName());
+    QSet<QString> used;
+    for (const SessionView *session : sessions_)
+        used.insert(session->connection().tmuxSession);
+    QString name = base;
+    for (int i = 2; used.contains(name); ++i)
+        name = base + QLatin1Char('-') + QString::number(i);
+    return name;
+}
+
+void MainWindow::killTmuxSession(SessionView *session)
+{
+    if (!sessions_.contains(session) || locked_)
+        return;
+    const Connection connection = session->connection();
+    if (connection.tmuxSession.isEmpty())
+        return;
+    if (QMessageBox::question(this, tr("Termina la sessione tmux"),
+                              tr("Terminare la sessione tmux «%1» su %2? I programmi in esecuzione "
+                                 "al suo interno verranno chiusi.")
+                                  .arg(connection.tmuxSession, connection.displayName()),
+                              QMessageBox::Yes | QMessageBox::No, QMessageBox::No)
+        != QMessageBox::Yes)
+        return;
+
+    Connection effective;
+    QVector<Connection> chain;
+    if (!resolveConnection(connection.id, &effective, &chain))
+        return;
+    const SshPlan plan = buildCommandPlan(effective, chain, paths::runtimeDir());
+    effective.clearSensitive();
+    for (Connection &hop : chain)
+        hop.clearSensitive();
+    if (!plan.valid) {
+        for (const QString &path : plan.temporaryFiles)
+            QFile::remove(path);
+        QMessageBox::warning(this, tr("Termina la sessione tmux"), plan.error);
+        return;
+    }
+    auto *run = new RemoteRun(plan, tmux::killCommand(connection.tmuxSession), QByteArray(), 30000, this);
+    const QStringList files = plan.temporaryFiles;
+    const QString name = connection.tmuxSession;
+    connect(run, &RemoteRun::finished, this, [this, run, files, name](const RemoteRun::Result &result) {
+        for (const QString &path : files)
+            QFile::remove(path);
+        run->deleteLater();
+        statusBar()->showMessage(result.ok()
+                                     ? tr("Sessione tmux «%1» terminata").arg(name)
+                                     : tr("Sessione tmux «%1» non terminata: %2")
+                                           .arg(name, QString::fromUtf8(result.err).trimmed()),
+                                 8000);
+    });
+    run->start();
+    // The window only detached: close it now.
+    for (QMdiSubWindow *sub : mdi_->subWindowList()) {
+        if (sub->widget() == session)
+            sub->close();
+    }
+}
+
+void MainWindow::openConnection(const QString &id, const QString &tmuxSession)
 {
     if (locked_)
         return;
@@ -4564,6 +4629,8 @@ void MainWindow::openConnection(const QString &id)
     QVector<Connection> chain;
     if (!resolveConnection(id, &effective, &chain))
         return;
+    if (effective.useTmux)
+        effective.tmuxSession = tmuxSession.isEmpty() ? freeTmuxName(effective) : tmuxSession;
 
     const SshPlan plan = buildSshPlan(effective, chain, paths::runtimeDir());
     effective.clearSensitive();
@@ -5139,6 +5206,7 @@ void MainWindow::startSession(const Connection &connection, const SshPlan &plan)
     });
     connect(session, &SessionView::quickConnectRequested, this, &MainWindow::connectQuick);
     connect(session, &SessionView::reconnectRequested, this, &MainWindow::reconnectSession);
+    connect(session, &SessionView::tmuxKillRequested, this, &MainWindow::killTmuxSession);
     connect(session, &SessionView::outputSettled, this, [this](SessionView *from) {
         const QString title = tr("Output fermo in %1").arg(from->connection().displayName());
         statusBar()->showMessage(title, 8000);

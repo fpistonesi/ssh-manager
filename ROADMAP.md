@@ -8,7 +8,7 @@ implementazione in [docs/confronto-mobaxterm.md](docs/confronto-mobaxterm.md).
 
 ## Priorità alta
 
-### 1. Sessioni persistenti e riconnessione (tmux/screen)
+### 1. Sessioni persistenti e riconnessione (tmux/screen) — IN PARTE
 Opzione per host “usa tmux”; all'apertura `tmux new -A -s sshmanager-<nome>`, pulsante
 “Riconnetti” che riapre la stessa sottofinestra, ripristino della disposizione dopo un crash
 o un riavvio.
@@ -18,6 +18,17 @@ sessione termina e il lavoro in corso si perde. Con tmux il processo remoto sopr
 l'app diventa il posto da cui riprendere il lavoro, non solo da cui aprirlo.
 
 **Sforzo:** M/L. Nessuna dipendenza nuova lato client; tmux va previsto sul server.
+
+Stato: IN PARTE, in tre passi. 1) tmux, fatto: opzione per connessione "Usa tmux sul server"
+(scheda Terminale); la sessione si apre con `tmux new-session -A -s sshm-<nome>` (`-2`, `-3`… per
+una seconda finestra della stessa connessione), passando da `sh -c` così la shell di login non
+conta; il comando all'avvio gira solo alla creazione; senza tmux sul server un avviso e una
+shell normale. Chiudere la finestra stacca; Riconnetti si riattacca alla stessa sessione; "Termina
+la sessione tmux sul server…" nel menu del terminale la chiude con `tmux kill-session`. Nome tmux
+nella barra della sessione. Limiti noti: dentro tmux la cronologia si scorre con Ctrl+B [ e il log
+su file non riporta l'output (tmux usa lo schermo alternativo). Provato contro un container
+OpenSSH con tmux (riattacco, comando all'avvio una sola volta, chiusura). 2) Riconnessione
+automatica sulle cadute di rete, da fare. 3) Riapertura delle sessioni dopo un riavvio, da fare.
 
 ### 2. Autenticazione a più fattori e keyboard-interactive — COMPLETATO
 Supporto a OTP/TOTP, Duo, prompt multipli e `keyboard-interactive`; campo “serve OTP” per
@@ -506,8 +517,9 @@ passi, per milestone:
    esempio.
 2. **M2 — Compatibilità SSH:** fatta.
 3. **Backup automatici del vault (18):** fatti; resta l'audit delle credenziali.
-4. **M3 — Lavoro quotidiano:** pannello file (22) fatto nella fase A; tmux (1), poi la fase B
-   del 22 (segui la cartella del terminale).
+4. **M3 — Lavoro quotidiano:** pannello file (22, fase A) e tmux (1, primo passo) fatti; poi
+   riconnessione automatica e riapertura delle sessioni (1), fase B del 22 (segui la cartella
+   del terminale).
 4. **M4 — Layout:** terminale diviso e finestre staccabili (14).
 5. **M5 — Protocolli:** seriale e Telnet (25), RDP/VNC via tunnel (23).
 6. **M6 — Rifiniture:** barra di monitoraggio (26), evidenziazione (27), registrazione
