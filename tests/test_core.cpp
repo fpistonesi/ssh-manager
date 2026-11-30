@@ -6,6 +6,7 @@
 #include "askpass.h"
 #include "foreignimport.h"
 #include "localshells.h"
+#include "sessionend.h"
 #include "sessionlog.h"
 #include "sshcommand.h"
 #include "totp.h"
@@ -49,6 +50,8 @@ private slots:
     void logRetention();
     void vaultBackups();
     void tmuxCommands();
+    void sessionEndNetwork_data();
+    void sessionEndNetwork();
 
 private:
     QTemporaryDir settingsDir_;
@@ -761,6 +764,48 @@ void CoreTest::tmuxCommands()
     QCOMPARE(plan.args.last(), plain);
     for (const QString &file : plan.temporaryFiles)
         QFile::remove(file);
+}
+
+// Which session ends are worth an automatic reconnection.
+void CoreTest::sessionEndNetwork_data()
+{
+    QTest::addColumn<int>("exitCode");
+    QTest::addColumn<bool>("crashed");
+    QTest::addColumn<bool>("local");
+    QTest::addColumn<QString>("output");
+    QTest::addColumn<bool>("network");
+
+    QTest::newRow("timeout") << 255 << false << false << "Timeout, server 10.0.0.5 not responding.\r\n" << true;
+    QTest::newRow("reset (Windows)") << 255 << false << false
+                                     << "client_loop: send disconnect: Connection reset\r\n" << true;
+    QTest::newRow("broken pipe") << 255 << false << false << "packet_write_wait: Broken pipe\r\n" << true;
+    QTest::newRow("refused (restart)") << 255 << false << false
+                                       << "ssh: connect to host web port 22: Connection refused\r\n" << true;
+    QTest::newRow("dns (vpn down)") << 255 << false << false
+                                    << "ssh: Could not resolve hostname web.internal: unknown\r\n" << true;
+    QTest::newRow("closed by server") << 255 << false << false
+                                      << "Connection closed by 10.0.0.5 port 22\r\n" << true;
+    QTest::newRow("closed by remote (Windows -1)")
+        << -1 << false << false
+        << "carol@srv:~$ Connection to 127.0.0.1 closed by remote host.\r\nConnection to 127.0.0.1 closed.\r\n"
+        << true;
+    QTest::newRow("auth") << 255 << false << false << "alice@web: Permission denied (publickey).\r\n" << false;
+    QTest::newRow("host key") << 255 << false << false << "Host key verification failed.\r\n" << false;
+    QTest::newRow("logout") << 0 << false << false << "logout\r\nConnection to web closed.\r\n" << false;
+    QTest::newRow("tmux detach") << 0 << false << false << "[detached (from session sshm-web)]\r\n" << false;
+    QTest::newRow("unknown 255") << 255 << false << false << "some other error\r\n" << false;
+    QTest::newRow("crashed") << 1 << true << false << "Connection reset\r\n" << false;
+    QTest::newRow("local shell") << 255 << false << true << "Connection reset\r\n" << false;
+}
+
+void CoreTest::sessionEndNetwork()
+{
+    QFETCH(int, exitCode);
+    QFETCH(bool, crashed);
+    QFETCH(bool, local);
+    QFETCH(QString, output);
+    QFETCH(bool, network);
+    QCOMPARE(sessionend::describe(true, exitCode, crashed, output, local).network, network);
 }
 
 QTEST_GUILESS_MAIN(CoreTest)

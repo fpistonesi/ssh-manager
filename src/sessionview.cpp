@@ -85,13 +85,26 @@ SessionView::SessionView(const Connection &connection, const SshPlan &plan, QWid
         tr("Riconnetti"), endBar_);
     reconnect->setToolTip(tr("Apri di nuovo la connessione in questa posizione"));
     auto *closeSession = new QPushButton(tr("Chiudi"), endBar_);
+    cancelReconnect_ = new QPushButton(tr("Annulla"), endBar_);
+    cancelReconnect_->setToolTip(tr("Non riconnettere automaticamente questa sessione"));
+    cancelReconnect_->hide();
     endLayout->addWidget(endIcon_);
     endLayout->addWidget(endLabel_, 1);
     endLayout->addWidget(reconnect);
+    endLayout->addWidget(cancelReconnect_);
     endLayout->addWidget(closeSession);
+    connect(cancelReconnect_, &QPushButton::clicked, this, &SessionView::cancelReconnect);
+
+    reconnectTimer_ = new QTimer(this);
+    reconnectTimer_->setInterval(1000);
+    connect(reconnectTimer_, &QTimer::timeout, this, &SessionView::reconnectTick);
     endBar_->hide();
     layout->addWidget(endBar_, 0);
-    connect(reconnect, &QPushButton::clicked, this, [this] { emit reconnectRequested(this); });
+    connect(reconnect, &QPushButton::clicked, this, [this] {
+        reconnectTimer_->stop(); // "now", by hand: the attempt count starts over
+        autoReconnecting_ = false;
+        emit reconnectRequested(this);
+    });
     connect(closeSession, &QPushButton::clicked, this, [this] {
         for (QWidget *w = parentWidget(); w; w = w->parentWidget()) {
             if (auto *sub = qobject_cast<QMdiSubWindow *>(w)) {
@@ -167,6 +180,13 @@ SessionView::SessionView(const Connection &connection, const SshPlan &plan, QWid
         exitKnown = true;
         exitCode = terminal_->exitCode();
         crashed = terminal_->exitCrashed() && !terminating_;
+#ifdef _WIN32
+        // OpenSSH for Windows exits with -1 (0xFFFFFFFF) when the server
+        // closes the connection; the ConPTY backend counts every code from
+        // 0xC0000000 up as a crash, but -1 is not an NTSTATUS failure.
+        if (crashed && exitCode == -1)
+            crashed = false;
+#endif
 #endif
         endReason_ = sessionend::describe(exitKnown, exitCode, crashed, output, connection_.local);
         if (log_) {
@@ -298,7 +318,8 @@ void SessionView::showEndBar(bool exitKnown, int exitCode)
     }
     if (!facts.isEmpty())
         parts << facts.join(QStringLiteral(" · "));
-    endLabel_->setText(parts.join(QStringLiteral(" — ")));
+    endText_ = parts.join(QStringLiteral(" — "));
+    endLabel_->setText(endText_);
     endIcon_->setPixmap(style()
                             ->standardIcon(endReason_.unexpected ? QStyle::SP_MessageBoxWarning
                                                                  : QStyle::SP_MessageBoxInformation)
@@ -374,6 +395,41 @@ void SessionView::sendText(const QString &text)
     normalized.replace(QLatin1String("\r\n"), QLatin1String("\r"));
     normalized.replace(QLatin1Char('\n'), QLatin1Char('\r'));
     terminal_->sendText(normalized);
+}
+
+void SessionView::scheduleReconnect(int seconds, int attempt, int maxAttempts)
+{
+    if (!finished_)
+        return;
+    reconnectSeconds_ = qMax(1, seconds) + 1; // the first tick shows `seconds`
+    reconnectAttempt_ = attempt;
+    reconnectMax_ = maxAttempts;
+    cancelReconnect_->show();
+    reconnectTimer_->start();
+    reconnectTick(); // show the countdown at once
+}
+
+void SessionView::reconnectTick()
+{
+    if (--reconnectSeconds_ > 0) {
+        endLabel_->setText(endText_ + QStringLiteral(" — ")
+                           + tr("riconnessione automatica tra %1 s (tentativo %2 di %3)")
+                                 .arg(reconnectSeconds_)
+                                 .arg(reconnectAttempt_)
+                                 .arg(reconnectMax_));
+        return;
+    }
+    reconnectTimer_->stop();
+    autoReconnecting_ = true;
+    emit reconnectRequested(this);
+}
+
+void SessionView::cancelReconnect()
+{
+    reconnectTimer_->stop();
+    autoReconnecting_ = false;
+    cancelReconnect_->hide();
+    endLabel_->setText(endText_);
 }
 
 bool SessionView::isLogging() const

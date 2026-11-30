@@ -4679,6 +4679,21 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <source>Sessione tmux «%1» non terminata: %2</source>
             <translation>tmux session «%1» not terminated: %2</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riconnessione automatica</source>
+            <translation>Automatic reconnection</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Quando una sessione cade per un problema di rete, riconnettila da sola con attese crescenti (con tmux riprende la stessa sessione). Mai dopo un logout o un errore di autenticazione.</source>
+            <translation>When a session drops because of a network problem, reconnect it automatically with growing waits (with tmux it resumes the same session). Never after a logout or an authentication error.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riconnessione automatica di %1 sospesa dopo %2 tentativi</source>
+            <translation>Automatic reconnection of %1 stopped after %2 attempts</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -4991,6 +5006,11 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <source>La shell è uscita con codice %1</source>
             <translation>The shell exited with code %1</translation>
         </message>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>Connessione chiusa dal server (riavvio o arresto?)</source>
+            <translation>Connection closed by the server (restart or shutdown?)</translation>
+        </message>
     </context>
     <context>
         <name>SessionView</name>
@@ -5143,6 +5163,21 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <location filename="../src/sessionview.cpp" line="0" />
             <source>Chiudendo la finestra la sessione tmux resta attiva sul server; così invece viene chiusa con i programmi al suo interno</source>
             <translation>Closing the window leaves the tmux session running on the server; this closes it with the programs inside it</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Annulla</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Non riconnettere automaticamente questa sessione</source>
+            <translation>Do not reconnect this session automatically</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>riconnessione automatica tra %1 s (tentativo %2 di %3)</source>
+            <translation>reconnecting automatically in %1 s (attempt %2 of %3)</translation>
         </message>
     </context>
     <context>

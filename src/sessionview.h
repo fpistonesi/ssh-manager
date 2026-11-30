@@ -12,7 +12,9 @@
 class QFrame;
 class QKeyEvent;
 class QLabel;
+class QPushButton;
 class QTermWidget;
+class QTimer;
 class SessionLog;
 
 // One MDI session: a QTermWidget running the ssh client for a saved
@@ -45,6 +47,16 @@ public:
     void sendText(const QString &text);
     void start();
     void applyTerminalProfile(const TerminalProfile &profile);
+
+    // Automatic reconnection after a network failure (MainWindow decides).
+    bool endedByNetwork() const { return finished_ && endReason_.network; }
+    qint64 uptimeSeconds() const { return uptime_.isValid() ? uptime_.elapsed() / 1000 : 0; }
+    int reconnectAttempt() const { return reconnectAttempt_; }
+    void setReconnectAttempt(int attempt) { reconnectAttempt_ = attempt; }
+    // Counts down in the end bar, then emits reconnectRequested().
+    void scheduleReconnect(int seconds, int attempt, int maxAttempts);
+    void cancelReconnect();
+    bool isAutoReconnecting() const { return autoReconnecting_; }
 
     // Text log of the output from now on (see SessionLog).
     bool isLogging() const;
@@ -88,6 +100,7 @@ protected:
 
 private:
     void refreshStatus();
+    void reconnectTick();
     void showEndBar(bool exitKnown, int exitCode);
     void setNotifyOnSilence(bool enabled);
     void setAttention(Attention attention);
@@ -113,6 +126,13 @@ private:
     QFrame *endBar_ = nullptr;
     QLabel *endIcon_ = nullptr;
     QLabel *endLabel_ = nullptr;
+    QString endText_;          // the end bar text without the countdown
+    QPushButton *cancelReconnect_ = nullptr;
+    QTimer *reconnectTimer_ = nullptr;
+    int reconnectSeconds_ = 0;
+    int reconnectAttempt_ = 0;
+    int reconnectMax_ = 0;
+    bool autoReconnecting_ = false;
     bool notifyOnSilence_ = false;
     bool sawOutput_ = false;
     bool terminating_ = false;

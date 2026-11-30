@@ -638,6 +638,19 @@ void MainWindow::createActions()
         tr("Colori, font, cursore e cronologia della connessione attiva"));
     connect(terminalAction_, &QAction::triggered, this, &MainWindow::customizeActiveTerminal);
 
+    autoReconnectAction_ = new QAction(tr("Riconnessione automatica"), this);
+    autoReconnectAction_->setIconText(tr("Riconnessione automatica"));
+    autoReconnectAction_->setCheckable(true);
+    autoReconnectAction_->setChecked(
+        QSettings().value(QStringLiteral("sessions/autoReconnect"), true).toBool());
+    autoReconnectAction_->setToolTip(
+        tr("Quando una sessione cade per un problema di rete, riconnettila da sola con attese "
+           "crescenti (con tmux riprende la stessa sessione). Mai dopo un logout o un errore di "
+           "autenticazione."));
+    connect(autoReconnectAction_, &QAction::toggled, this, [](bool on) {
+        QSettings().setValue(QStringLiteral("sessions/autoReconnect"), on);
+    });
+
     recordAction_ = new QAction(tr("Registra su file"), this);
     recordAction_->setIconText(tr("Registra"));
     recordAction_->setCheckable(true);
@@ -909,7 +922,8 @@ void MainWindow::createActions()
         {externalToolsAction_, "tools"},        {importSshConfigAction_, "file-import"},
         {exportSshConfigAction_, "file-export"}, {generateKeyAction_, "key-add"},
         {copyKeyAction_, "key-send"},           {recordAction_, "record"},
-        {importPuttyAction_, "file-import"},    {backupsAction_, "refresh"},
+        {importPuttyAction_, "file-import"},    {backupsAction_, "backup"},
+        {autoReconnectAction_, "refresh"},
         {saveOutputAction_, "save"},            {logSettingsAction_, "folder-log"},
     };
     for (const auto &entry : actionIcons) {
@@ -1141,7 +1155,9 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
            {makeGroup(tr("Input"),
                       {makeButton(broadcastAction_, tabs), makeStack({includeAction_}, tabs)},
                       tabs),
-            makeGroup(tr("Terminale"), {makeButton(terminalAction_, tabs)}, tabs),
+            makeGroup(tr("Terminale"),
+                      {makeButton(terminalAction_, tabs), makeStack({autoReconnectAction_}, tabs)},
+                      tabs),
             makeGroup(tr("Registrazione"),
                       {makeButton(recordAction_, tabs),
                        makeStack({saveOutputAction_, logSettingsAction_}, tabs)},
@@ -3012,6 +3028,28 @@ void MainWindow::handleSessionEnded(SessionView *session, const QString &reason,
     // Only a drop the user may not have seen is worth a desktop notification.
     if (unexpected && (!isActiveWindow() || activeSession() != session))
         notify(tr("Sessione %1 terminata").arg(name), reason, QSystemTrayIcon::Warning);
+    scheduleAutomaticReconnect(session);
+}
+
+// After a network failure: reconnect by itself, waiting 5, 10, 20, 40 and
+// then 60 s, up to kReconnectAttempts times. A session that stayed up for a
+// minute starts counting again.
+void MainWindow::scheduleAutomaticReconnect(SessionView *session)
+{
+    constexpr int kReconnectAttempts = 10;
+    if (!autoReconnectAction_->isChecked() || locked_ || !sessions_.contains(session)
+        || session->connection().local || !session->endedByNetwork())
+        return;
+    const int done = session->uptimeSeconds() >= 60 ? 0 : session->reconnectAttempt();
+    if (done >= kReconnectAttempts) {
+        statusBar()->showMessage(tr("Riconnessione automatica di %1 sospesa dopo %2 tentativi")
+                                     .arg(session->connection().displayName())
+                                     .arg(kReconnectAttempts),
+                                 10000);
+        return;
+    }
+    const int delay = qMin(60, 5 << qMin(done, 4));
+    session->scheduleReconnect(delay, done + 1, kReconnectAttempts);
 }
 
 void MainWindow::reconnectSession(SessionView *old)
@@ -3045,8 +3083,15 @@ void MainWindow::reconnectSession(SessionView *old)
         if (!before.contains(session))
             fresh = session;
     }
-    if (!fresh)
-        return; // cancelled, e.g. at the password prompt
+    if (!fresh) {
+        // Not started (cancelled at a prompt, plan error): an automatic
+        // attempt counts and the next one is scheduled.
+        if (old->isAutoReconnecting())
+            scheduleAutomaticReconnect(old);
+        return;
+    }
+    // Automatic attempts keep counting; a click on Reconnect starts over.
+    fresh->setReconnectAttempt(old->isAutoReconnecting() ? old->reconnectAttempt() : 0);
     // Same place and size as the window it replaces.
     for (QMdiSubWindow *sub : mdi_->subWindowList()) {
         if (sub->widget() == fresh && oldSub && !tabbedView_) {

@@ -157,6 +157,7 @@ if(SSHMANAGER_BUILD_TESTS)
     src/snippets.cpp
     src/vault.cpp
     src/vaultbackup.cpp
+    src/sessionend.cpp
     src/model.cpp
     src/crypto.cpp
     src/paths.cpp

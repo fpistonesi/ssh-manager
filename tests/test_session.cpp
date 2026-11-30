@@ -38,6 +38,8 @@ private slots:
     void localShellsRun();
     void filesPanelAgainstServer();
     void tmuxAgainstServer();
+    void reconnectCountdown();
+    void networkDropAgainstServer();
 
 private:
     SshPlan shellPlan(const QString &command) const;
@@ -443,6 +445,105 @@ void SessionTest::tmuxAgainstServer()
     QCOMPARE(remote(QStringLiteral("tmux has-session -t sshm-e2e 2>/dev/null && echo yes || echo no")),
              QStringLiteral("no"));
     connection.clearSensitive();
+}
+
+// The end bar's countdown: cancel stops it, otherwise Reconnect is requested
+// once, as an automatic attempt.
+void SessionTest::reconnectCountdown()
+{
+    Connection connection;
+    connection.id = QStringLiteral("countdown");
+    connection.name = QStringLiteral("countdown");
+    connection.local = true;
+    SessionView view(connection, shellPlan(QStringLiteral("exit 3")));
+    view.show();
+    QSignalSpy ended(&view, &SessionView::sessionEnded);
+    QSignalSpy reconnect(&view, &SessionView::reconnectRequested);
+    view.start();
+    QVERIFY(waitFor([&] { return ended.count() > 0; }));
+
+    view.scheduleReconnect(1, 1, 10);
+    view.cancelReconnect();
+    QTest::qWait(2500);
+    QCOMPARE(reconnect.count(), 0);
+    QVERIFY(!view.isAutoReconnecting());
+
+    view.scheduleReconnect(1, 2, 10);
+    QVERIFY(waitFor([&] { return reconnect.count() > 0; }, 5000));
+    QCOMPARE(reconnect.count(), 1);
+    QVERIFY(view.isAutoReconnecting());
+    QCOMPARE(view.reconnectAttempt(), 2);
+    QTest::qWait(1500);
+    QCOMPARE(reconnect.count(), 1); // once only
+}
+
+// Optional: the server goes away under an open session (SSHM_E2E_DROP is a
+// command that stops it, e.g. "wsl -e docker restart <container>"); the
+// session must end as a network failure, worth reconnecting.
+void SessionTest::networkDropAgainstServer()
+{
+    const int port = qEnvironmentVariableIntValue("SSHM_E2E_PORT");
+    const QString drop = qEnvironmentVariable("SSHM_E2E_DROP");
+    if (port <= 0 || drop.isEmpty())
+        QSKIP("set SSHM_E2E_PORT, SSHM_E2E_USER, SSHM_E2E_PASSWORD and SSHM_E2E_DROP to run");
+    QTemporaryDir runtime;
+    QVERIFY(runtime.isValid());
+
+    Connection connection;
+    connection.id = QStringLiteral("drop");
+    connection.name = QStringLiteral("drop");
+    connection.host = QStringLiteral("127.0.0.1");
+    connection.port = quint16(port);
+    connection.user = qEnvironmentVariable("SSHM_E2E_USER");
+    connection.password = qEnvironmentVariable("SSHM_E2E_PASSWORD").toUtf8();
+    connection.auth = AuthType::Password;
+    connection.ssh.keepAliveSeconds = 3; // notice the drop quickly
+
+    SshPlan plan = buildSshPlan(connection, {}, runtime.path());
+    for (QString &arg : plan.args) {
+        if (arg.startsWith(QLatin1String("UserKnownHostsFile=")))
+            arg = QStringLiteral("UserKnownHostsFile=") + runtime.filePath(QStringLiteral("known_hosts"));
+        else if (arg == QLatin1String("StrictHostKeyChecking=ask"))
+            arg = QStringLiteral("StrictHostKeyChecking=accept-new");
+    }
+    for (QString &entry : plan.environment) {
+        if (entry.startsWith(QLatin1String("SSH_ASKPASS=")))
+            entry = QStringLiteral("SSH_ASKPASS=") + QStringLiteral(SSHMANAGER_EXE);
+    }
+    connection.clearSensitive();
+
+    SessionView view(connection, plan);
+    view.resize(800, 400);
+    view.show();
+    QSignalSpy ended(&view, &SessionView::sessionEnded);
+    view.start();
+    QTest::qWait(4000); // logged in
+    if (!ended.isEmpty()) {
+        const QString screen = runtime.filePath(QStringLiteral("early.txt"));
+        QString ignored;
+        view.saveOutput(screen, &ignored);
+        qInfo("ended early: %s / %s", qPrintable(view.endReason()),
+              qPrintable(readAll(screen).simplified().right(400)));
+    }
+    QVERIFY(ended.isEmpty());
+
+#ifdef _WIN32
+    QProcess::execute(QStringLiteral("cmd.exe"), {QStringLiteral("/c"), drop});
+#else
+    QProcess::execute(QStringLiteral("/bin/sh"), {QStringLiteral("-c"), drop});
+#endif
+    QVERIFY2(waitFor([&] { return ended.count() > 0; }, 60000), "the session did not notice the drop");
+    qInfo("end: %s", qPrintable(view.endReason()));
+    if (!view.endedByNetwork()) {
+        const QString screen = runtime.filePath(QStringLiteral("screen.txt"));
+        QString ignored;
+        view.saveOutput(screen, &ignored);
+        qInfo("terminal: %s", qPrintable(readAll(screen).simplified().right(400)));
+#ifdef SSHMANAGER_QTW_EXIT_INFO
+        qInfo("exit code %d, crashed %d", view.terminal()->exitCode(), int(view.terminal()->exitCrashed()));
+#endif
+    }
+    QVERIFY2(view.endedByNetwork(), qPrintable(view.endReason()));
 }
 
 QTEST_MAIN(SessionTest)

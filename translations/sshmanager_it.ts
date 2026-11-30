@@ -4679,6 +4679,21 @@ Le sessioni aperte verranno chiuse. Prima viene salvata una copia dell'archivio 
             <source>Sessione tmux «%1» non terminata: %2</source>
             <translation>Sessione tmux «%1» non terminata: %2</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riconnessione automatica</source>
+            <translation>Riconnessione automatica</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Quando una sessione cade per un problema di rete, riconnettila da sola con attese crescenti (con tmux riprende la stessa sessione). Mai dopo un logout o un errore di autenticazione.</source>
+            <translation>Quando una sessione cade per un problema di rete, riconnettila da sola con attese crescenti (con tmux riprende la stessa sessione). Mai dopo un logout o un errore di autenticazione.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riconnessione automatica di %1 sospesa dopo %2 tentativi</source>
+            <translation>Riconnessione automatica di %1 sospesa dopo %2 tentativi</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -4991,6 +5006,11 @@ Le sessioni aperte verranno chiuse. Prima viene salvata una copia dell'archivio 
             <source>La shell è uscita con codice %1</source>
             <translation>La shell è uscita con codice %1</translation>
         </message>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>Connessione chiusa dal server (riavvio o arresto?)</source>
+            <translation>Connessione chiusa dal server (riavvio o arresto?)</translation>
+        </message>
     </context>
     <context>
         <name>SessionView</name>
@@ -5143,6 +5163,21 @@ Le sessioni aperte verranno chiuse. Prima viene salvata una copia dell'archivio 
             <location filename="../src/sessionview.cpp" line="0" />
             <source>Chiudendo la finestra la sessione tmux resta attiva sul server; così invece viene chiusa con i programmi al suo interno</source>
             <translation>Chiudendo la finestra la sessione tmux resta attiva sul server; così invece viene chiusa con i programmi al suo interno</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Annulla</source>
+            <translation>Annulla</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Non riconnettere automaticamente questa sessione</source>
+            <translation>Non riconnettere automaticamente questa sessione</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>riconnessione automatica tra %1 s (tentativo %2 di %3)</source>
+            <translation>riconnessione automatica tra %1 s (tentativo %2 di %3)</translation>
         </message>
     </context>
     <context>

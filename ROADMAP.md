@@ -28,7 +28,16 @@ la sessione tmux sul server…" nel menu del terminale la chiude con `tmux kill-
 nella barra della sessione. Limiti noti: dentro tmux la cronologia si scorre con Ctrl+B [ e il log
 su file non riporta l'output (tmux usa lo schermo alternativo). Provato contro un container
 OpenSSH con tmux (riattacco, comando all'avvio una sola volta, chiusura). 2) Riconnessione
-automatica sulle cadute di rete, da fare. 3) Riapertura delle sessioni dopo un riavvio, da fare.
+automatica, fatta: "Riconnessione automatica" (Sessioni › Terminale, attiva per default); solo
+dopo una caduta di rete riconosciuta dai messaggi di ssh (server che non risponde, connessione
+interrotta, rifiutata o chiusa dal server, nome non risolto), mai dopo logout, distacco da tmux,
+errori di autenticazione o di chiave host. Conto alla rovescia nella barra di fine sessione con
+Riconnetti ora e Annulla, attese 5, 10, 20, 40 e 60 s fino a 10 tentativi; una sessione rimasta
+su per un minuto riparte da zero. Con tmux riprende la stessa sessione. Provato contro un
+container: server congelato e server fermato. La seconda prova ha trovato un errore anche nella
+barra di fine sessione: OpenSSH per Windows esce con -1 quando il server chiude e il backend
+ConPTY lo contava come crash ("Il client ssh è stato interrotto"); ora il motivo è quello vero.
+3) Riapertura delle sessioni dopo un riavvio, da fare.
 
 ### 2. Autenticazione a più fattori e keyboard-interactive — COMPLETATO
 Supporto a OTP/TOTP, Duo, prompt multipli e `keyboard-interactive`; campo “serve OTP” per

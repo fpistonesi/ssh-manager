@@ -59,6 +59,8 @@ commands, snippets and host health checks.
 - Session end bar showing the reason, exit code and duration, with one-click **Reconnect**.
 - Persistent sessions with tmux (per connection): the session keeps running on the server
   when the connection drops, and Reconnect attaches to it again.
+- Automatic reconnection after network failures (not after a logout or an authentication
+  error), with a countdown you can cancel and growing waits.
 - Broadcast input to several sessions at once (`Ctrl+Shift+B`).
 - Snippets with variables (`${host}`, `${user}`, `${port}`, …) and per-host command history.
 - Scrollback search, clickable links, copy-on-select, and activity/bell indicators.

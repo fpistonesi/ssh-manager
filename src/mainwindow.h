@@ -83,6 +83,7 @@ private:
     void openLocalShell(const QString &shellId); // empty: the default shell
     void rebuildLocalShellMenu();
     void checkX11Server();
+    void scheduleAutomaticReconnect(SessionView *session);
     // SFTP plan for a saved connection (credentials resolved, then wiped).
     bool prepareSftp(const QString &id, Connection *effective, SftpPlan *plan, QString *error);
     void updateFilesPanel();
@@ -280,6 +281,7 @@ private:
     QAction *importPuttyAction_ = nullptr;
     QMenu *localShellMenu_ = nullptr;
     QAction *backupsAction_ = nullptr;
+    QAction *autoReconnectAction_ = nullptr;
     QAction *exportSshConfigAction_ = nullptr;
     QAction *generateKeyAction_ = nullptr;
     QAction *copyKeyAction_ = nullptr;
