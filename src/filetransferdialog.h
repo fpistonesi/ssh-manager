@@ -30,9 +30,18 @@ class FileTransferDialog : public QDialog {
     Q_OBJECT
 
 public:
+    // Window: the two-pane transfer window. Panel: an embeddable widget for
+    // the Files dock, with the remote side only; downloads go to a chosen
+    // folder (Downloads by default), uploads come from drag and drop or
+    // "Send files here…".
+    enum class Layout { Window, Panel };
+
     FileTransferDialog(const Connection &connection, const SftpPlan &plan,
-                       QWidget *parent = nullptr);
+                       QWidget *parent = nullptr, Layout layout = Layout::Window);
     ~FileTransferDialog() override;
+
+    QString connectionId() const { return connection_.id; }
+    bool hasTransfers() const { return hasActiveJobs(); }
 
 signals:
     // The remote bookmarks of this connection changed (saved in the vault).
@@ -137,8 +146,11 @@ private:
     QString remoteDropTarget(const QPoint &viewportPos) const;
     QString localDropTarget(const QPoint &viewportPos) const;
 
+    void sendFilesHere();
+
     Connection connection_;
     SftpPlan plan_;
+    Layout layout_ = Layout::Window;
 
     QThread *browserThread_ = nullptr;
     SftpSession *browser_ = nullptr;

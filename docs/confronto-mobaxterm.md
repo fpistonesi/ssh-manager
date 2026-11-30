@@ -22,7 +22,7 @@ Legenda: ✅ presente · 🟡 parziale · ❌ assente.
 | X11 forwarding | ✅ con X server integrato | ✅ verso un X server esterno (VcXsrv, X410) | Fatto (21); X server integrato no |
 | Agent SSH | ✅ MobAgent, carica le chiavi | 🟡 agent di sistema con forwarding | Forwarding fatto (21); caricamento delle chiavi del vault escluso |
 | Autenticazione 2FA | ✅ "2-steps authentication" | ✅ prompt keyboard-interactive in finestra, TOTP dal vault | Fatto (2) |
-| Browser SFTP | ✅ pannello laterale aperto con la sessione | 🟡 finestra separata, molto completa | **Da fare (22)**: pannello agganciato alla sessione |
+| Browser SFTP | ✅ pannello laterale aperto con la sessione | ✅ dock "File" che segue la sessione attiva, più la finestra a due pannelli | Fatto (22, fase A) |
 | "Segui la cartella del terminale" | ✅ | ❌ | **Da fare (22)**, seconda fase |
 | Modifica di file remoti | ✅ MobaTextEditor | ✅ editor locale associato, upload al salvataggio | Pari, nessun editor interno |
 | MultiExec (input a più sessioni) | ✅ | ✅ trasmissione `Ctrl+Shift+B` | Pari |

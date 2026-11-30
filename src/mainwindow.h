@@ -27,6 +27,8 @@ class QTimer;
 class QToolButton;
 class QTreeWidget;
 class QTreeWidgetItem;
+class FileTransferDialog;
+class QStackedWidget;
 class SessionView;
 class TunnelService;
 struct SshPlan;
@@ -81,6 +83,10 @@ private:
     void openLocalShell(const QString &shellId); // empty: the default shell
     void rebuildLocalShellMenu();
     void checkX11Server();
+    // SFTP plan for a saved connection (credentials resolved, then wiped).
+    bool prepareSftp(const QString &id, Connection *effective, SftpPlan *plan, QString *error);
+    void updateFilesPanel();
+    void closeFilePanels(bool all);
     // Automatic backups of the vault file (vaultbackup.h); `force` ignores
     // the once-a-day limit.
     void backupVault(bool force);
@@ -223,6 +229,10 @@ private:
     QTreeWidget *snippetList_ = nullptr;
     QLineEdit *snippetFilter_ = nullptr;
     QDockWidget *historyDock_ = nullptr;
+    QDockWidget *filesDock_ = nullptr;
+    QStackedWidget *filesStack_ = nullptr;
+    QLabel *filesPlaceholder_ = nullptr;
+    QHash<QString, FileTransferDialog *> filePanels_; // by connection id
     QTreeWidget *historyList_ = nullptr;
     QString historyConnectionId_;
     QTimer *historySaveTimer_ = nullptr;

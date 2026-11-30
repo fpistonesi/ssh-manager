@@ -70,6 +70,8 @@ commands, snippets and host health checks.
 - **File transfer** (`Ctrl+Shift+F`) over SFTP: a two-pane browser with a parallel queue,
   resume and retry, rename, delete and chmod, drag and drop, editing remote files with a
   local editor, and bookmarks.
+- **Files panel**: the same features in a dock that follows the active session, showing the
+  server's files next to the terminal; double-click to receive, drop files to send.
 - **Tunnels**:
   - local (`-L`), remote (`-R`) and dynamic SOCKS (`-D`);
   - run as background services with status, automatic restart and a tray icon;

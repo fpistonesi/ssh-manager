@@ -171,14 +171,24 @@ per modalità e prova con ssh.exe di Windows contro un container OpenSSH: X11 ac
 e opzione libera recapitata. Il caricamento delle chiavi del vault in ssh-agent resta escluso
 (l'agent di Windows le salva in modo persistente).
 
-### 22. Pannello file agganciato alla sessione
+### 22. Pannello file agganciato alla sessione — IN PARTE
 Pannello "File" che mostra il lato remoto della sessione attiva e la segue; in seconda fase
 "segui la cartella del terminale" tramite OSC 7 (patch qtermwidget 0004).
 
 **Perché:** è il modo in cui chi usa MobaXterm lavora con i file: terminale e file insieme,
 senza aprire una finestra separata.
 
-**Sforzo:** M/L. Richiede di estrarre il pannello remoto da `filetransferdialog.cpp`.
+**Sforzo:** M/L.
+
+Stato: fase A fatta. Invece di estrarre il pannello remoto, `FileTransferDialog` ha una
+modalità pannello (stessa coda parallela, ripresa, operazioni sui file, modifica remota e
+segnalibri, con il solo lato remoto) ospitata nel dock "File" (Connessioni › Connetti e
+Visualizza › Pannelli). Segue la sessione attiva con un pannello per connessione; le connessioni
+SFTP si aprono solo con il dock visibile e si chiudono con l'ultima sessione della connessione o
+al blocco. Riga "Ricevi in" (predefinita: Download, ricordata), doppio clic per ricevere,
+trascinamento da Esplora file e "Invia file qui…" (anche nella finestra classica) per inviare.
+Prova facoltativa in `test_session` contro un container OpenSSH: elenco della home e ricezione
+di un file. Resta la fase B, "segui la cartella del terminale".
 
 ## Priorità media
 
@@ -497,7 +507,8 @@ passi, per milestone:
    esempio.
 2. **M2 — Compatibilità SSH:** fatta.
 3. **Backup automatici del vault (18):** fatti; resta l'audit delle credenziali.
-4. **M3 — Lavoro quotidiano:** pannello file (22); tmux (1) subito dopo.
+4. **M3 — Lavoro quotidiano:** pannello file (22) fatto nella fase A; tmux (1), poi la fase B
+   del 22 (segui la cartella del terminale).
 4. **M4 — Layout:** terminale diviso e finestre staccabili (14).
 5. **M5 — Protocolli:** seriale e Telnet (25), RDP/VNC via tunnel (23).
 6. **M6 — Rifiniture:** barra di monitoraggio (26), evidenziazione (27), registrazione

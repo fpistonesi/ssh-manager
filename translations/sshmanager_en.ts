@@ -1692,6 +1692,36 @@ drag</translation>
             <source>Errore: %1</source>
             <translation>Error: %1</translation>
         </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Ricevi in</source>
+            <translation>Receive in</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Cartella di questo computer in cui arrivano i file ricevuti (doppio clic su un file o &quot;Ricevi in&quot; dal menu)</source>
+            <translation>Folder on this computer where received files go (double-click a file or &quot;Receive in&quot; from the menu)</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Scegli la cartella</source>
+            <translation>Choose the folder</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Invia file nella cartella remota…</source>
+            <translation>Send files to the remote folder…</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Invia file qui…</source>
+            <translation>Send files here…</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Doppio clic su un file per riceverlo; trascina qui i file da inviare.</source>
+            <translation>Double-click a file to receive it; drop files here to send them.</translation>
+        </message>
     </context>
     <context>
         <name>HostHealthDialog</name>
@@ -4593,6 +4623,26 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <location filename="../src/mainwindow.cpp" line="0" />
             <source>Copie automatiche dell'archivio cifrato e ripristino di una copia precedente</source>
             <translation>Automatic copies of the encrypted vault and restore of an earlier copy</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>File del server della sessione attiva, accanto al terminale</source>
+            <translation>Files of the active session's server, next to the terminal</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Connessione non disponibile.</source>
+            <translation>Connection not available.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Archivio bloccato.</source>
+            <translation>Vault locked.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Apri una sessione SSH: qui compariranno i file del server, con invio e ricezione.</source>
+            <translation>Open an SSH session: the server's files will appear here, to send and receive.</translation>
         </message>
     </context>
     <context>

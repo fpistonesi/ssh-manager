@@ -67,6 +67,7 @@
 #include <QScrollArea>
 #include <QSet>
 #include <QSpinBox>
+#include <QStackedWidget>
 #include <QStringList>
 #include <QTabBar>
 #include <QTabWidget>
@@ -284,6 +285,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
         updateSessionAction();
         highlightActiveSession();
         rebuildHistoryList();
+        updateFilesPanel();
         if (!locked_) {
             if (SessionView *session = activeSession())
                 session->terminal()->setFocus();
@@ -476,6 +478,12 @@ void MainWindow::setTheme(const QString &theme)
 MainWindow::~MainWindow()
 {
     qApp->removeEventFilter(this);
+    // Sessions first, while the window is intact: their "destroyed" handlers
+    // update the lists and close the Files panels.
+    const auto windows = mdi_->subWindowList();
+    for (QMdiSubWindow *sub : windows)
+        delete sub;
+    closeFilePanels(true);
 }
 
 void MainWindow::loadSettings()
@@ -1115,7 +1123,9 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
     addTab(tr("Connessioni"),
            {makeGroup(tr("Connetti"),
                       {makeButton(connectAction_, tabs), makeButton(quickAction_, tabs),
-                       makeStack({localTerminalAction_, transferAction_}, tabs)},
+                       makeStack({localTerminalAction_, transferAction_,
+                                  filesDock_->toggleViewAction()},
+                                 tabs)},
                       tabs),
             makeGroup(tr("Tunnel"), {makeButton(startTunnelsAction_, tabs)}, tabs),
             makeGroup(tr("Strumenti"),
@@ -1165,7 +1175,8 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
                                   sessionDock_->toggleViewAction(),
                                   tunnelDock_->toggleViewAction(),
                                   snippetDock_->toggleViewAction(),
-                                  historyDock_->toggleViewAction(), resetLayoutAction_},
+                                  historyDock_->toggleViewAction(),
+                                  filesDock_->toggleViewAction(), resetLayoutAction_},
                                  tabs)},
                       tabs)});
 
@@ -1905,6 +1916,31 @@ void MainWindow::createCommandDocks()
             historySaveTimer_->start();
             rebuildHistoryList();
         }
+    });
+
+    // --- Files of the active session's server (SFTP) -----------------------
+    // Panels are created only while the dock is visible: each one opens an
+    // SFTP connection (and may ask for a password or a code).
+    filesDock_ = new QDockWidget(tr("File"), this);
+    filesDock_->setObjectName(QStringLiteral("filesDock"));
+    filesDock_->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea
+                                | Qt::BottomDockWidgetArea);
+    filesStack_ = new QStackedWidget(filesDock_);
+    filesPlaceholder_ = new QLabel(filesStack_);
+    filesPlaceholder_->setAlignment(Qt::AlignCenter);
+    filesPlaceholder_->setWordWrap(true);
+    filesPlaceholder_->setEnabled(false);
+    filesPlaceholder_->setMargin(16);
+    filesStack_->addWidget(filesPlaceholder_);
+    filesDock_->setWidget(filesStack_);
+    filesDock_->toggleViewAction()->setIcon(icons::get(QStringLiteral("transfer")));
+    filesDock_->toggleViewAction()->setToolTip(
+        tr("File del server della sessione attiva, accanto al terminale"));
+    addDockWidget(Qt::RightDockWidgetArea, filesDock_);
+    filesDock_->hide();
+    connect(filesDock_, &QDockWidget::visibilityChanged, this, [this](bool visible) {
+        if (visible)
+            updateFilesPanel();
     });
 
     // History changes often: save it shortly after the last command instead
@@ -3430,6 +3466,7 @@ void MainWindow::lockVault()
     const auto windows = mdi_->subWindowList();
     for (QMdiSubWindow *sub : windows)
         sub->close();
+    closeFilePanels(true);
 
     store_.clearSensitive();
     store_.reset();
@@ -4553,6 +4590,102 @@ void MainWindow::openConnection(const QString &id)
     startSession(effective, plan);
 }
 
+bool MainWindow::prepareSftp(const QString &id, Connection *effective, SftpPlan *plan,
+                             QString *error)
+{
+    QVector<Connection> chain;
+    if (!resolveConnection(id, effective, &chain)) {
+        *error = tr("Connessione non disponibile.");
+        return false;
+    }
+    *plan = buildSftpPlan(*effective, chain, paths::runtimeDir());
+    effective->clearSensitive();
+    for (Connection &hop : chain)
+        hop.clearSensitive();
+    if (plan->valid && !QFileInfo::exists(plan->program)) {
+        plan->valid = false;
+        plan->error = tr("Il client \"ssh\" non è stato trovato in %1.").arg(plan->program);
+    }
+    if (!plan->valid) {
+        for (const QString &path : std::as_const(plan->temporaryFiles))
+            QFile::remove(path);
+        *error = plan->error;
+        return false;
+    }
+    return true;
+}
+
+// The Files dock shows the panel of the active session's connection,
+// creating it the first time.
+void MainWindow::updateFilesPanel()
+{
+    if (!filesDock_ || !filesDock_->isVisible())
+        return;
+    // The dock title stays "File": its toggle action (in the ribbon) shows it.
+    const auto placeholder = [this](const QString &text) {
+        filesPlaceholder_->setText(text);
+        filesStack_->setCurrentWidget(filesPlaceholder_);
+    };
+    if (locked_ || !vault_.isUnlocked()) {
+        placeholder(tr("Archivio bloccato."));
+        return;
+    }
+    SessionView *session = activeSession();
+    const QString id = session && !session->connection().local ? session->connection().id : QString();
+    if (id.isEmpty() || !store_.findConnection(id)) {
+        placeholder(tr("Apri una sessione SSH: qui compariranno i file del server, con invio e "
+                       "ricezione."));
+        return;
+    }
+
+    FileTransferDialog *panel = filePanels_.value(id);
+    if (!panel) {
+        Connection effective;
+        SftpPlan plan;
+        QString error;
+        if (!prepareSftp(id, &effective, &plan, &error)) {
+            placeholder(error);
+            return;
+        }
+        panel = new FileTransferDialog(effective, plan, nullptr, FileTransferDialog::Layout::Panel);
+        connect(panel, &FileTransferDialog::remoteBookmarksChanged, this,
+                [this](const QString &connectionId, const QStringList &bookmarks) {
+                    if (locked_)
+                        return;
+                    if (Connection *connection = store_.findConnection(connectionId)) {
+                        connection->remoteBookmarks = bookmarks;
+                        persist();
+                    }
+                });
+        filesStack_->addWidget(panel);
+        filePanels_.insert(id, panel);
+    }
+    filesStack_->setCurrentWidget(panel);
+}
+
+// Panels whose connection has no session left are closed (with their SFTP
+// connections); `all` closes every panel (lock).
+void MainWindow::closeFilePanels(bool all)
+{
+    QSet<QString> open;
+    if (!all) {
+        for (SessionView *session : std::as_const(sessions_))
+            open.insert(session->connection().id);
+    }
+    for (auto it = filePanels_.begin(); it != filePanels_.end();) {
+        if (open.contains(it.key())) {
+            ++it;
+            continue;
+        }
+        FileTransferDialog *panel = it.value();
+        filesStack_->removeWidget(panel);
+        panel->deleteLater();
+        it = filePanels_.erase(it);
+    }
+    if (!all && filesDock_ && filesDock_->isVisible())
+        updateFilesPanel();
+}
+
 void MainWindow::transferFiles()
 {
     if (locked_ || !vault_.isUnlocked())
@@ -4575,27 +4708,10 @@ void MainWindow::transferFiles()
     }
 
     Connection effective;
-    QVector<Connection> chain;
-    if (!resolveConnection(id, &effective, &chain))
-        return;
-
-    const SftpPlan plan = buildSftpPlan(effective, chain, paths::runtimeDir());
-    effective.clearSensitive();
-    for (Connection &hop : chain)
-        hop.clearSensitive();
-
-    if (!plan.valid) {
-        for (const QString &path : plan.temporaryFiles)
-            QFile::remove(path);
-        QMessageBox::warning(this, tr("Trasferimento file"), plan.error);
-        return;
-    }
-    if (!QFileInfo::exists(plan.program)) {
-        for (const QString &path : plan.temporaryFiles)
-            QFile::remove(path);
-        QMessageBox::critical(this, tr("OpenSSH non trovato"),
-                              tr("Il client \"ssh\" non è stato trovato in %1.")
-                                  .arg(plan.program));
+    SftpPlan plan;
+    QString error;
+    if (!prepareSftp(id, &effective, &plan, &error)) {
+        QMessageBox::warning(this, tr("Trasferimento file"), error);
         return;
     }
 
@@ -5042,6 +5158,7 @@ void MainWindow::startSession(const Connection &connection, const SshPlan &plan)
     });
     connect(session, &QObject::destroyed, this, [this, session] {
         sessions_.removeAll(session);
+        closeFilePanels(false);
         rebuildSessionList();
         updateStatus();
         updateSessionAction();

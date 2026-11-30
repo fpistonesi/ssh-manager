@@ -1692,6 +1692,36 @@ trascina</translation>
             <source>Errore: %1</source>
             <translation>Errore: %1</translation>
         </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Ricevi in</source>
+            <translation>Ricevi in</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Cartella di questo computer in cui arrivano i file ricevuti (doppio clic su un file o &quot;Ricevi in&quot; dal menu)</source>
+            <translation>Cartella di questo computer in cui arrivano i file ricevuti (doppio clic su un file o &quot;Ricevi in&quot; dal menu)</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Scegli la cartella</source>
+            <translation>Scegli la cartella</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Invia file nella cartella remota…</source>
+            <translation>Invia file nella cartella remota…</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Invia file qui…</source>
+            <translation>Invia file qui…</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Doppio clic su un file per riceverlo; trascina qui i file da inviare.</source>
+            <translation>Doppio clic su un file per riceverlo; trascina qui i file da inviare.</translation>
+        </message>
     </context>
     <context>
         <name>HostHealthDialog</name>
@@ -4593,6 +4623,26 @@ Le sessioni aperte verranno chiuse. Prima viene salvata una copia dell'archivio 
             <location filename="../src/mainwindow.cpp" line="0" />
             <source>Copie automatiche dell'archivio cifrato e ripristino di una copia precedente</source>
             <translation>Copie automatiche dell'archivio cifrato e ripristino di una copia precedente</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>File del server della sessione attiva, accanto al terminale</source>
+            <translation>File del server della sessione attiva, accanto al terminale</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Connessione non disponibile.</source>
+            <translation>Connessione non disponibile.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Archivio bloccato.</source>
+            <translation>Archivio bloccato.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Apri una sessione SSH: qui compariranno i file del server, con invio e ricezione.</source>
+            <translation>Apri una sessione SSH: qui compariranno i file del server, con invio e ricezione.</translation>
         </message>
     </context>
     <context>

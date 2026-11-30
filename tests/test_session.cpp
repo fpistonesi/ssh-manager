@@ -4,9 +4,15 @@
 // Settings go to an .ini file in a temporary folder, so the user's SSH
 // Manager settings are never touched.
 
+#include "filetransferdialog.h"
 #include "localshells.h"
 #include "sessionlog.h"
 #include "sessionview.h"
+#include "sshcommand.h"
+
+#include <QLabel>
+#include <QTableWidget>
+#include <QTreeView>
 
 #include <QApplication>
 #include <QDir>
@@ -29,6 +35,7 @@ private slots:
     void saveOutput();
     void localShellsRun_data();
     void localShellsRun();
+    void filesPanelAgainstServer();
 
 private:
     SshPlan shellPlan(const QString &command) const;
@@ -247,6 +254,102 @@ void SessionTest::localShellsRun()
     QVERIFY2(waitFor([&] { return ended.count() > 0; }, 30000), "the shell did not exit");
     const QString text = readAll(path);
     QVERIFY2(text.contains(QStringLiteral("] shell-ok\n")), qPrintable(text));
+}
+
+// Optional: the Files panel against a disposable sshd (SSHM_E2E_PORT,
+// SSHM_E2E_USER, SSHM_E2E_PASSWORD on 127.0.0.1, with a "sample.txt"
+// containing "hello-sftp" in the user's home). Lists the home folder and
+// receives the file with a double click.
+void SessionTest::filesPanelAgainstServer()
+{
+    const int port = qEnvironmentVariableIntValue("SSHM_E2E_PORT");
+    if (port <= 0)
+        QSKIP("set SSHM_E2E_PORT, SSHM_E2E_USER and SSHM_E2E_PASSWORD to run");
+    QTemporaryDir runtime;
+    QVERIFY(runtime.isValid());
+    const QString receive = dir_.filePath(QStringLiteral("received"));
+    QVERIFY(QDir().mkpath(receive));
+    QSettings().setValue(QStringLiteral("transfer/panelReceiveDir"), receive);
+
+    Connection connection;
+    connection.id = QStringLiteral("files");
+    connection.name = QStringLiteral("files");
+    connection.host = QStringLiteral("127.0.0.1");
+    connection.port = quint16(port);
+    connection.user = qEnvironmentVariable("SSHM_E2E_USER");
+    connection.password = qEnvironmentVariable("SSHM_E2E_PASSWORD").toUtf8();
+    connection.auth = AuthType::Password;
+
+    SftpPlan plan = buildSftpPlan(connection, {}, runtime.path());
+    QVERIFY2(plan.valid, qPrintable(plan.error));
+    // A temporary known_hosts: the test server never lands in the user's one.
+    for (QString &arg : plan.args) {
+        if (arg.startsWith(QLatin1String("UserKnownHostsFile=")))
+            arg = QStringLiteral("UserKnownHostsFile=") + runtime.filePath(QStringLiteral("known_hosts"));
+        else if (arg == QLatin1String("StrictHostKeyChecking=ask"))
+            arg = QStringLiteral("StrictHostKeyChecking=accept-new");
+    }
+    for (QString &entry : plan.environment) {
+        if (entry.startsWith(QLatin1String("SSH_ASKPASS=")))
+            entry = QStringLiteral("SSH_ASKPASS=") + QStringLiteral(SSHMANAGER_EXE);
+    }
+    connection.clearSensitive();
+
+    FileTransferDialog panel(connection, plan, nullptr, FileTransferDialog::Layout::Panel);
+    panel.resize(500, 500);
+    panel.show();
+
+    // The remote view is the visible tree; wait for the home listing.
+    QTreeView *remote = nullptr;
+    QModelIndex sample;
+    const bool listed = waitFor([&] {
+        for (QTreeView *view : panel.findChildren<QTreeView *>()) {
+            if (!view->isVisible())
+                continue;
+            for (int row = 0; row < view->model()->rowCount(); ++row) {
+                const QModelIndex index = view->model()->index(row, 0);
+                if (index.data().toString() == QLatin1String("sample.txt")) {
+                    remote = view;
+                    sample = index;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }, 30000);
+    QVERIFY2(listed, "the remote home was not listed");
+
+    // The view's double click signal, as a real double click emits it.
+    emit remote->doubleClicked(sample);
+    const QString received = QDir(receive).filePath(QStringLiteral("sample.txt"));
+    const bool done = waitFor([&] { return QFileInfo(received).size() > 0 && !panel.hasTransfers(); },
+                              30000);
+    if (!done) {
+        // What the queue says, to tell a missed click from a failed transfer.
+        QStringList rows;
+        for (QTableWidget *table : panel.findChildren<QTableWidget *>()) {
+            for (int row = 0; row < table->rowCount(); ++row) {
+                QStringList cells;
+                for (int column = 0; column < table->columnCount(); ++column)
+                    cells << (table->item(row, column) ? table->item(row, column)->text() : QString());
+                rows << cells.join(QStringLiteral(" | "));
+            }
+        }
+        qInfo("receive dir: %s", qPrintable(QDir(receive).entryList(QDir::Files).join(QStringLiteral(", "))));
+        qInfo("queue: %s", qPrintable(rows.join(QStringLiteral(" || "))));
+        for (QLabel *label : panel.findChildren<QLabel *>())
+            if (label->isVisible() && !label->text().isEmpty())
+                qInfo("label: %s", qPrintable(label->text()));
+    }
+    QVERIFY2(done, "the file was not received");
+    QCOMPARE(readAll(received).trimmed(), QStringLiteral("hello-sftp"));
+
+    // Optional picture of the connected panel, for a visual check.
+    const QString snapshot = qEnvironmentVariable("SSHM_SNAPSHOT_DIR");
+    if (!snapshot.isEmpty()) {
+        QTest::qWait(300);
+        panel.grab().save(QDir(snapshot).filePath(QStringLiteral("files-panel.png")));
+    }
 }
 
 QTEST_MAIN(SessionTest)
