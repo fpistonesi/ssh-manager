@@ -78,6 +78,12 @@ int groupBonus(const PaletteEntry &entry)
     case PaletteEntry::Kind::Connection:
         bonus = 2000;
         break;
+    case PaletteEntry::Kind::Snippet:
+        bonus = 1000;
+        break;
+    case PaletteEntry::Kind::LocalShell:
+        bonus = 500;
+        break;
     case PaletteEntry::Kind::Action:
         bonus = 0;
         break;

@@ -74,6 +74,9 @@ struct Connection {
     bool jumpHost = false;
     QStringList tags;
     QVector<TunnelConfig> tunnels;
+    // Start the enabled tunnels as a background service when the vault is
+    // first unlocked.
+    bool autoStartTunnels = false;
     TerminalProfile terminal;
     // Run on the server when the session opens, then an interactive shell.
     QString startupCommand;

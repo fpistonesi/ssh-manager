@@ -98,6 +98,7 @@ private:
 
     QComboBox *jump_ = nullptr;
     QTableWidget *tunnels_ = nullptr;
+    QCheckBox *autoStartTunnels_ = nullptr;
     QPlainTextEdit *notes_ = nullptr;
     QLineEdit *startupCommand_ = nullptr;
     QCheckBox *logSession_ = nullptr;

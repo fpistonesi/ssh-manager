@@ -35,8 +35,8 @@ commands, snippets and host health checks.
   in the vault (Base32 or `otpauth://` URI). A stored password is sent only once per
   connection attempt; retries are asked, never replayed.
 - Recursive jump hosts: each hop is another saved connection with its own credentials.
-- Command palette (`Ctrl+K`) with fuzzy search over connections, actions and recent hosts.
-  Typing `user@host:port` opens a throwaway session.
+- Command palette (`Ctrl+K`) with fuzzy search over connections, actions, snippets, local
+  shells and recent hosts. Typing `user@host:port` opens a throwaway session.
 - Selective export and import of encrypted archives, to share a few hosts with a colleague.
   Credentials are optional, and you choose how to handle duplicates.
 - OpenSSH interoperability:
@@ -48,6 +48,8 @@ commands, snippets and host health checks.
 
 **Sessions and terminal**
 - Tabbed or MDI view, with dockable panels whose layout is saved.
+- Local terminal with a choice of shell: Command Prompt, Windows PowerShell, PowerShell 7, each
+  WSL distribution and Git Bash on Windows; the shells of `/etc/shells` on Linux.
 - Session end bar showing the reason, exit code and duration, with one-click **Reconnect**.
 - Broadcast input to several sessions at once (`Ctrl+Shift+B`).
 - Snippets with variables (`${host}`, `${user}`, `${port}`, …) and per-host command history.
@@ -63,7 +65,8 @@ commands, snippets and host health checks.
   local editor, and bookmarks.
 - **Tunnels**:
   - local (`-L`), remote (`-R`) and dynamic SOCKS (`-D`);
-  - run as background services with status, automatic restart and a tray icon.
+  - run as background services with status, automatic restart and a tray icon;
+  - optionally started when the app opens.
 - **Batch execution** (`Ctrl+Shift+E`): run a command or snippet on many hosts and collect
   each host's exit code, stdout and stderr. Results can be saved as text or JSON.
 - **Host health**: load, memory, disks, failed systemd units and top processes, read with a

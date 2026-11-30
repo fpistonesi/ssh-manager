@@ -4,6 +4,7 @@
 // Settings go to an .ini file in a temporary folder, so the user's SSH
 // Manager settings are never touched.
 
+#include "localshells.h"
 #include "sessionlog.h"
 #include "sessionview.h"
 
@@ -26,6 +27,8 @@ private slots:
     void logsWholeSession();
     void startAndStopByHand();
     void saveOutput();
+    void localShellsRun_data();
+    void localShellsRun();
 
 private:
     SshPlan shellPlan(const QString &command) const;
@@ -179,6 +182,71 @@ void SessionTest::saveOutput()
     QString error;
     QVERIFY2(view.saveOutput(path, &error), qPrintable(error));
     QVERIFY(readAll(path).contains(QStringLiteral("saved-output-marker")));
+}
+
+// Each detected shell starts in the terminal with its own arguments; a
+// command is appended so that it exits by itself.
+void SessionTest::localShellsRun_data()
+{
+    QTest::addColumn<QString>("shellId");
+    QTest::addColumn<QStringList>("extra");
+    bool any = false;
+    for (const localshells::Shell &shell : localshells::available()) {
+        QStringList extra;
+#ifdef _WIN32
+        if (shell.id == QLatin1String("cmd"))
+            extra = {QStringLiteral("/c"), QStringLiteral("echo shell-ok")};
+        else if (shell.id == QLatin1String("powershell") || shell.id == QLatin1String("pwsh"))
+            extra = {QStringLiteral("-Command"), QStringLiteral("Write-Output shell-ok")};
+        else if (shell.id.startsWith(QLatin1String("wsl:")))
+            extra = {QStringLiteral("-e"), QStringLiteral("echo"), QStringLiteral("shell-ok")};
+        else if (shell.id == QLatin1String("gitbash"))
+            extra = {QStringLiteral("-c"), QStringLiteral("echo shell-ok")};
+#else
+        extra = {QStringLiteral("-c"), QStringLiteral("echo shell-ok")};
+#endif
+        if (extra.isEmpty())
+            continue;
+        QTest::newRow(qPrintable(shell.id)) << shell.id << extra;
+        any = true;
+    }
+    if (!any)
+        QTest::newRow("none") << QString() << QStringList();
+}
+
+void SessionTest::localShellsRun()
+{
+    QFETCH(QString, shellId);
+    QFETCH(QStringList, extra);
+    if (shellId.isEmpty())
+        QSKIP("no shells detected");
+    const localshells::Shell shell = localshells::find(shellId);
+
+    Connection connection;
+    connection.id = shellId;
+    connection.name = shell.name;
+    connection.local = true;
+    connection.logSession = true;
+    SshPlan plan;
+    plan.valid = true;
+    plan.program = shell.program;
+    plan.args = shell.args;
+#ifdef _WIN32
+    // "-i" (interactive) does not mix with "-c" for Git Bash.
+    if (shellId == QLatin1String("gitbash"))
+        plan.args.removeAll(QStringLiteral("-i"));
+#endif
+    plan.args += extra;
+
+    SessionView view(connection, plan);
+    view.resize(800, 400);
+    view.show();
+    QSignalSpy ended(&view, &SessionView::sessionEnded);
+    view.start();
+    const QString path = view.logPath();
+    QVERIFY2(waitFor([&] { return ended.count() > 0; }, 30000), "the shell did not exit");
+    const QString text = readAll(path);
+    QVERIFY2(text.contains(QStringLiteral("] shell-ok\n")), qPrintable(text));
 }
 
 QTEST_MAIN(SessionTest)

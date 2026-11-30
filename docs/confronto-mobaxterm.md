@@ -29,12 +29,12 @@ Legenda: ✅ presente · 🟡 parziale · ❌ assente.
 | Esecuzione batch con esito per host | ❌ | ✅ | SSHManager è avanti |
 | Terminale diviso (2/4 riquadri) | ✅ | ❌ (solo MDI/schede) | **Da fare**, ampliando (14) |
 | Schede staccabili, schermo intero | ✅ | ❌ | Già in roadmap (14) |
-| Tunnel grafici (MobaSSHTunnel) | ✅ con avvio automatico | 🟡 `-L/-R/-D`, servizi con riavvio e tray; manca l'avvio automatico | Resto di (7) |
-| Macro | ✅ registrazione dei tasti | 🟡 snippet con variabili, comando all'avvio | Snippet nella palette (resto di 5); niente registrazione dei tasti |
+| Tunnel grafici (MobaSSHTunnel) | ✅ con avvio automatico | ✅ `-L/-R/-D`, servizi con riavvio, tray e avvio all'apertura | Fatto (7) |
+| Macro | ✅ registrazione dei tasti | 🟡 snippet con variabili (anche nella palette), comando all'avvio | Niente registrazione dei tasti |
 | Registrazione delle sessioni | ✅ log automatico su file | 🟡 log in testo con data e ora, "Salva output" | Fase 1 fatta (8); restano replay, cifratura, redazione |
 | Barra di monitoraggio remoto | ✅ CPU, RAM, rete, disco sotto il terminale | 🟡 finestra "Stato dell'host" | **Da fare (26)**, facoltativa |
 | Evidenziazione di parole chiave | ✅ error/warning/ok colorati | ❌ | **Da fare (27)**, bassa priorità |
-| Shell locali | ✅ bash (Cygwin), WSL, PowerShell, cmd | 🟡 solo `cmd.exe` / shell di login | **Da fare (24)** |
+| Shell locali | ✅ bash (Cygwin), WSL, PowerShell, cmd | ✅ cmd, PowerShell, pwsh, WSL, Git Bash | Fatto (24) |
 | Telnet, Rlogin, Rsh | ✅ | ❌ | **Da fare (25)** solo Telnet |
 | Console seriale | ✅ | ❌ | **Da fare (25)** |
 | RDP, VNC, XDMCP | ✅ integrati | 🟡 via strumenti esterni | **Da fare (23)** come avvio di client esterni attraverso un tunnel; niente integrazione |

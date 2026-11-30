@@ -101,7 +101,7 @@ trasmissione, con o senza Invio. Pannello Cronologia per connessione (ultimi 200
 vault): la riga viene letta dallo schermo all'Invio, quindi le password non mostrate non
 vengono mai registrate; esclusi i programmi a schermo intero, le righe senza prompt e i
 comandi preceduti da uno spazio. Comando all'avvio per connessione (`ssh -t host 'cmd; exec
-$SHELL -l'`). Resta: snippet nella palette Ctrl+K.
+$SHELL -l'`). Snippet anche nella palette Ctrl+K (inviati alla sessione attiva).
 
 ### 6. Trasferimento file completo, non solo copia — COMPLETATO
 Crea cartella, rinomina, elimina, permessi; drag & drop tra i due pannelli; ripresa/retry
@@ -165,7 +165,7 @@ senza aprire una finestra separata.
 
 ## Priorità media
 
-### 7. Tunnel completi e gestiti come servizi — IN CORSO
+### 7. Tunnel completi e gestiti come servizi — COMPLETATO
 `-R` remoto e `-D` SOCKS dinamico; stato per tunnel (attivo/errore), riavvio automatico,
 avvio senza aprire un terminale, indicatore nella tray.
 
@@ -182,7 +182,10 @@ di autenticazione o di chiave host. I servizi restano attivi con l'archivio bloc
 Icona nella tray con lo stato complessivo (verde/arancio/rosso), menu con i tunnel
 (riavvia/ferma), notifiche di interruzione, errore e ripristino; chiudendo la finestra con
 tunnel attivi l'app resta nella tray (disattivabile), Esci la chiude davvero.
-Resta: avvio automatico dei servizi all'apertura dell'app.
+Avvio automatico: opzione per connessione "Avvia questi tunnel in background all'apertura
+dell'app"; i servizi partono al primo sblocco dell'archivio di ogni esecuzione (non di nuovo
+dopo un blocco, per non riavviare quelli fermati a mano), senza alzare il pannello Tunnel, con
+gli errori nella barra di stato e in una notifica.
 
 ### 8. Registrazione e audit delle sessioni — IN CORSO (priorità alzata)
 Log in formato asciicast (o testo con timestamp), cifrati nel vault o su file con policy per
@@ -207,13 +210,21 @@ barra della sessione. Verificato con `tests/test_session.cpp` su un terminale ve
 shell locale): log dell'intera sessione con chiusura, avvio e stop a sessione in corso, "Salva
 output". Resta la fase 2.
 
-### 24. Profili di shell locale
+### 24. Profili di shell locale — COMPLETATO
 Terminale locale con `cmd`, PowerShell, `pwsh`, le distribuzioni WSL e Git Bash su Windows;
 le shell di `/etc/shells` su Linux; shell predefinita e voci nella palette.
 
 **Perché:** oggi il terminale locale è solo `cmd.exe`; MobaXterm offre WSL e PowerShell.
 
 **Sforzo:** S.
+
+Stato: `localshells.cpp` rileva Prompt dei comandi, Windows PowerShell, PowerShell 7, una voce
+per distribuzione WSL (`wsl --list --quiet`, senza quelle di Docker Desktop) e Git Bash; su
+Linux la shell di login e quelle di `/etc/shells`. Rilevamento al primo uso, poi in cache
+("Rileva di nuovo le shell"). La freccia del pulsante Terminale locale elenca le shell e la
+shell predefinita (`Ctrl+Shift+T`, all'inizio il Prompt dei comandi come prima); ogni shell è
+anche nella palette. Test: ogni shell rilevata viene avviata nel terminale vero
+(`test_session`).
 
 ### 25. Console seriale e Telnet
 Tipo di connessione SSH/Telnet/Seriale; l'eseguibile in modalità helper fa da ponte fra la
@@ -437,11 +448,11 @@ condividere qualche host con un altro tecnico bisogna dargli tutto o ricopiare a
 
 ## Sequenza consigliata
 
-Completati: 2, 3, 4, 5, 6, 9, 10, 11, 12, 17, 19; fase 1 dell'8. Prossimi passi, per
-milestone:
+Completati: 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 17, 19, 24; fase 1 dell'8; PuTTY del 20.
+Prossimi passi, per milestone:
 
-1. **M1 — Migrazione:** import MobaXterm/PuTTY (20), profili di shell (24), snippet nella
-   palette (resto del 5), avvio automatico dei tunnel (resto del 7).
+1. **M1 — Migrazione:** fatta, tranne l'import da MobaXterm (20), in attesa di un file di
+   esempio.
 2. **M2 — Compatibilità SSH:** opzioni avanzate e X11 (21).
 3. **M3 — Lavoro quotidiano:** pannello file (22); tmux (1) e backup automatici (18) in
    parallelo o subito dopo.

@@ -103,6 +103,8 @@ QJsonObject connectionToJson(const Connection &c)
         o[QStringLiteral("startupCommand")] = c.startupCommand;
     if (c.logSession)
         o[QStringLiteral("logSession")] = true;
+    if (c.autoStartTunnels)
+        o[QStringLiteral("autoStartTunnels")] = true;
     if (!c.remoteBookmarks.isEmpty())
         o[QStringLiteral("remoteBookmarks")] = QJsonArray::fromStringList(c.remoteBookmarks);
     o[QStringLiteral("favorite")] = c.favorite;
@@ -152,6 +154,7 @@ Connection connectionFromJson(const QJsonObject &o, bool legacy)
     c.notes = o.value(QStringLiteral("notes")).toString();
     c.startupCommand = o.value(QStringLiteral("startupCommand")).toString();
     c.logSession = o.value(QStringLiteral("logSession")).toBool(false);
+    c.autoStartTunnels = o.value(QStringLiteral("autoStartTunnels")).toBool(false);
     for (const QJsonValue &bookmark : o.value(QStringLiteral("remoteBookmarks")).toArray())
         c.remoteBookmarks << bookmark.toString();
     c.favorite = o.value(QStringLiteral("favorite")).toBool(false);
@@ -306,7 +309,7 @@ QJsonObject ConnectionStore::toJson() const
 {
     QJsonObject document;
     // 3: per-connection jumpHost flag.
-    // 4: second factor (otp, totpSecret, totp), logSession.
+    // 4: second factor (otp, totpSecret, totp), logSession, autoStartTunnels.
     document[QStringLiteral("version")] = 4;
     document[QStringLiteral("root")] = nodeToJson(root);
 

@@ -783,6 +783,16 @@
             <source>Salva l'output di ogni sessione in un file di testo con data e ora per riga, nella cartella dei log</source>
             <translation>Salva l'output di ogni sessione in un file di testo con data e ora per riga, nella cartella dei log</translation>
         </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Avvia questi tunnel in background all'apertura dell'app</source>
+            <translation>Avvia questi tunnel in background all'apertura dell'app</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Al primo sblocco dell'archivio i tunnel attivi partono senza aprire un terminale, con riconnessione automatica, come con &quot;Avvia tunnel&quot;</source>
+            <translation>Al primo sblocco dell'archivio i tunnel attivi partono senza aprire un terminale, con riconnessione automatica, come con &quot;Avvia tunnel&quot;</translation>
+        </message>
     </context>
     <context>
         <name>ConnectionPicker</name>
@@ -4285,6 +4295,34 @@ Include config_sshmanager</translation>
             <source>Altri client</source>
             <translation>Altri client</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Shell predefinita</source>
+            <translation>Shell predefinita</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Rileva di nuovo le shell</source>
+            <translation>Rileva di nuovo le shell</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Snippet · %1</source>
+            <translation>Snippet · %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tunnel di %1 non avviati</source>
+            <translation>Tunnel di %1 non avviati</translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tunnel avviati all'apertura: %n connessione/i</source>
+            <translation>
+                <numerusform>Tunnel avviati all'apertura: %n connessione</numerusform>
+                <numerusform>Tunnel avviati all'apertura: %n connessioni</numerusform>
+            </translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -5268,6 +5306,34 @@ Include config_sshmanager</translation>
             <location filename="../src/foreignimport.cpp" line="0" />
             <source>Port forwarding non riconosciuti: %1</source>
             <translation>Port forwarding non riconosciuti: %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>localshells</name>
+        <message>
+            <location filename="../src/localshells.cpp" line="0" />
+            <source>Prompt dei comandi</source>
+            <translation>Prompt dei comandi</translation>
+        </message>
+        <message>
+            <location filename="../src/localshells.cpp" line="0" />
+            <source>Windows PowerShell</source>
+            <translation>Windows PowerShell</translation>
+        </message>
+        <message>
+            <location filename="../src/localshells.cpp" line="0" />
+            <source>PowerShell 7</source>
+            <translation>PowerShell 7</translation>
+        </message>
+        <message>
+            <location filename="../src/localshells.cpp" line="0" />
+            <source>WSL: %1</source>
+            <translation>WSL: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/localshells.cpp" line="0" />
+            <source>Git Bash</source>
+            <translation>Git Bash</translation>
         </message>
     </context>
 </TS>

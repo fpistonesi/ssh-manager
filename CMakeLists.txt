@@ -61,6 +61,8 @@ add_executable(sshmanager
   src/openssh.h
   src/foreignimport.cpp
   src/foreignimport.h
+  src/localshells.cpp
+  src/localshells.h
   src/archivetransfer.cpp
   src/archivetransfer.h
   src/externaltools.cpp
@@ -148,6 +150,7 @@ if(SSHMANAGER_BUILD_TESTS)
     src/totp.cpp
     src/sessionlog.cpp
     src/foreignimport.cpp
+    src/localshells.cpp
     src/model.cpp
     src/crypto.cpp
     src/paths.cpp
@@ -161,6 +164,7 @@ if(SSHMANAGER_BUILD_TESTS)
   # Session logging through a real SessionView and terminal.
   add_executable(test_session
     tests/test_session.cpp
+    src/localshells.cpp
     src/sessionview.cpp
     src/sessionend.cpp
     src/sessionlog.cpp

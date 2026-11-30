@@ -261,6 +261,12 @@ ConnectionDialog::ConnectionDialog(const ConnectionStore &store, QWidget *parent
     tunnelButtons->addWidget(removeButton);
     tunnelButtons->addStretch(1);
     tunnelLayout->addLayout(tunnelButtons);
+    autoStartTunnels_ = new QCheckBox(tr("Avvia questi tunnel in background all'apertura dell'app"),
+                                      tunnelGroup);
+    autoStartTunnels_->setToolTip(tr("Al primo sblocco dell'archivio i tunnel attivi partono senza "
+                                     "aprire un terminale, con riconnessione automatica, come con "
+                                     "\"Avvia tunnel\""));
+    tunnelLayout->addWidget(autoStartTunnels_);
     networkPageLayout->addWidget(tunnelGroup);
     networkPageLayout->addStretch(1);
 
@@ -678,6 +684,7 @@ void ConnectionDialog::setConnection(const Connection &connection)
     tunnels_->setRowCount(0);
     for (const TunnelConfig &tunnel : connection.tunnels)
         addTunnelRow(tunnel);
+    autoStartTunnels_->setChecked(connection.autoStartTunnels);
 
     jumpHost_->setChecked(connection.jumpHost);
     populateJumpHosts(connection.id, connection.jumpId);
@@ -735,6 +742,7 @@ Connection ConnectionDialog::connection() const
             connection.tags.append(trimmed);
     }
     connection.tunnels = readTunnels();
+    connection.autoStartTunnels = autoStartTunnels_->isChecked();
     connection.terminal = terminal_;
     if (connection.name.isEmpty())
         connection.name = connection.host;

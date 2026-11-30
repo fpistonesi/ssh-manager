@@ -5,6 +5,7 @@
 #include "crypto.h"
 #include "filetransferdialog.h"
 #include "foreignimport.h"
+#include "localshells.h"
 #include "masterdialog.h"
 #include "paths.h"
 #include "sessionlog.h"
@@ -520,6 +521,10 @@ void MainWindow::createActions()
     localTerminalAction_->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+T")));
     localTerminalAction_->setToolTip(tr("Apri una shell sul computer locale"));
     connect(localTerminalAction_, &QAction::triggered, this, &MainWindow::openLocalTerminal);
+    // Other shells (PowerShell, WSL, Git Bash...) from the button's arrow.
+    localShellMenu_ = new QMenu(this);
+    localTerminalAction_->setMenu(localShellMenu_);
+    connect(localShellMenu_, &QMenu::aboutToShow, this, &MainWindow::rebuildLocalShellMenu);
 
     quickAction_ = new QAction(tr("Comando rapido…"), this);
     quickAction_->setIconText(tr("Vai a…"));
@@ -940,6 +945,8 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
         button->setIconSize(QSize(20, 20));
         button->setAutoRaise(true);
         // Keep the whole label: narrow ribbons scroll instead of eliding.
+        if (action->menu())
+            button->setPopupMode(QToolButton::MenuButtonPopup);
         button->setMinimumWidth(qMax(64, button->sizeHint().width()));
         button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
         return button;
@@ -954,6 +961,9 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
         button->setIconSize(QSize(16, 16));
         button->setAutoRaise(true);
         button->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+        // Actions with a menu: click runs the action, the arrow shows the menu.
+        if (action->menu())
+            button->setPopupMode(QToolButton::MenuButtonPopup);
         return button;
     };
 
@@ -2236,7 +2246,7 @@ TunnelService *MainWindow::tunnelServiceFor(const QString &connectionId) const
     return nullptr;
 }
 
-void MainWindow::startTunnelService(const QString &id)
+void MainWindow::startTunnelService(const QString &id, bool interactive)
 {
     if (locked_ || id.isEmpty())
         return;
@@ -2245,14 +2255,17 @@ void MainWindow::startTunnelService(const QString &id)
     if (TunnelService *existing = tunnelServiceFor(id)) {
         if (existing->state() == TunnelService::State::Starting
             || existing->state() == TunnelService::State::Running) {
-            statusBar()->showMessage(tr("I tunnel di %1 sono già attivi")
-                                         .arg(existing->connection().displayName()),
-                                     5000);
+            if (interactive)
+                statusBar()->showMessage(tr("I tunnel di %1 sono già attivi")
+                                             .arg(existing->connection().displayName()),
+                                         5000);
         } else {
             existing->restart();
         }
-        tunnelDock_->show();
-        tunnelDock_->raise();
+        if (interactive) {
+            tunnelDock_->show();
+            tunnelDock_->raise();
+        }
         return;
     }
 
@@ -2269,7 +2282,13 @@ void MainWindow::startTunnelService(const QString &id)
     if (!plan.valid) {
         for (const QString &path : plan.temporaryFiles)
             QFile::remove(path);
-        QMessageBox::warning(this, tr("Impossibile avviare i tunnel"), plan.error);
+        if (interactive) {
+            QMessageBox::warning(this, tr("Impossibile avviare i tunnel"), plan.error);
+        } else {
+            const QString title = tr("Tunnel di %1 non avviati").arg(effective.displayName());
+            statusBar()->showMessage(title + QStringLiteral(": ") + plan.error, 10000);
+            notify(title, plan.error, QSystemTrayIcon::Warning);
+        }
         return;
     }
 
@@ -2282,10 +2301,40 @@ void MainWindow::startTunnelService(const QString &id)
     service->start();
 
     rebuildTunnelList();
-    tunnelDock_->show();
-    tunnelDock_->raise();
+    if (interactive) {
+        tunnelDock_->show();
+        tunnelDock_->raise();
+    }
     statusBar()->showMessage(
         tr("Tunnel di %1 avviati in background").arg(effective.displayName()), 5000);
+}
+
+void MainWindow::startAutomaticTunnels()
+{
+    if (automaticTunnelsStarted_ || locked_)
+        return;
+    automaticTunnelsStarted_ = true;
+
+    QVector<const Connection *> connections;
+    store_.collectConnections(connections);
+    QStringList ids;
+    for (const Connection *connection : std::as_const(connections)) {
+        if (!connection->autoStartTunnels)
+            continue;
+        for (const TunnelConfig &tunnel : connection->tunnels) {
+            if (tunnel.enabled) {
+                ids << connection->id;
+                break;
+            }
+        }
+    }
+    // Ids, not pointers: starting a service may rebuild the tree.
+    for (const QString &id : std::as_const(ids))
+        startTunnelService(id, false);
+    if (!ids.isEmpty())
+        statusBar()->showMessage(tr("Tunnel avviati all'apertura: %n connessione/i", "",
+                                    int(ids.size())),
+                                 6000);
 }
 
 void MainWindow::stopTunnelService(TunnelService *service)
@@ -3337,6 +3386,8 @@ void MainWindow::finishUnlock(QByteArray payload)
     updateStatus();
     armAutoLock();
     statusBar()->showMessage(tr("Archivio sbloccato"), 3000);
+    // After the event loop has painted the unlocked window.
+    QTimer::singleShot(0, this, &MainWindow::startAutomaticTunnels);
 }
 
 void MainWindow::lockVault()
@@ -4313,27 +4364,59 @@ void MainWindow::transferFiles()
 
 void MainWindow::openLocalTerminal()
 {
+    openLocalShell(QString());
+}
+
+void MainWindow::openLocalShell(const QString &shellId)
+{
     if (locked_)
         return;
+
+    const localshells::Shell shell =
+        shellId.isEmpty() ? localshells::defaultShell() : localshells::find(shellId);
 
     Connection local;
     local.id = ConnectionStore::newId();
     local.local = true;
-    local.name = tr("Terminale locale");
+    local.name = shell.name;
     local.host = QStringLiteral("localhost");
     local.user = qEnvironmentVariable("USER", qEnvironmentVariable("USERNAME"));
     local.auth = AuthType::Agent;
 
     SshPlan plan;
     plan.valid = true;
-#ifdef Q_OS_WIN
-    plan.program = qEnvironmentVariable("COMSPEC", QStringLiteral("cmd.exe"));
-#else
-    plan.program = qEnvironmentVariable("SHELL", QStringLiteral("/bin/sh"));
-    if (!QFileInfo::exists(plan.program))
-        plan.program = QStringLiteral("/bin/sh");
-#endif
+    plan.program = shell.program;
+    plan.args = shell.args;
     startSession(local, plan);
+}
+
+// The local terminal button's menu: every shell, and the default one.
+void MainWindow::rebuildLocalShellMenu()
+{
+    localShellMenu_->clear();
+    const QVector<localshells::Shell> &shells = localshells::available();
+    const QString defaultId = localshells::defaultShell().id;
+    for (const localshells::Shell &shell : shells) {
+        QAction *open = localShellMenu_->addAction(shell.name);
+        if (shell.id == defaultId)
+            open->setShortcut(localTerminalAction_->shortcut());
+        connect(open, &QAction::triggered, this, [this, id = shell.id] { openLocalShell(id); });
+    }
+    localShellMenu_->addSeparator();
+    QMenu *defaults = localShellMenu_->addMenu(tr("Shell predefinita"));
+    auto *group = new QActionGroup(defaults);
+    for (const localshells::Shell &shell : shells) {
+        QAction *choice = defaults->addAction(shell.name);
+        choice->setCheckable(true);
+        choice->setChecked(shell.id == defaultId);
+        group->addAction(choice);
+        connect(choice, &QAction::triggered, this, [id = shell.id] {
+            localshells::setDefaultShellId(id);
+        });
+    }
+    localShellMenu_->addAction(tr("Rileva di nuovo le shell"), this, [] {
+        localshells::available(true);
+    });
 }
 
 void MainWindow::runExternalTool(const ExternalTool &tool, const QString &id)
@@ -4502,6 +4585,31 @@ void MainWindow::showQuickPalette()
         importPuttyAction_, recordAction_, saveOutputAction_, logSettingsAction_,
         aboutAction_,
     };
+    // Snippets go to the active session, as from the Snippets panel.
+    if (activeSession()) {
+        const QIcon snippetIcon = icons::get(QStringLiteral("snippet"));
+        for (const Snippet &snippet : std::as_const(store_.snippets)) {
+            PaletteEntry entry;
+            entry.kind = PaletteEntry::Kind::Snippet;
+            entry.id = snippet.id;
+            entry.title = snippet.name;
+            entry.detail = tr("Snippet · %1").arg(snippet.command.simplified().left(80));
+            entry.icon = snippetIcon;
+            entries.append(entry);
+        }
+    }
+
+    const QIcon shellIcon = icons::get(QStringLiteral("local-terminal"));
+    for (const localshells::Shell &shell : localshells::available()) {
+        PaletteEntry entry;
+        entry.kind = PaletteEntry::Kind::LocalShell;
+        entry.id = shell.id;
+        entry.title = shell.name;
+        entry.detail = tr("Terminale locale");
+        entry.icon = shellIcon;
+        entries.append(entry);
+    }
+
     for (QAction *action : actions) {
         if (!action || !action->isEnabled())
             continue;
@@ -4535,6 +4643,15 @@ void MainWindow::showQuickPalette()
     case PaletteEntry::Kind::Action:
         if (chosen.action)
             chosen.action->trigger();
+        break;
+    case PaletteEntry::Kind::LocalShell:
+        openLocalShell(chosen.id);
+        break;
+    case PaletteEntry::Kind::Snippet:
+        if (const Snippet *snippet = store_.findSnippet(chosen.id)) {
+            const Snippet copy = *snippet;
+            sendCommand(copy.command, copy.runImmediately, false, copy.name);
+        }
         break;
     }
 }

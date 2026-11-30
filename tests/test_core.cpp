@@ -5,6 +5,7 @@
 
 #include "askpass.h"
 #include "foreignimport.h"
+#include "localshells.h"
 #include "sessionlog.h"
 #include "totp.h"
 
@@ -35,6 +36,7 @@ private slots:
     void puttyRegFile();
     void puttyUnescape();
     void puttyRegistrySmoke();
+    void localShells();
 
 private:
     QString runHelper(const QString &askpassFile, const QString &prompt, int *exitCode = nullptr);
@@ -394,6 +396,32 @@ void CoreTest::puttyRegistrySmoke()
           int(connections.size()), int(warnings.size()));
 #else
     QSKIP("Windows only");
+#endif
+}
+
+void CoreTest::localShells()
+{
+#ifdef _WIN32
+    // wsl.exe --list --quiet: UTF-16LE, CRLF, Docker's distributions skipped.
+    const QString text = QStringLiteral("Ubuntu\r\ndocker-desktop\r\nDebian\r\n\r\n");
+    const QByteArray utf16(reinterpret_cast<const char *>(text.utf16()), text.size() * 2);
+    QCOMPARE(localshells::parseWslList(utf16), QStringList({"Ubuntu", "Debian"}));
+    QCOMPARE(localshells::parseWslList("Ubuntu\nkali-linux\n"), QStringList({"Ubuntu", "kali-linux"}));
+
+    const QVector<localshells::Shell> &shells = localshells::available();
+    QVERIFY(!shells.isEmpty());
+    QCOMPARE(shells.first().id, QStringLiteral("cmd")); // the previous behaviour stays the default
+    QStringList ids;
+    for (const localshells::Shell &shell : shells) {
+        QVERIFY2(QFileInfo(shell.program).isFile(), qPrintable(shell.program));
+        ids << shell.id;
+    }
+    QVERIFY(ids.contains(QStringLiteral("powershell")));
+    qInfo("shells: %s", qPrintable(ids.join(QStringLiteral(", "))));
+#else
+    QCOMPARE(localshells::parseEtcShells("# comment\n/bin/sh\n/bin/bash\n/usr/sbin/nologin\n/bin/false\n"),
+             QStringList({"/bin/sh", "/bin/bash"}));
+    QVERIFY(!localshells::available().isEmpty());
 #endif
 }
 

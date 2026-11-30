@@ -78,6 +78,8 @@ private:
     void backupArchive();
     void importSshConfig();
     void importPutty();
+    void openLocalShell(const QString &shellId); // empty: the default shell
+    void rebuildLocalShellMenu();
     // Selection dialog, merge and summary shared by every import source.
     void importConnections(const QString &title, const ConnectionStore &imported,
                            const QStringList &warnings);
@@ -129,7 +131,11 @@ private:
     SessionView *tunnelRowSession(QTreeWidgetItem *item) const;
     TunnelService *tunnelRowService(QTreeWidgetItem *item) const;
     TunnelService *tunnelServiceFor(const QString &connectionId) const;
-    void startTunnelService(const QString &id);
+    // `interactive`: from a user action (raises the Tunnels panel, errors in a
+    // dialog); otherwise errors go to the status bar and a notification.
+    void startTunnelService(const QString &id, bool interactive = true);
+    // Connections marked "start tunnels when the app opens", once per run.
+    void startAutomaticTunnels();
     void stopTunnelService(TunnelService *service);
     void handleTunnelServiceState(TunnelService *service);
     void handleHostKeyChanged(const QString &hostName, const QString &newFingerprint,
@@ -225,6 +231,7 @@ private:
     bool keepInTray_ = true;
     bool trayHintShown_ = false;
     bool quitting_ = false;
+    bool automaticTunnelsStarted_ = false;
     QLineEdit *filter_ = nullptr;
     QToolButton *filterButton_ = nullptr;
     QIcon filterIcon_;
@@ -250,6 +257,7 @@ private:
     QAction *backupAction_ = nullptr;
     QAction *importSshConfigAction_ = nullptr;
     QAction *importPuttyAction_ = nullptr;
+    QMenu *localShellMenu_ = nullptr;
     QAction *exportSshConfigAction_ = nullptr;
     QAction *generateKeyAction_ = nullptr;
     QAction *copyKeyAction_ = nullptr;
