@@ -343,7 +343,7 @@ void SessionView::start()
     started_ = true;
     uptime_.start();
     // Before the program starts, so the log has the whole session.
-    if (connection_.logSession || SessionLog::logAllSessions()) {
+    if (SessionLog::shouldLog(connection_.logSession, connection_.tags)) {
         QString error;
         if (!startLog(&error)) {
             // Reported once the caller has connected to the signals.

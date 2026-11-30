@@ -4427,6 +4427,49 @@ Include config_sshmanager</translation>
             <source>X11: nessun display grafico in questa sessione (DISPLAY vuoto).</source>
             <translation>X11: nessun display grafico in questa sessione (DISPLAY vuoto).</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>es. produzione, clienti</source>
+            <translation>es. produzione, clienti</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Le connessioni con almeno uno di questi tag vengono sempre registrate</source>
+            <translation>Le connessioni con almeno uno di questi tag vengono sempre registrate</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Registra sempre i tag</source>
+            <translation>Registra sempre i tag</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source> giorni</source>
+            <translation> giorni</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>per sempre</source>
+            <translation>per sempre</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>All'avvio vengono eliminati i log di SSH Manager più vecchi; gli altri file della cartella non vengono toccati</source>
+            <translation>All'avvio vengono eliminati i log di SSH Manager più vecchi; gli altri file della cartella non vengono toccati</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Conserva i log</source>
+            <translation>Conserva i log</translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Eliminati %n log scaduti</source>
+            <translation>
+                <numerusform>Eliminato %n log scaduto</numerusform>
+                <numerusform>Eliminati %n log scaduti</numerusform>
+            </translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>

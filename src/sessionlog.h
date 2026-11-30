@@ -33,6 +33,21 @@ public:
     static void setFolder(const QString &folder);
     static bool logAllSessions();
     static void setLogAllSessions(bool enabled);
+    // Connections with one of these tags are always logged.
+    static QStringList logTags();
+    static void setLogTags(const QStringList &tags);
+    // Logs older than this are deleted at start-up; 0 keeps them forever.
+    static int retentionDays();
+    static void setRetentionDays(int days);
+
+    // Whether a session starts with logging on: the connection's own option,
+    // "log every session", or one of the tags above.
+    static bool shouldLog(bool connectionOption, const QStringList &connectionTags);
+
+    // Deletes the logs of `folder` last written more than `days` days ago.
+    // Only files named like the ones open() creates are touched, never other
+    // files or subfolders. Returns how many were deleted.
+    static int purgeOld(const QString &folder, int days);
 
     // Feeds `chunk` through the filter and returns the complete lines, for
     // tests; the timestamps are omitted.

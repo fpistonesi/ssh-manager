@@ -3,6 +3,7 @@
 #include "knownhostsdialog.h"
 #include "mainwindow.h"
 #include "paths.h"
+#include "sessionlog.h"
 
 #include <QApplication>
 #include <QCoreApplication>
@@ -107,6 +108,11 @@ int main(int argc, char *argv[])
 
     MainWindow window;
     window.show();
+
+    // Expired session logs, a little after start-up (setting "Keep logs").
+    QTimer::singleShot(5000, &app, [] {
+        SessionLog::purgeOld(SessionLog::folder(), SessionLog::retentionDays());
+    });
 
     // Packaging check (packaging/windows/package.ps1): once the event loop
     // runs, write what was loaded and quit. Nothing is saved.

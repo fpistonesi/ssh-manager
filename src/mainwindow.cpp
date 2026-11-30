@@ -64,6 +64,7 @@
 #include <QIcon>
 #include <QScrollArea>
 #include <QSet>
+#include <QSpinBox>
 #include <QStringList>
 #include <QTabBar>
 #include <QTabWidget>
@@ -4147,6 +4148,21 @@ void MainWindow::showLogSettings()
                        "avviate a mano"));
     layout->addWidget(all);
 
+    auto *rules = new QFormLayout();
+    auto *tags = new QLineEdit(SessionLog::logTags().join(QStringLiteral(", ")), &dialog);
+    tags->setPlaceholderText(tr("es. produzione, clienti"));
+    tags->setToolTip(tr("Le connessioni con almeno uno di questi tag vengono sempre registrate"));
+    rules->addRow(tr("Registra sempre i tag"), tags);
+    auto *retention = new QSpinBox(&dialog);
+    retention->setRange(0, 3650);
+    retention->setValue(SessionLog::retentionDays());
+    retention->setSuffix(tr(" giorni"));
+    retention->setSpecialValueText(tr("per sempre"));
+    retention->setToolTip(tr("All'avvio vengono eliminati i log di SSH Manager più vecchi; gli altri "
+                             "file della cartella non vengono toccati"));
+    rules->addRow(tr("Conserva i log"), retention);
+    layout->addLayout(rules);
+
     auto *hint = new QLabel(tr("Un file per sessione, con data e ora all'inizio di ogni riga. Le "
                                "password digitate non compaiono perché il terminale non le mostra, "
                                "ma tutto ciò che viene stampato sullo schermo finisce nel log."),
@@ -4181,6 +4197,11 @@ void MainWindow::showLogSettings()
     }
     SessionLog::setFolder(chosen);
     SessionLog::setLogAllSessions(all->isChecked());
+    SessionLog::setLogTags(tags->text().split(QLatin1Char(','), Qt::SkipEmptyParts));
+    SessionLog::setRetentionDays(retention->value());
+    const int removed = SessionLog::purgeOld(SessionLog::folder(), SessionLog::retentionDays());
+    if (removed > 0)
+        statusBar()->showMessage(tr("Eliminati %n log scaduti", "", removed), 6000);
 }
 
 void MainWindow::updateSessionAction()

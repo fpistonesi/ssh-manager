@@ -204,7 +204,7 @@ dell'app"; i servizi partono al primo sblocco dell'archivio di ogni esecuzione (
 dopo un blocco, per non riavviare quelli fermati a mano), senza alzare il pannello Tunnel, con
 gli errori nella barra di stato e in una notifica.
 
-### 8. Registrazione e audit delle sessioni — IN CORSO (priorità alzata)
+### 8. Registrazione e audit delle sessioni — COMPLETATO
 Log in formato asciicast (o testo con timestamp), cifrati nel vault o su file con policy per
 host; replay; redazione di pattern sensibili; esportazione.
 
@@ -225,7 +225,11 @@ barre di avanzamento restano solo nello stato finale) e non registra i programmi
 intero. "Salva output…" scrive cronologia e schermo in un file di testo. Indicatore "REC" nella
 barra della sessione. Verificato con `tests/test_session.cpp` su un terminale vero (ConPTY e
 shell locale): log dell'intera sessione con chiusura, avvio e stop a sessione in corso, "Salva
-output". Resta la fase 2.
+output". Regole: "Registra sempre i tag" (per esempio *produzione*) e conservazione in giorni
+(predefinita: per sempre, per non cancellare nulla senza una scelta esplicita); all'avvio e al
+cambio dell'impostazione vengono eliminati solo i log di SSH Manager scaduti, riconosciuti dal
+nome, mai altri file della cartella. La fase 2 (cifratura, asciicast, oscuramento) è il
+punto 28, a priorità più bassa.
 
 ### 24. Profili di shell locale — COMPLETATO
 Terminale locale con `cmd`, PowerShell, `pwsh`, le distribuzioni WSL e Git Bash su Windows;
@@ -419,6 +423,16 @@ l'export è manuale.
 
 **Sforzo:** M.
 
+### 28. Registrazione avanzata delle sessioni
+Log cifrati con la chiave del vault e consultabili ad archivio sbloccato; formato asciicast con
+riproduzione; oscuramento di schemi sensibili (token, `password=`); esportazione.
+
+**Perché:** serve per audit e compliance. Senza un requisito esplicito il costo non si
+giustifica: la cifratura toglie la possibilità di aprire e cercare i log con altri strumenti,
+l'oscuramento è solo "best effort" e il testo con data e ora basta per la diagnosi.
+
+**Sforzo:** M.
+
 ### 19. Esportazione e importazione selettiva delle connessioni — COMPLETATO
 Scegliere quali connessioni/cartelle esportare in un file cifrato da passare a un collega, con o
 senza credenziali; in importazione scegliere cosa aggiungere, dove, e come trattare le
@@ -465,14 +479,16 @@ condividere qualche host con un altro tecnico bisogna dargli tutto o ricopiare a
 
 ## Sequenza consigliata
 
-Completati: 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 17, 19, 21, 24; fase 1 dell'8; PuTTY del 20.
-Prossimi passi, per milestone:
+Completati: 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 17, 19, 21, 24; PuTTY del 20. Prossimi
+passi, per milestone:
 
 1. **M1 — Migrazione:** fatta, tranne l'import da MobaXterm (20), in attesa di un file di
    esempio.
 2. **M2 — Compatibilità SSH:** fatta.
-3. **M3 — Lavoro quotidiano:** pannello file (22); tmux (1) e backup automatici (18) in
-   parallelo o subito dopo.
+3. **Backup automatici del vault (18)**, anticipato: la perdita di `vault.db` significa perdere
+   tutte le credenziali.
+4. **M3 — Lavoro quotidiano:** pannello file (22); tmux (1) subito dopo.
 4. **M4 — Layout:** terminale diviso e finestre staccabili (14).
 5. **M5 — Protocolli:** seriale e Telnet (25), RDP/VNC via tunnel (23).
-6. **M6 — Rifiniture:** barra di monitoraggio (26), evidenziazione (27), log fase 2 (8).
+6. **M6 — Rifiniture:** barra di monitoraggio (26), evidenziazione (27), registrazione
+   avanzata (28).

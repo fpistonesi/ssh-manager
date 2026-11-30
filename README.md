@@ -58,8 +58,9 @@ commands, snippets and host health checks.
 - Broadcast input to several sessions at once (`Ctrl+Shift+B`).
 - Snippets with variables (`${host}`, `${user}`, `${port}`, …) and per-host command history.
 - Scrollback search, clickable links, copy-on-select, and activity/bell indicators.
-- Session logging to plain-text files with a timestamp on every line (per connection, for
-  every session, or started by hand), and "Save output" for the scrollback.
+- Session logging to plain-text files with a timestamp on every line (per connection, by
+  tag, for every session, or started by hand), optional deletion after a number of days, and
+  "Save output" for the scrollback.
 - Light, dark and system themes, switched live.
 - English and Italian user interface.
 

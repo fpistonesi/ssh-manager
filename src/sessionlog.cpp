@@ -4,6 +4,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QFileInfo>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QStandardPaths>
@@ -54,6 +55,62 @@ bool SessionLog::logAllSessions()
 void SessionLog::setLogAllSessions(bool enabled)
 {
     QSettings().setValue(QStringLiteral("logs/all"), enabled);
+}
+
+QStringList SessionLog::logTags()
+{
+    return QSettings().value(QStringLiteral("logs/tags")).toStringList();
+}
+
+void SessionLog::setLogTags(const QStringList &tags)
+{
+    QStringList clean;
+    for (const QString &tag : tags) {
+        const QString trimmed = tag.trimmed();
+        if (!trimmed.isEmpty() && !clean.contains(trimmed, Qt::CaseInsensitive))
+            clean << trimmed;
+    }
+    QSettings().setValue(QStringLiteral("logs/tags"), clean);
+}
+
+int SessionLog::retentionDays()
+{
+    return qBound(0, QSettings().value(QStringLiteral("logs/retentionDays"), 0).toInt(), 3650);
+}
+
+void SessionLog::setRetentionDays(int days)
+{
+    QSettings().setValue(QStringLiteral("logs/retentionDays"), qBound(0, days, 3650));
+}
+
+bool SessionLog::shouldLog(bool connectionOption, const QStringList &connectionTags)
+{
+    if (connectionOption || logAllSessions())
+        return true;
+    const QStringList tags = logTags();
+    for (const QString &tag : connectionTags) {
+        if (tags.contains(tag.trimmed(), Qt::CaseInsensitive))
+            return true;
+    }
+    return false;
+}
+
+int SessionLog::purgeOld(const QString &folder, int days)
+{
+    if (days <= 0 || folder.isEmpty())
+        return 0;
+    static const QRegularExpression ours(
+        QStringLiteral("^\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}_.+\\.log$"));
+    const QDateTime limit = QDateTime::currentDateTime().addDays(-days);
+    int removed = 0;
+    const QFileInfoList files = QDir(folder).entryInfoList(QDir::Files | QDir::NoSymLinks);
+    for (const QFileInfo &info : files) {
+        if (!ours.match(info.fileName()).hasMatch() || info.lastModified() >= limit)
+            continue;
+        if (QFile::remove(info.absoluteFilePath()))
+            ++removed;
+    }
+    return removed;
 }
 
 bool SessionLog::open(const QString &folder, const QString &name, const QString &title,

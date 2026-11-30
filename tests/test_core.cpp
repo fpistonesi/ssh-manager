@@ -23,6 +23,7 @@ class CoreTest : public QObject {
     Q_OBJECT
 
 private slots:
+    void initTestCase();
     void base32();
     void rfc6238_data();
     void rfc6238();
@@ -42,10 +43,23 @@ private slots:
     void sshOptionValidation();
     void sshOptionArguments();
     void sshOptionsAgainstServer();
+    void logRules();
+    void logRetention();
 
 private:
+    QTemporaryDir settingsDir_;
     QString runHelper(const QString &askpassFile, const QString &prompt, int *exitCode = nullptr);
 };
+
+// Settings in an .ini file of a temporary folder: never the user's ones.
+void CoreTest::initTestCase()
+{
+    QVERIFY(settingsDir_.isValid());
+    QCoreApplication::setOrganizationName(QStringLiteral("sshmanager-test"));
+    QCoreApplication::setApplicationName(QStringLiteral("sshmanager-test"));
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDir_.path());
+}
 
 void CoreTest::base32()
 {
@@ -601,6 +615,51 @@ void CoreTest::sshOptionsAgainstServer()
              qPrintable(out + err));
     QVERIFY2(out.contains(QStringLiteral("MARK=options-ok")), qPrintable(out + err));
     qInfo("%s", qPrintable(out.simplified()));
+}
+
+void CoreTest::logRules()
+{
+    SessionLog::setLogAllSessions(false);
+    SessionLog::setLogTags({QStringLiteral(" Produzione "), QStringLiteral("produzione"), QString()});
+    QCOMPARE(SessionLog::logTags(), QStringList{QStringLiteral("Produzione")});
+
+    QVERIFY(SessionLog::shouldLog(true, {}));
+    QVERIFY(!SessionLog::shouldLog(false, {QStringLiteral("test")}));
+    QVERIFY(SessionLog::shouldLog(false, {QStringLiteral("web"), QStringLiteral("PRODUZIONE")}));
+    SessionLog::setLogAllSessions(true);
+    QVERIFY(SessionLog::shouldLog(false, {}));
+    SessionLog::setLogAllSessions(false);
+    SessionLog::setLogTags({});
+}
+
+// Only SSH Manager's own, expired log files are deleted.
+void CoreTest::logRetention()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto make = [&](const QString &name, int daysOld) {
+        const QString path = dir.filePath(name);
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly))
+            return false;
+        file.write("x");
+        file.flush(); // a write at close would reset the time
+        const QDateTime time = QDateTime::currentDateTime().addDays(-daysOld);
+        return file.setFileTime(time, QFileDevice::FileModificationTime);
+    };
+    QVERIFY(make(QStringLiteral("2026-01-01_10-00-00_web.log"), 100));     // expired
+    QVERIFY(make(QStringLiteral("2026-11-20_10-00-00_web.log"), 5));       // recent
+    QVERIFY(make(QStringLiteral("notes.log"), 100));                       // not ours
+    QVERIFY(make(QStringLiteral("2026-01-01_10-00-00_saved.txt"), 100));   // "Save output"
+    QVERIFY(QDir(dir.path()).mkdir(QStringLiteral("2026-01-01_10-00-00_dir.log")));
+
+    QCOMPARE(SessionLog::purgeOld(dir.path(), 0), 0); // keep forever
+    QCOMPARE(SessionLog::purgeOld(dir.path(), 30), 1);
+    QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("2026-01-01_10-00-00_web.log"))));
+    QVERIFY(QFile::exists(dir.filePath(QStringLiteral("2026-11-20_10-00-00_web.log"))));
+    QVERIFY(QFile::exists(dir.filePath(QStringLiteral("notes.log"))));
+    QVERIFY(QFile::exists(dir.filePath(QStringLiteral("2026-01-01_10-00-00_saved.txt"))));
+    QVERIFY(QFileInfo(dir.filePath(QStringLiteral("2026-01-01_10-00-00_dir.log"))).isDir());
 }
 
 QTEST_GUILESS_MAIN(CoreTest)
