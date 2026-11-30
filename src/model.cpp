@@ -101,6 +101,8 @@ QJsonObject connectionToJson(const Connection &c)
     o[QStringLiteral("notes")] = c.notes;
     if (!c.startupCommand.isEmpty())
         o[QStringLiteral("startupCommand")] = c.startupCommand;
+    if (c.logSession)
+        o[QStringLiteral("logSession")] = true;
     if (!c.remoteBookmarks.isEmpty())
         o[QStringLiteral("remoteBookmarks")] = QJsonArray::fromStringList(c.remoteBookmarks);
     o[QStringLiteral("favorite")] = c.favorite;
@@ -112,6 +114,18 @@ QJsonObject connectionToJson(const Connection &c)
     o[QStringLiteral("password")] = encodeBytes(c.password);
     o[QStringLiteral("passphrase")] = encodeBytes(c.passphrase);
     o[QStringLiteral("privateKey")] = encodeBytes(c.privateKey);
+    if (c.otp != OtpMode::None) {
+        o[QStringLiteral("otp")] =
+            c.otp == OtpMode::Totp ? QStringLiteral("totp") : QStringLiteral("prompt");
+    }
+    if (!c.totpSecret.isEmpty()) {
+        o[QStringLiteral("totpSecret")] = encodeBytes(c.totpSecret);
+        QJsonObject totp;
+        totp[QStringLiteral("digits")] = c.totpDigits;
+        totp[QStringLiteral("period")] = c.totpPeriod;
+        totp[QStringLiteral("algorithm")] = c.totpAlgorithm;
+        o[QStringLiteral("totp")] = totp;
+    }
 
     QJsonArray tunnels;
     for (const TunnelConfig &t : c.tunnels)
@@ -137,6 +151,7 @@ Connection connectionFromJson(const QJsonObject &o, bool legacy)
     c.jumpId = o.value(QStringLiteral("jumpId")).toString();
     c.notes = o.value(QStringLiteral("notes")).toString();
     c.startupCommand = o.value(QStringLiteral("startupCommand")).toString();
+    c.logSession = o.value(QStringLiteral("logSession")).toBool(false);
     for (const QJsonValue &bookmark : o.value(QStringLiteral("remoteBookmarks")).toArray())
         c.remoteBookmarks << bookmark.toString();
     c.favorite = o.value(QStringLiteral("favorite")).toBool(false);
@@ -155,7 +170,19 @@ Connection connectionFromJson(const QJsonObject &o, bool legacy)
         c.password = decodeBytes(o.value(QStringLiteral("password")).toString());
         c.passphrase = decodeBytes(o.value(QStringLiteral("passphrase")).toString());
         c.privateKey = decodeBytes(o.value(QStringLiteral("privateKey")).toString());
+        c.totpSecret = decodeBytes(o.value(QStringLiteral("totpSecret")).toString());
     }
+
+    // Absent before format 4: no second factor.
+    const QString otp = o.value(QStringLiteral("otp")).toString();
+    if (otp == QLatin1String("totp"))
+        c.otp = OtpMode::Totp;
+    else if (otp == QLatin1String("prompt"))
+        c.otp = OtpMode::Prompt;
+    const QJsonObject totp = o.value(QStringLiteral("totp")).toObject();
+    c.totpDigits = qBound(6, totp.value(QStringLiteral("digits")).toInt(c.totpDigits), 8);
+    c.totpPeriod = qBound(10, totp.value(QStringLiteral("period")).toInt(c.totpPeriod), 300);
+    c.totpAlgorithm = totp.value(QStringLiteral("algorithm")).toString(c.totpAlgorithm);
 
     for (const QJsonValue &v : o.value(QStringLiteral("tunnels")).toArray())
         c.tunnels.append(tunnelFromJson(v.toObject()));
@@ -250,6 +277,7 @@ void Connection::clearSensitive()
     crypto::cleanse(password);
     crypto::cleanse(passphrase);
     crypto::cleanse(privateKey);
+    crypto::cleanse(totpSecret);
 }
 
 ConnectionStore::ConnectionStore()
@@ -278,7 +306,8 @@ QJsonObject ConnectionStore::toJson() const
 {
     QJsonObject document;
     // 3: per-connection jumpHost flag.
-    document[QStringLiteral("version")] = 3;
+    // 4: second factor (otp, totpSecret, totp), logSession.
+    document[QStringLiteral("version")] = 4;
     document[QStringLiteral("root")] = nodeToJson(root);
 
     QJsonArray snippetArray;

@@ -30,6 +30,10 @@ commands, snippets and host health checks.
   - drag-and-drop reordering, or natural alphabetical sorting;
   - optional Destination, Favourite (★) and Tags columns.
 - Authentication by password, private key (with passphrase) or ssh-agent.
+- Two-factor authentication: keyboard-interactive prompts (OTP, Duo, password change) are
+  shown in a dialog with the server's text, or TOTP codes are generated from a secret stored
+  in the vault (Base32 or `otpauth://` URI). A stored password is sent only once per
+  connection attempt; retries are asked, never replayed.
 - Recursive jump hosts: each hop is another saved connection with its own credentials.
 - Command palette (`Ctrl+K`) with fuzzy search over connections, actions and recent hosts.
   Typing `user@host:port` opens a throwaway session.
@@ -46,6 +50,8 @@ commands, snippets and host health checks.
 - Broadcast input to several sessions at once (`Ctrl+Shift+B`).
 - Snippets with variables (`${host}`, `${user}`, `${port}`, …) and per-host command history.
 - Scrollback search, clickable links, copy-on-select, and activity/bell indicators.
+- Session logging to plain-text files with a timestamp on every line (per connection, for
+  every session, or started by hand), and "Save output" for the scrollback.
 - Light, dark and system themes, switched live.
 - English and Italian user interface.
 
@@ -299,6 +305,7 @@ can change it from *View › Appearance › Language*.
 | Accepted host keys | `~/.config/sshmanager/known_hosts` | `%LOCALAPPDATA%\sshmanager\known_hosts` |
 | Settings (no secrets) | `~/.config/sshmanager/sshmanager.conf` | registry, `HKCU\Software\sshmanager\sshmanager` |
 | Session temp files | `~/.config/sshmanager/run/` (mode `0700`) | `%LOCALAPPDATA%\sshmanager\run\` |
+| Session logs (default, configurable) | `~/Documents/SSH Manager/logs/` | `Documents\SSH Manager\logs\` |
 
 ### Portable mode
 
@@ -328,8 +335,23 @@ removable drive. The folder must be writable.
   is best effort: Qt widgets may keep transient copies of strings.
 - New host keys must be confirmed, and a changed host key blocks the connection with a clear
   warning.
-- Exported archives are encrypted with their own password. Credentials are excluded unless
-  you choose to include them.
+- Exported archives are encrypted with their own password. Credentials (including TOTP
+  secrets) are excluded unless you choose to include them.
+- Session logs are plain text, readable only by the user (`0600` on Linux). Typed passwords
+  do not appear because the terminal does not echo them, but anything printed on screen does.
+  In portable mode they go to `logs\` next to the executable.
+
+## Tests
+
+When Qt Test is available, the build also produces `test_core` (TOTP against the RFC 6238
+vectors, the askpass helper run the way OpenSSH runs it, and the session log filter):
+
+```bash
+cmake --build build && ctest --test-dir build --output-on-failure
+```
+
+On Windows, run it with Qt's `bin` folder on the `PATH`. Configure with
+`-DSSHMANAGER_BUILD_TESTS=OFF` to skip it.
 
 ## Contributing
 

@@ -6,6 +6,7 @@
 #include "filetransferdialog.h"
 #include "masterdialog.h"
 #include "paths.h"
+#include "sessionlog.h"
 #include "sessionview.h"
 #include "sshcommand.h"
 #include "terminaldialog.h"
@@ -30,6 +31,7 @@
 #include <QPlainTextEdit>
 #include <QProcess>
 #include <QSaveFile>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QStyleHints>
@@ -606,6 +608,39 @@ void MainWindow::createActions()
         tr("Colori, font, cursore e cronologia della connessione attiva"));
     connect(terminalAction_, &QAction::triggered, this, &MainWindow::customizeActiveTerminal);
 
+    recordAction_ = new QAction(tr("Registra su file"), this);
+    recordAction_->setIconText(tr("Registra"));
+    recordAction_->setCheckable(true);
+    recordAction_->setToolTip(
+        tr("Scrive l'output della sessione attiva in un file di testo, con data e ora per riga"));
+    connect(recordAction_, &QAction::triggered, this, [this](bool on) {
+        SessionView *session = locked_ ? nullptr : activeSession();
+        if (!session)
+            return;
+        if (!on) {
+            session->stopLog();
+            return;
+        }
+        QString error;
+        if (!session->startLog(&error))
+            QMessageBox::warning(this, tr("Registrazione"), error);
+        updateSessionAction();
+    });
+
+    saveOutputAction_ = new QAction(tr("Salva output…"), this);
+    saveOutputAction_->setIconText(tr("Salva output"));
+    saveOutputAction_->setToolTip(tr("Salva in un file di testo la cronologia e lo schermo della "
+                                     "sessione attiva"));
+    connect(saveOutputAction_, &QAction::triggered, this, [this] {
+        if (SessionView *session = locked_ ? nullptr : activeSession())
+            session->saveOutputAs();
+    });
+
+    logSettingsAction_ = new QAction(tr("Impostazioni dei log…"), this);
+    logSettingsAction_->setIconText(tr("Cartella log"));
+    logSettingsAction_->setToolTip(tr("Cartella dei log e registrazione di tutte le sessioni"));
+    connect(logSettingsAction_, &QAction::triggered, this, &MainWindow::showLogSettings);
+
     transferAction_ = new QAction(tr("Trasferisci file…"), this);
     transferAction_->setIconText(tr("Trasferisci file"));
     transferAction_->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+F")));
@@ -843,7 +878,8 @@ void MainWindow::createActions()
         {previousSessionAction_, "previous"},   {nextSessionAction_, "next"},
         {externalToolsAction_, "tools"},        {importSshConfigAction_, "file-import"},
         {exportSshConfigAction_, "file-export"}, {generateKeyAction_, "key-add"},
-        {copyKeyAction_, "key-send"},
+        {copyKeyAction_, "key-send"},           {recordAction_, "record"},
+        {saveOutputAction_, "save"},            {logSettingsAction_, "folder-log"},
     };
     for (const auto &entry : actionIcons) {
         if (entry.first)
@@ -861,6 +897,7 @@ void MainWindow::createActions()
         renameAction_,           saveAction_,           exportAction_,
         importAction_,           backupAction_,         quitAction_,
         broadcastAction_,        includeAction_,        terminalAction_,
+        recordAction_,           saveOutputAction_,     logSettingsAction_,
         transferAction_,         favoriteAction_,       favoritesOnlyAction_,
         startTunnelsAction_,     knownHostsAction_,     newSnippetAction_,
         batchAction_,            healthAction_,
@@ -1069,6 +1106,10 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
                       {makeButton(broadcastAction_, tabs), makeStack({includeAction_}, tabs)},
                       tabs),
             makeGroup(tr("Terminale"), {makeButton(terminalAction_, tabs)}, tabs),
+            makeGroup(tr("Registrazione"),
+                      {makeButton(recordAction_, tabs),
+                       makeStack({saveOutputAction_, logSettingsAction_}, tabs)},
+                      tabs),
             makeGroup(tr("Comandi"),
                       {makeButton(newSnippetAction_, tabs),
                        makeStack({snippetDock_->toggleViewAction(),
@@ -3959,11 +4000,77 @@ void MainWindow::customizeActiveTerminal()
     statusBar()->showMessage(tr("Impostazioni terminale aggiornate"), 4000);
 }
 
+void MainWindow::showLogSettings()
+{
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Impostazioni dei log"));
+    dialog.setMinimumWidth(520);
+    auto *layout = new QVBoxLayout(&dialog);
+    auto *form = new QFormLayout();
+
+    auto *folderRow = new QHBoxLayout();
+    auto *folder = new QLineEdit(QDir::toNativeSeparators(SessionLog::folder()), &dialog);
+    auto *browse = new QPushButton(tr("Sfoglia…"), &dialog);
+    auto *open = new QPushButton(tr("Apri"), &dialog);
+    folderRow->addWidget(folder, 1);
+    folderRow->addWidget(browse);
+    folderRow->addWidget(open);
+    form->addRow(tr("Cartella"), folderRow);
+    layout->addLayout(form);
+
+    auto *all = new QCheckBox(tr("Registra tutte le sessioni"), &dialog);
+    all->setChecked(SessionLog::logAllSessions());
+    all->setToolTip(tr("Altrimenti solo le connessioni con \"Registra le sessioni su file\" e quelle "
+                       "avviate a mano"));
+    layout->addWidget(all);
+
+    auto *hint = new QLabel(tr("Un file per sessione, con data e ora all'inizio di ogni riga. Le "
+                               "password digitate non compaiono perché il terminale non le mostra, "
+                               "ma tutto ciò che viene stampato sullo schermo finisce nel log."),
+                            &dialog);
+    hint->setWordWrap(true);
+    hint->setEnabled(false);
+    layout->addWidget(hint);
+
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    layout->addWidget(buttons);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    connect(browse, &QPushButton::clicked, &dialog, [&dialog, folder] {
+        const QString chosen = QFileDialog::getExistingDirectory(&dialog, tr("Cartella dei log"),
+                                                                 folder->text());
+        if (!chosen.isEmpty())
+            folder->setText(QDir::toNativeSeparators(chosen));
+    });
+    connect(open, &QPushButton::clicked, &dialog, [folder] {
+        const QString path = QDir::fromNativeSeparators(folder->text().trimmed());
+        QDir().mkpath(path);
+        QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+    });
+
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    const QString chosen = QDir::fromNativeSeparators(folder->text().trimmed());
+    if (!chosen.isEmpty() && !QDir().mkpath(chosen)) {
+        QMessageBox::warning(this, tr("Impostazioni dei log"),
+                             tr("Impossibile creare la cartella %1.").arg(folder->text()));
+        return;
+    }
+    SessionLog::setFolder(chosen);
+    SessionLog::setLogAllSessions(all->isChecked());
+}
+
 void MainWindow::updateSessionAction()
 {
     SessionView *session = locked_ ? nullptr : activeSession();
     includeAction_->setEnabled(session != nullptr);
     terminalAction_->setEnabled(session != nullptr);
+    recordAction_->setEnabled(session != nullptr && (!session->isFinished() || session->isLogging()));
+    {
+        const QSignalBlocker blocker(recordAction_);
+        recordAction_->setChecked(session != nullptr && session->isLogging());
+    }
+    saveOutputAction_->setEnabled(session != nullptr);
     closeSessionAction_->setEnabled(session != nullptr);
     // Window geometry commands make no sense when every session is a tab.
     maximizeSessionAction_->setEnabled(session != nullptr && !tabbedView_);
@@ -4451,6 +4558,15 @@ void MainWindow::startSession(const Connection &connection, const SshPlan &plan)
         notify(title, tr("Il terminale non produce output da 10 secondi."), QSystemTrayIcon::Information);
     });
     connect(session, &SessionView::stateChanged, this, &MainWindow::rebuildSessionList);
+    connect(session, &SessionView::loggingChanged, this, [this](SessionView *from) {
+        if (from == activeSession())
+            updateSessionAction();
+    });
+    connect(session, &SessionView::logFailed, this, [this](SessionView *from, const QString &error) {
+        statusBar()->showMessage(
+            tr("Registrazione di %1 non avviata: %2").arg(from->connection().displayName(), error),
+            10000);
+    });
     connect(session, &QObject::destroyed, this, [this, session] {
         sessions_.removeAll(session);
         rebuildSessionList();

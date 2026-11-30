@@ -688,6 +688,101 @@
             <source>Proponi questa connessione nell'elenco &quot;Passa per&quot; delle altre connessioni.</source>
             <translation>Offer this connection in the &quot;Connect via&quot; list of the other connections.</translation>
         </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Nessuno</source>
+            <translation>None</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Chiedi il codice all'accesso</source>
+            <translation>Ask for the code at login</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Genera il codice TOTP</source>
+            <translation>Generate the TOTP code</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Per i server con autenticazione a due fattori (OTP, Duo, Google Authenticator). Con chiave o agent permette al server di chiedere il codice o la password dopo la chiave. Le richieste non riconosciute vengono comunque mostrate in una finestra.</source>
+            <translation>For servers with two-factor authentication (OTP, Duo, Google Authenticator). With a key or the agent, it lets the server ask for the code or the password after the key. Unrecognised prompts are always shown in a window.</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Secondo fattore</source>
+            <translation>Second factor</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>chiave Base32 o URI otpauth:// del QR code</source>
+            <translation>Base32 key or otpauth:// URI from the QR code</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Segreto TOTP</source>
+            <translation>TOTP secret</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source> cifre</source>
+            <translation> digits</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source> s</source>
+            <translation> s</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Parametri</source>
+            <translation>Parameters</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>URI otpauth:// non valido</source>
+            <translation>Invalid otpauth:// URI</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Incolla il segreto mostrato dal server alla configurazione.</source>
+            <translation>Paste the secret shown by the server during setup.</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Segreto non valido (Base32: lettere A-Z e cifre 2-7)</source>
+            <translation>Invalid secret (Base32: letters A-Z and digits 2-7)</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Codice attuale: &lt;b&gt;%1&lt;/b&gt; (cambia tra %2 s)</source>
+            <translation>Current code: &lt;b&gt;%1&lt;/b&gt; (changes in %2 s)</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Segreto TOTP non valido</source>
+            <translation>Invalid TOTP secret</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Inserisci la chiave Base32 o l'URI otpauth:// mostrati dal server quando hai attivato l'autenticazione a due fattori.</source>
+            <translation>Enter the Base32 key or the otpauth:// URI shown by the server when you enabled two-factor authentication.</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Registrazione</source>
+            <translation>Logging</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Registra le sessioni su file</source>
+            <translation>Log sessions to a file</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Salva l'output di ogni sessione in un file di testo con data e ora per riga, nella cartella dei log</source>
+            <translation>Save the output of every session to a text file, with date and time on each line, in the log folder</translation>
+        </message>
     </context>
     <context>
         <name>ConnectionPicker</name>
@@ -726,8 +821,8 @@
         </message>
         <message>
             <location filename="../src/archivetransfer.cpp" line="0" />
-            <source>Includi le credenziali (password, passphrase e chiavi incorporate)</source>
-            <translation>Include credentials (passwords, passphrases and embedded keys)</translation>
+            <source>Includi le credenziali (password, passphrase, chiavi incorporate e segreti TOTP)</source>
+            <translation>Include credentials (passwords, passphrases, embedded keys and TOTP secrets)</translation>
         </message>
         <message>
             <location filename="../src/archivetransfer.cpp" line="0" />
@@ -4030,6 +4125,106 @@ Include config_sshmanager</translation>
             <source>%1 — bloccato</source>
             <translation>%1 — locked</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Registra su file</source>
+            <translation>Log to file</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Registra</source>
+            <translation>Log</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Scrive l'output della sessione attiva in un file di testo, con data e ora per riga</source>
+            <translation>Writes the active session's output to a text file, with date and time on each line</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Registrazione</source>
+            <translation>Logging</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Salva output…</source>
+            <translation>Save output…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Salva output</source>
+            <translation>Save output</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Salva in un file di testo la cronologia e lo schermo della sessione attiva</source>
+            <translation>Saves the active session's scrollback and screen to a text file</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Impostazioni dei log…</source>
+            <translation>Log settings…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Cartella log</source>
+            <translation>Log folder</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Cartella dei log e registrazione di tutte le sessioni</source>
+            <translation>Log folder and logging of every session</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Registrazione di %1 non avviata: %2</source>
+            <translation>Logging of %1 not started: %2</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Impostazioni dei log</source>
+            <translation>Log settings</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Sfoglia…</source>
+            <translation>Browse…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Apri</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Cartella</source>
+            <translation>Folder</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Registra tutte le sessioni</source>
+            <translation>Log every session</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Altrimenti solo le connessioni con &quot;Registra le sessioni su file&quot; e quelle avviate a mano</source>
+            <translation>Otherwise only connections with &quot;Log sessions to a file&quot; and sessions started by hand</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Un file per sessione, con data e ora all'inizio di ogni riga. Le password digitate non compaiono perché il terminale non le mostra, ma tutto ciò che viene stampato sullo schermo finisce nel log.</source>
+            <translation>One file per session, with date and time at the start of each line. Typed passwords do not appear because the terminal does not show them, but everything printed on screen ends up in the log.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Cartella dei log</source>
+            <translation>Log folder</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Impossibile creare la cartella %1.</source>
+            <translation>Cannot create the folder %1.</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -4430,6 +4625,61 @@ Include config_sshmanager</translation>
             <source>Copia automaticamente negli appunti il testo selezionato col mouse</source>
             <translation>Automatically copy the text selected with the mouse to the clipboard</translation>
         </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>sessione chiusa</source>
+            <translation>session closed</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>La sessione è terminata.</source>
+            <translation>The session has ended.</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>registrazione interrotta</source>
+            <translation>logging stopped</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Salva output del terminale</source>
+            <translation>Save terminal output</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>File di testo (*.txt *.log);;Tutti i file (*)</source>
+            <translation>Text files (*.txt *.log);;All files (*)</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Salva output</source>
+            <translation>Save output</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Impossibile salvare %1: %2</source>
+            <translation>Cannot save %1: %2</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Registra su file</source>
+            <translation>Log to file</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Scrive l'output da questo momento in un file di testo, con data e ora</source>
+            <translation>Writes the output from now on to a text file, with date and time</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Salva output…</source>
+            <translation>Save output…</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Apri il file di log</source>
+            <translation>Open the log file</translation>
+        </message>
     </context>
     <context>
         <name>SftpSession</name>
@@ -4809,6 +5059,97 @@ Include config_sshmanager</translation>
             <location filename="../src/openssh.cpp" line="0" />
             <source>%1 non contiene una chiave pubblica OpenSSH.</source>
             <translation>%1 does not contain an OpenSSH public key.</translation>
+        </message>
+    </context>
+    <context>
+        <name>Askpass</name>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>Passphrase della chiave</source>
+            <translation>Key passphrase</translation>
+        </message>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>La passphrase non è stata accettata. Inseriscila di nuovo.</source>
+            <translation>The passphrase was not accepted. Enter it again.</translation>
+        </message>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>Inserisci la passphrase della chiave privata.</source>
+            <translation>Enter the passphrase of the private key.</translation>
+        </message>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>Password</source>
+            <translation>Password</translation>
+        </message>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>Il server ha rifiutato la password. Inseriscila di nuovo.</source>
+            <translation>The server rejected the password. Enter it again.</translation>
+        </message>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>Il server chiede la password.</source>
+            <translation>The server asks for the password.</translation>
+        </message>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>Codice di verifica</source>
+            <translation>Verification code</translation>
+        </message>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>Il codice non è stato accettato. Inserisci un nuovo codice.</source>
+            <translation>The code was not accepted. Enter a new code.</translation>
+        </message>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>Il server chiede un secondo fattore di autenticazione: inserisci il codice dell'app di autenticazione o la risposta richiesta.</source>
+            <translation>The server asks for a second authentication factor: enter the code from your authenticator app or the requested answer.</translation>
+        </message>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>Richiesta del server</source>
+            <translation>Server request</translation>
+        </message>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>Il server chiede un'informazione aggiuntiva per completare l'accesso.</source>
+            <translation>The server asks for more information to complete the login.</translation>
+        </message>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>Mostra</source>
+            <translation>Show</translation>
+        </message>
+    </context>
+    <context>
+        <name>SessionLog</name>
+        <message>
+            <location filename="../src/sessionlog.cpp" line="0" />
+            <source>Impossibile creare la cartella %1.</source>
+            <translation>Cannot create the folder %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionlog.cpp" line="0" />
+            <source>Impossibile creare %1: %2</source>
+            <translation>Cannot create %1: %2</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionlog.cpp" line="0" />
+            <source>Inizio:</source>
+            <translation>Start:</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionlog.cpp" line="0" />
+            <source>Fine:</source>
+            <translation>End:</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionlog.cpp" line="0" />
+            <source>[programma a schermo intero: output non registrato]</source>
+            <translation>[full-screen program: output not recorded]</translation>
         </message>
     </context>
 </TS>

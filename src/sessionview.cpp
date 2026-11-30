@@ -2,10 +2,15 @@
 
 #include "knownhosts.h"
 #include "sessionend.h"
+#include "sessionlog.h"
 #include "snippets.h"
 
+#include <QDateTime>
 #include <QDesktopServices>
+#include <QDir>
+#include <QFileDialog>
 #include <QFrame>
+#include <QMessageBox>
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QMouseEvent>
@@ -129,6 +134,8 @@ SessionView::SessionView(const Connection &connection, const SshPlan &plan, QWid
     });
 
     connect(terminal_, &QTermWidget::receivedData, this, [this](const QString &text) {
+        if (log_)
+            log_->write(text);
         if (finished_)
             return;
         // Output in a session the user is not looking at.
@@ -162,6 +169,11 @@ SessionView::SessionView(const Connection &connection, const SshPlan &plan, QWid
         crashed = terminal_->exitCrashed() && !terminating_;
 #endif
         endReason_ = sessionend::describe(exitKnown, exitCode, crashed, output, connection_.local);
+        if (log_) {
+            log_->close(endReason_.text);
+            log_.reset();
+            emit loggingChanged(this);
+        }
         showEndBar(exitKnown, exitCode);
         emit sessionEnded(this, endReason_.text, endReason_.unexpected);
 
@@ -188,6 +200,8 @@ SessionView::SessionView(const Connection &connection, const SshPlan &plan, QWid
 
 SessionView::~SessionView()
 {
+    if (log_)
+        log_->close(tr("sessione chiusa"));
     terminateSession();
     cleanupFiles();
     // The session copy is sanitized by the caller; wipe it anyway.
@@ -243,6 +257,8 @@ void SessionView::refreshStatus()
         text += QStringLiteral(" · attiva");
     if (broadcastActive_ && included_)
         text += QStringLiteral(" · TX");
+    if (log_)
+        text += QStringLiteral(" · REC");
     status_->setText(text);
     emit stateChanged();
 }
@@ -326,6 +342,14 @@ void SessionView::start()
         return;
     started_ = true;
     uptime_.start();
+    // Before the program starts, so the log has the whole session.
+    if (connection_.logSession || SessionLog::logAllSessions()) {
+        QString error;
+        if (!startLog(&error)) {
+            // Reported once the caller has connected to the signals.
+            QTimer::singleShot(0, this, [this, error] { emit logFailed(this, error); });
+        }
+    }
     terminal_->startShellProgram();
     terminal_->setFocus();
     refreshStatus();
@@ -348,6 +372,78 @@ void SessionView::sendText(const QString &text)
     normalized.replace(QLatin1String("\r\n"), QLatin1String("\r"));
     normalized.replace(QLatin1Char('\n'), QLatin1Char('\r'));
     terminal_->sendText(normalized);
+}
+
+bool SessionView::isLogging() const
+{
+    return log_ != nullptr;
+}
+
+bool SessionView::startLog(QString *error)
+{
+    if (log_)
+        return true;
+    if (finished_) {
+        if (error)
+            *error = tr("La sessione è terminata.");
+        return false;
+    }
+    auto log = std::make_unique<SessionLog>();
+    if (!log->open(SessionLog::folder(), connection_.displayName(), title(), error))
+        return false;
+    logPath_ = log->path();
+    log_ = std::move(log);
+    refreshStatus();
+    emit loggingChanged(this);
+    return true;
+}
+
+void SessionView::stopLog()
+{
+    if (!log_)
+        return;
+    log_->close(tr("registrazione interrotta"));
+    log_.reset();
+    refreshStatus();
+    emit loggingChanged(this);
+}
+
+bool SessionView::saveOutput(const QString &path, QString *error)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        if (error)
+            *error = file.errorString();
+        return false;
+    }
+    terminal_->saveHistory(&file);
+    file.close();
+    if (file.error() != QFileDevice::NoError) {
+        if (error)
+            *error = file.errorString();
+        return false;
+    }
+    return true;
+}
+
+void SessionView::saveOutputAs()
+{
+    QString name = connection_.displayName();
+    name.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9._-]+")), QStringLiteral("_"));
+    const QString suggested = QDir(SessionLog::folder())
+                                  .filePath(QDateTime::currentDateTime().toString(
+                                                QStringLiteral("yyyy-MM-dd_HH-mm-ss_"))
+                                            + name + QStringLiteral(".txt"));
+    QDir().mkpath(SessionLog::folder());
+    const QString path = QFileDialog::getSaveFileName(this, tr("Salva output del terminale"),
+                                                      suggested,
+                                                      tr("File di testo (*.txt *.log);;Tutti i file (*)"));
+    if (path.isEmpty())
+        return;
+    QString error;
+    if (!saveOutput(path, &error))
+        QMessageBox::warning(this, tr("Salva output"),
+                             tr("Impossibile salvare %1: %2").arg(QDir::toNativeSeparators(path), error));
 }
 
 void SessionView::copySelection()
@@ -425,6 +521,30 @@ void SessionView::showContextMenu(const QPoint &pos)
     notify->setChecked(notifyOnSilence_);
     notify->setEnabled(!finished_);
     connect(notify, &QAction::toggled, this, [this](bool on) { setNotifyOnSilence(on); });
+
+    menu.addSeparator();
+    QAction *record = menu.addAction(tr("Registra su file"));
+    record->setToolTip(tr("Scrive l'output da questo momento in un file di testo, con data e ora"));
+    record->setCheckable(true);
+    record->setChecked(isLogging());
+    record->setEnabled(!finished_ || isLogging());
+    connect(record, &QAction::toggled, this, [this](bool on) {
+        if (!on) {
+            stopLog();
+            return;
+        }
+        QString error;
+        if (!startLog(&error))
+            emit logFailed(this, error);
+    });
+    menu.addAction(QIcon::fromTheme(QStringLiteral("document-save-as")), tr("Salva output…"), this,
+                   &SessionView::saveOutputAs);
+    if (!logPath_.isEmpty()) {
+        menu.addAction(tr("Apri il file di log"), this, [this] {
+            QDesktopServices::openUrl(QUrl::fromLocalFile(logPath_));
+        });
+    }
+
     if (finished_) {
         menu.addAction(QIcon::fromTheme(QStringLiteral("view-refresh"),
                                         style()->standardIcon(QStyle::SP_BrowserReload)),

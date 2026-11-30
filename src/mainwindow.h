@@ -72,6 +72,7 @@ private:
     void setTabbedView(bool tabbed);
     void arrangeSessions(SessionLayout layout);
     void customizeActiveTerminal();
+    void showLogSettings();
     void exportArchive();
     void importArchive();
     void backupArchive();
@@ -251,6 +252,9 @@ private:
     QAction *broadcastAction_ = nullptr;
     QAction *includeAction_ = nullptr;
     QAction *terminalAction_ = nullptr;
+    QAction *recordAction_ = nullptr;
+    QAction *saveOutputAction_ = nullptr;
+    QAction *logSettingsAction_ = nullptr;
     QAction *transferAction_ = nullptr;
     QAction *favoriteAction_ = nullptr;
     QAction *favoritesOnlyAction_ = nullptr;

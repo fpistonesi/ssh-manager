@@ -19,7 +19,7 @@ l'app diventa il posto da cui riprendere il lavoro, non solo da cui aprirlo.
 
 **Sforzo:** M/L. Nessuna dipendenza nuova lato client; tmux va previsto sul server.
 
-### 2. Autenticazione a più fattori e keyboard-interactive
+### 2. Autenticazione a più fattori e keyboard-interactive — COMPLETATO
 Supporto a OTP/TOTP, Duo, prompt multipli e `keyboard-interactive`; campo “serve OTP” per
 host; gestione di più risposte askpass nella stessa connessione.
 
@@ -29,6 +29,22 @@ sono raggiungibili o falliscono in modo opaco. È un blocco di compatibilità, n
 abbellimento.
 
 **Sforzo:** S/M, ma richiede di rivedere il protocollo askpass e il modello credenziali.
+
+Stato: campo "Secondo fattore" per connessione (nessuno / chiedi il codice / TOTP generato
+dall'app), con segreto TOTP nel vault (formato versione 4), inserito come chiave Base32 o URI
+`otpauth://` del QR code, 6–8 cifre, periodo e SHA1/256/512, e anteprima del codice corrente nel
+dialogo. Con chiave o agent e secondo fattore attivo si usano anche `keyboard-interactive` e
+`password` dopo la chiave. L'helper askpass (`askpass.cpp`) classifica ogni richiesta
+(passphrase, password, codice, altro), sceglie l'host della catena dal percorso della chiave,
+da `utente@host` o dal nome host più lungo, e usa un segreto salvato una sola volta per processo
+ssh: i tentativi successivi, i codici senza TOTP e le richieste sconosciute (Duo, cambio
+password, PIN) aprono una finestra con il testo del server; Annulla interrompe la connessione
+senza altre finestre. `NumberOfPasswordPrompts=3`. Test automatici (`tests/test_core.cpp`,
+ctest) con i vettori RFC 6238 e l'helper reale. Limiti: con OpenSSH senza prefisso
+`(utente@host)` nei prompt keyboard-interactive il codice di un jump host viene attribuito alla
+destinazione; i server che rifiutano il riuso dello stesso codice TOTP possono respingere
+connessioni parallele (esecuzione su più host) nello stesso intervallo. Non ancora provato
+contro un server 2FA reale.
 
 ### 3. Connessione rapida, palette comandi e recenti — COMPLETATO
 `Ctrl+K` con ricerca fuzzy su connessioni, azioni e host recenti; barra `utente@host:porta`
@@ -153,7 +169,7 @@ Icona nella tray con lo stato complessivo (verde/arancio/rosso), menu con i tunn
 tunnel attivi l'app resta nella tray (disattivabile), Esci la chiude davvero.
 Resta: avvio automatico dei servizi all'apertura dell'app.
 
-### 8. Registrazione e audit delle sessioni — PRIORITÀ ALZATA
+### 8. Registrazione e audit delle sessioni — IN CORSO (priorità alzata)
 Log in formato asciicast (o testo con timestamp), cifrati nel vault o su file con policy per
 host; replay; redazione di pattern sensibili; esportazione.
 
@@ -162,6 +178,17 @@ del vault. In MobaXterm il log automatico è tra le funzioni più usate.
 
 **Sforzo:** M. In due fasi: prima "Salva output" e log automatico in testo per connessione
 (S), poi asciicast, replay, cifratura e redazione.
+
+Stato: fase 1 fatta. "Registra su file" (ribbon Sessioni › Registrazione e menu del terminale)
+avvia o ferma il log della sessione attiva; opzione per connessione "Registra le sessioni su
+file" e impostazione "Registra tutte le sessioni"; cartella configurabile (predefinita
+Documenti/SSH Manager/logs, o `logs` accanto all'eseguibile in modalità portabile). Un file per
+sessione, `<data>_<nome>.log`, leggibile solo dall'utente, con data e ora per riga, intestazione
+e motivo della fine. Il filtro (`sessionlog.cpp`) toglie colori e sequenze di controllo anche
+spezzate tra un pezzo di output e l'altro, applica `\r`, backspace e cancellazione di riga (le
+barre di avanzamento restano solo nello stato finale) e non registra i programmi a schermo
+intero. "Salva output…" scrive cronologia e schermo in un file di testo. Indicatore "REC" nella
+barra della sessione. Resta la fase 2.
 
 ### 24. Profili di shell locale
 Terminale locale con `cmd`, PowerShell, `pwsh`, le distribuzioni WSL e Git Bash su Windows;
@@ -316,8 +343,9 @@ in cui una regressione silenziosa costa cara.
 
 Stato: packaging Windows con `packaging/windows/package.ps1` (build Release, `windeployqt`,
 licenze, verifica delle DLL e dell'avvio dal pacchetto, zip portabile, installer Inno Setup
-facoltativo) e icona/versione nell'eseguibile. Restano i pacchetti Linux, la CI e i test
-automatici.
+facoltativo) e icona/versione nell'eseguibile. Primi test automatici con QtTest e ctest
+(`tests/test_core.cpp`: TOTP, helper askpass, filtro dei log), compilati quando Qt Test è
+disponibile. Restano i pacchetti Linux, la CI, i test del vault e del parser SFTP.
 
 ### 17. Rifinitura del terminale — COMPLETATO
 Ricerca nello scrollback (da verificare rispetto a quanto già offre QTermWidget), link/IP
@@ -392,13 +420,14 @@ condividere qualche host con un altro tecnico bisogna dargli tutto o ricopiare a
 
 ## Sequenza consigliata
 
-Completati: 3, 4, 5, 6, 9, 10, 11, 12, 17, 19. Prossimi passi, per milestone:
+Completati: 2, 3, 4, 5, 6, 9, 10, 11, 12, 17, 19; fase 1 dell'8. Prossimi passi, per
+milestone:
 
 1. **M1 — Migrazione:** import MobaXterm/PuTTY (20), profili di shell (24), snippet nella
    palette (resto del 5), avvio automatico dei tunnel (resto del 7).
-2. **M2 — Compatibilità SSH:** opzioni avanzate e X11 (21), 2FA/OTP (2).
-3. **M3 — Lavoro quotidiano:** pannello file (22), log delle sessioni fase 1 (8); tmux (1) e
-   backup automatici (18) in parallelo o subito dopo.
+2. **M2 — Compatibilità SSH:** opzioni avanzate e X11 (21).
+3. **M3 — Lavoro quotidiano:** pannello file (22); tmux (1) e backup automatici (18) in
+   parallelo o subito dopo.
 4. **M4 — Layout:** terminale diviso e finestre staccabili (14).
 5. **M5 — Protocolli:** seriale e Telnet (25), RDP/VNC via tunnel (23).
 6. **M6 — Rifiniture:** barra di monitoraggio (26), evidenziazione (27), log fase 2 (8).

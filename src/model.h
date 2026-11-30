@@ -9,6 +9,12 @@
 
 enum class AuthType { Password = 0, KeyFile = 1, Agent = 2 };
 
+// Second authentication factor asked by the server (keyboard-interactive):
+//  - None:   no extra step expected (unknown prompts are still asked);
+//  - Prompt: the user types the code when the server asks for it;
+//  - Totp:   the code is generated from the secret stored in the vault.
+enum class OtpMode { None = 0, Prompt = 1, Totp = 2 };
+
 // Per-connection terminal appearance. Defaults match the classic look.
 struct TerminalProfile {
     // A qtermwidget scheme name, or "auto": follows the app's light/dark theme.
@@ -55,6 +61,12 @@ struct Connection {
     QString keyName;        // original file name, for display
     QString keyPath;        // external key file, used when no key is embedded
 
+    OtpMode otp = OtpMode::None;
+    QByteArray totpSecret;  // Base32 text, wipeable, encrypted inside the vault
+    int totpDigits = 6;
+    int totpPeriod = 30;
+    QString totpAlgorithm = QStringLiteral("SHA1");
+
     QString jumpId;
     QString notes;
     bool favorite = false;
@@ -65,6 +77,8 @@ struct Connection {
     TerminalProfile terminal;
     // Run on the server when the session opens, then an interactive shell.
     QString startupCommand;
+    // Write every session of this connection to a text log (see SessionLog).
+    bool logSession = false;
     // Remote folders bookmarked in the file transfer window.
     QStringList remoteBookmarks;
     bool local = false;  // transient local shell, never saved in the vault

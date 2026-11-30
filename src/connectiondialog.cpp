@@ -7,6 +7,7 @@
 #include <QCheckBox>
 #include <QCollator>
 #include <QComboBox>
+#include <QDateTime>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QFile>
@@ -28,6 +29,7 @@
 #include <QSpinBox>
 #include <QTabWidget>
 #include <QTableWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -140,6 +142,67 @@ ConnectionDialog::ConnectionDialog(const ConnectionStore &store, QWidget *parent
     agentLabel->setWordWrap(true);
     agentRow_ = agentLabel;
     authForm_->addRow(agentLabel);
+
+    otp_ = new QComboBox(authGroup);
+    otp_->addItem(tr("Nessuno"), int(OtpMode::None));
+    otp_->addItem(tr("Chiedi il codice all'accesso"), int(OtpMode::Prompt));
+    otp_->addItem(tr("Genera il codice TOTP"), int(OtpMode::Totp));
+    otp_->setToolTip(tr("Per i server con autenticazione a due fattori (OTP, Duo, Google "
+                        "Authenticator). Con chiave o agent permette al server di chiedere il "
+                        "codice o la password dopo la chiave. Le richieste non riconosciute "
+                        "vengono comunque mostrate in una finestra."));
+    authForm_->addRow(tr("Secondo fattore"), otp_);
+
+    auto *totpSecretWidget = new QWidget(authGroup);
+    auto *totpSecretLayout = new QHBoxLayout(totpSecretWidget);
+    totpSecretLayout->setContentsMargins(0, 0, 0, 0);
+    totpSecret_ = new QLineEdit(totpSecretWidget);
+    totpSecret_->setEchoMode(QLineEdit::Password);
+    totpSecret_->setPlaceholderText(tr("chiave Base32 o URI otpauth:// del QR code"));
+    auto *showTotp = new QCheckBox(tr("Mostra"), totpSecretWidget);
+    totpSecretLayout->addWidget(totpSecret_, 1);
+    totpSecretLayout->addWidget(showTotp);
+    totpSecretRow_ = totpSecretWidget;
+    authForm_->addRow(tr("Segreto TOTP"), totpSecretWidget);
+
+    auto *totpParamsWidget = new QWidget(authGroup);
+    auto *totpParamsLayout = new QHBoxLayout(totpParamsWidget);
+    totpParamsLayout->setContentsMargins(0, 0, 0, 0);
+    totpDigits_ = new QSpinBox(totpParamsWidget);
+    totpDigits_->setRange(6, 8);
+    totpDigits_->setValue(6);
+    totpDigits_->setSuffix(tr(" cifre"));
+    totpPeriod_ = new QSpinBox(totpParamsWidget);
+    totpPeriod_->setRange(10, 300);
+    totpPeriod_->setValue(30);
+    totpPeriod_->setSuffix(tr(" s"));
+    totpAlgorithm_ = new QComboBox(totpParamsWidget);
+    totpAlgorithm_->addItems({QStringLiteral("SHA1"), QStringLiteral("SHA256"),
+                              QStringLiteral("SHA512")});
+    totpPreview_ = new QLabel(totpParamsWidget);
+    totpPreview_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    totpParamsLayout->addWidget(totpDigits_);
+    totpParamsLayout->addWidget(totpPeriod_);
+    totpParamsLayout->addWidget(totpAlgorithm_);
+    totpParamsLayout->addSpacing(12);
+    totpParamsLayout->addWidget(totpPreview_, 1);
+    totpParamsRow_ = totpParamsWidget;
+    authForm_->addRow(tr("Parametri"), totpParamsWidget);
+
+    totpTimer_ = new QTimer(this);
+    totpTimer_->setInterval(1000);
+    connect(totpTimer_, &QTimer::timeout, this, &ConnectionDialog::updateTotpPreview);
+    connect(otp_, &QComboBox::currentIndexChanged, this, &ConnectionDialog::updateAuthRows);
+    connect(showTotp, &QCheckBox::toggled, this, [this](bool shown) {
+        totpSecret_->setEchoMode(shown ? QLineEdit::Normal : QLineEdit::Password);
+    });
+    connect(totpSecret_, &QLineEdit::editingFinished, this, &ConnectionDialog::readOtpAuthUri);
+    connect(totpSecret_, &QLineEdit::textChanged, this, &ConnectionDialog::updateTotpPreview);
+    connect(totpDigits_, &QSpinBox::valueChanged, this, &ConnectionDialog::updateTotpPreview);
+    connect(totpPeriod_, &QSpinBox::valueChanged, this, &ConnectionDialog::updateTotpPreview);
+    connect(totpAlgorithm_, &QComboBox::currentIndexChanged, this,
+            &ConnectionDialog::updateTotpPreview);
+
     serverPageLayout->addWidget(authGroup);
     serverPageLayout->addStretch(1);
 
@@ -221,6 +284,14 @@ ConnectionDialog::ConnectionDialog(const ConnectionStore &store, QWidget *parent
     startupHint->setEnabled(false);
     startupLayout->addWidget(startupHint);
     terminalPageLayout->addWidget(startupGroup);
+
+    auto *logGroup = new QGroupBox(tr("Registrazione"), this);
+    auto *logLayout = new QVBoxLayout(logGroup);
+    logSession_ = new QCheckBox(tr("Registra le sessioni su file"), logGroup);
+    logSession_->setToolTip(tr("Salva l'output di ogni sessione in un file di testo con data e ora "
+                               "per riga, nella cartella dei log"));
+    logLayout->addWidget(logSession_);
+    terminalPageLayout->addWidget(logGroup);
     terminalPageLayout->addWidget(notesGroup);
     terminalPageLayout->addStretch(1);
 
@@ -384,6 +455,73 @@ void ConnectionDialog::updateAuthRows()
     authForm_->setRowVisible(keyStatusRow_, key);
     authForm_->setRowVisible(passphrase_, key);
     authForm_->setRowVisible(agentRow_, method == AuthType::Agent);
+
+    const bool totp = static_cast<OtpMode>(otp_->currentData().toInt()) == OtpMode::Totp;
+    authForm_->setRowVisible(totpSecretRow_, totp);
+    authForm_->setRowVisible(totpParamsRow_, totp);
+    if (totp) {
+        updateTotpPreview();
+        totpTimer_->start();
+    } else {
+        totpTimer_->stop();
+    }
+}
+
+totp::Settings ConnectionDialog::totpSettings() const
+{
+    totp::Settings settings;
+    settings.secret = totpSecret_->text();
+    settings.digits = totpDigits_->value();
+    settings.period = totpPeriod_->value();
+    settings.algorithm = totpAlgorithm_->currentText();
+    return settings;
+}
+
+// Pasting the setup URI fills in secret and parameters.
+void ConnectionDialog::readOtpAuthUri()
+{
+    const QString text = totpSecret_->text().trimmed();
+    if (!text.startsWith(QLatin1String("otpauth://"), Qt::CaseInsensitive))
+        return;
+    totp::Settings settings = totpSettings();
+    if (!totp::parse(text, &settings)) {
+        totpPreview_->setText(tr("URI otpauth:// non valido"));
+        return;
+    }
+    totpSecret_->setText(settings.secret);
+    totpDigits_->setValue(settings.digits);
+    totpPeriod_->setValue(settings.period);
+    totpAlgorithm_->setCurrentText(settings.algorithm);
+    updateTotpPreview();
+}
+
+// The current code, to compare with the authenticator app before saving.
+void ConnectionDialog::updateTotpPreview()
+{
+    const QString text = totpSecret_->text().trimmed();
+    if (text.isEmpty()) {
+        totpPreview_->setText(tr("Incolla il segreto mostrato dal server alla configurazione."));
+        return;
+    }
+    if (text.startsWith(QLatin1String("otpauth://"), Qt::CaseInsensitive)) {
+        totpPreview_->clear();
+        return;
+    }
+    totp::Settings settings = totpSettings();
+    if (!totp::parse(text, &settings)) {
+        totpPreview_->setText(tr("Segreto non valido (Base32: lettere A-Z e cifre 2-7)"));
+        return;
+    }
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    QString code = totp::code(settings, now);
+    // "123 456" like the authenticator apps.
+    if (code.size() == 6)
+        code.insert(3, QLatin1Char(' '));
+    else if (code.size() == 8)
+        code.insert(4, QLatin1Char(' '));
+    totpPreview_->setText(tr("Codice attuale: <b>%1</b> (cambia tra %2 s)")
+                              .arg(code)
+                              .arg(totp::secondsLeft(settings, now)));
 }
 
 void ConnectionDialog::updateKeyStatus()
@@ -519,6 +657,7 @@ void ConnectionDialog::setConnection(const Connection &connection)
     updateKeyStatus();
     notes_->setPlainText(connection.notes);
     startupCommand_->setText(connection.startupCommand);
+    logSession_->setChecked(connection.logSession);
     favorite_->setChecked(connection.favorite);
     tags_->setText(connection.tags.join(QStringLiteral(", ")));
     terminal_ = connection.terminal;
@@ -527,6 +666,14 @@ void ConnectionDialog::setConnection(const Connection &connection)
     const int authIndex = auth_->findData(static_cast<int>(connection.auth));
     if (authIndex >= 0)
         auth_->setCurrentIndex(authIndex);
+
+    totpSecret_->setText(QString::fromUtf8(connection.totpSecret));
+    totpDigits_->setValue(connection.totpDigits);
+    totpPeriod_->setValue(connection.totpPeriod);
+    totpAlgorithm_->setCurrentText(connection.totpAlgorithm);
+    const int otpIndex = otp_->findData(static_cast<int>(connection.otp));
+    if (otpIndex >= 0)
+        otp_->setCurrentIndex(otpIndex);
 
     tunnels_->setRowCount(0);
     for (const TunnelConfig &tunnel : connection.tunnels)
@@ -567,9 +714,19 @@ Connection ConnectionDialog::connection() const
     connection.passphrase = passphrase_->text().toUtf8();
     connection.privateKey = privateKey_;
     connection.keyName = keyName_;
+    connection.otp = static_cast<OtpMode>(otp_->currentData().toInt());
+    // The secret is kept when switching to "ask", so switching back works.
+    totp::Settings settings = totpSettings();
+    if (totp::parse(settings.secret, &settings)) {
+        connection.totpSecret = settings.secret.toUtf8();
+        connection.totpDigits = settings.digits;
+        connection.totpPeriod = settings.period;
+        connection.totpAlgorithm = settings.algorithm;
+    }
     connection.jumpId = jump_->currentData().toString();
     connection.notes = notes_->toPlainText();
     connection.startupCommand = startupCommand_->text().trimmed();
+    connection.logSession = logSession_->isChecked();
     connection.favorite = favorite_->isChecked();
     connection.jumpHost = jumpHost_->isChecked();
     for (const QString &tag : tags_->text().split(QLatin1Char(','), Qt::SkipEmptyParts)) {
@@ -608,6 +765,17 @@ void ConnectionDialog::accept()
         QMessageBox::warning(this, tr("Chiave mancante"),
                              tr("Seleziona un file di chiave o importala nel database."));
         return;
+    }
+
+    if (static_cast<OtpMode>(otp_->currentData().toInt()) == OtpMode::Totp) {
+        readOtpAuthUri();
+        totp::Settings settings = totpSettings();
+        if (!totp::parse(settings.secret, &settings)) {
+            QMessageBox::warning(this, tr("Segreto TOTP non valido"),
+                                 tr("Inserisci la chiave Base32 o l'URI otpauth:// mostrati dal "
+                                    "server quando hai attivato l'autenticazione a due fattori."));
+            return;
+        }
     }
 
     const auto cellText = [this](int row, int column) {

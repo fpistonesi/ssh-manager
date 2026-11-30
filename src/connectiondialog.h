@@ -1,6 +1,7 @@
 #pragma once
 
 #include "model.h"
+#include "totp.h"
 
 #include <QDialog>
 #include <QVector>
@@ -14,6 +15,7 @@ class QPlainTextEdit;
 class QPushButton;
 class QSpinBox;
 class QTableWidget;
+class QTimer;
 
 class ConnectionDialog : public QDialog {
     Q_OBJECT
@@ -44,6 +46,9 @@ private:
     void populateFolders();
     void populateJumpHosts(const QString &excludeId, const QString &keepId = QString());
     void updateAuthRows();
+    void updateTotpPreview();
+    totp::Settings totpSettings() const;
+    void readOtpAuthUri();
     void updateKeyStatus();
     void updateTerminalSummary();
     void addTunnelRow(const TunnelConfig &tunnel);
@@ -76,6 +81,16 @@ private:
     QLineEdit *passphrase_ = nullptr;
     QWidget *agentRow_ = nullptr;
 
+    QComboBox *otp_ = nullptr;
+    QLineEdit *totpSecret_ = nullptr;
+    QWidget *totpSecretRow_ = nullptr;
+    QWidget *totpParamsRow_ = nullptr;
+    QSpinBox *totpDigits_ = nullptr;
+    QSpinBox *totpPeriod_ = nullptr;
+    QComboBox *totpAlgorithm_ = nullptr;
+    QLabel *totpPreview_ = nullptr;
+    QTimer *totpTimer_ = nullptr;
+
     QByteArray privateKey_;
     QString keyName_;
     TerminalProfile terminal_;
@@ -85,4 +100,5 @@ private:
     QTableWidget *tunnels_ = nullptr;
     QPlainTextEdit *notes_ = nullptr;
     QLineEdit *startupCommand_ = nullptr;
+    QCheckBox *logSession_ = nullptr;
 };

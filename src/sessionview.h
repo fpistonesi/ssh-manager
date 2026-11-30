@@ -7,10 +7,13 @@
 #include <QElapsedTimer>
 #include <QWidget>
 
+#include <memory>
+
 class QFrame;
 class QKeyEvent;
 class QLabel;
 class QTermWidget;
+class SessionLog;
 
 // One MDI session: a QTermWidget running the ssh client for a saved
 // connection, with a small status strip and broadcast support.
@@ -43,7 +46,19 @@ public:
     void start();
     void applyTerminalProfile(const TerminalProfile &profile);
 
+    // Text log of the output from now on (see SessionLog).
+    bool isLogging() const;
+    QString logPath() const { return logPath_; } // current or last log file
+    bool startLog(QString *error);
+    void stopLog();
+    // The scrollback and screen as plain text.
+    bool saveOutput(const QString &path, QString *error);
+    // Asks where, then saveOutput().
+    void saveOutputAs();
+
 signals:
+    void loggingChanged(SessionView *self);
+    void logFailed(SessionView *self, const QString &error);
     void keyPressed(SessionView *self, QKeyEvent *event);
     void pasteRequested(SessionView *self, const QString &text);
     // The program ended; `unexpected` when it was not a normal logout.
@@ -100,6 +115,8 @@ private:
     bool terminating_ = false;
     bool active_ = true;
     Attention attention_ = Attention::None;
+    std::unique_ptr<SessionLog> log_;
+    QString logPath_;
 #ifdef _WIN32
     bool clearPending_ = false;
 #endif

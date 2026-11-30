@@ -23,8 +23,14 @@ add_executable(sshmanager
   src/masterdialog.h
   src/sshcommand.cpp
   src/sshcommand.h
+  src/askpass.cpp
+  src/askpass.h
+  src/totp.cpp
+  src/totp.h
   src/sessionview.cpp
   src/sessionview.h
+  src/sessionlog.cpp
+  src/sessionlog.h
   src/connectiondialog.cpp
   src/connectiondialog.h
   src/terminaldialog.cpp
@@ -128,6 +134,31 @@ qt_add_resources(sshmanager "translations"
 )
 
 install(TARGETS sshmanager RUNTIME DESTINATION bin)
+
+# Automated tests (ctest), built when Qt Test is available.
+find_package(Qt6 6.2 QUIET COMPONENTS Test)
+option(SSHMANAGER_BUILD_TESTS "Build the automated tests" ${Qt6Test_FOUND})
+if(SSHMANAGER_BUILD_TESTS)
+  enable_testing()
+  add_executable(test_core
+    tests/test_core.cpp
+    src/askpass.cpp
+    src/totp.cpp
+    src/sessionlog.cpp
+    src/crypto.cpp
+    src/paths.cpp
+  )
+  target_include_directories(test_core PRIVATE src)
+  target_link_libraries(test_core PRIVATE Qt6::Widgets Qt6::Test OpenSSL::Crypto)
+  # The askpass integration tests run the real executable.
+  target_compile_definitions(test_core PRIVATE SSHMANAGER_EXE="$<TARGET_FILE:sshmanager>")
+  add_dependencies(test_core sshmanager)
+  add_test(NAME core COMMAND test_core)
+  if(WIN32)
+    # Qt and OpenSSL DLLs are next to sshmanager.exe (windeployqt).
+    set_tests_properties(core PROPERTIES WORKING_DIRECTORY $<TARGET_FILE_DIR:sshmanager>)
+  endif()
+endif()
 
 if(WIN32)
   # GUI subsystem: no console window. The askpass mode still works, OpenSSH

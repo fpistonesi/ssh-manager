@@ -115,10 +115,17 @@ bool parsePort(const QString &text, quint16 *port)
 
 QStringList authOptions(const Connection &connection)
 {
+    // With a second factor the server asks for it after the key
+    // ("AuthenticationMethods publickey,keyboard-interactive", or a password
+    // with publickey,password): keep those methods available.
+    const QString keyMethods = connection.otp == OtpMode::None
+                                   ? QStringLiteral("PreferredAuthentications=publickey")
+                                   : QStringLiteral("PreferredAuthentications=publickey,"
+                                                    "keyboard-interactive,password");
     QStringList options;
     switch (connection.auth) {
     case AuthType::KeyFile:
-        options << QStringLiteral("-o") << QStringLiteral("PreferredAuthentications=publickey")
+        options << QStringLiteral("-o") << keyMethods
                 << QStringLiteral("-o") << QStringLiteral("IdentitiesOnly=yes");
         if (!connection.keyPath.trimmed().isEmpty())
             options << QStringLiteral("-i") << expandUserPath(connection.keyPath);
@@ -128,7 +135,7 @@ QStringList authOptions(const Connection &connection)
                 << QStringLiteral("PreferredAuthentications=password,keyboard-interactive");
         break;
     case AuthType::Agent:
-        options << QStringLiteral("-o") << QStringLiteral("PreferredAuthentications=publickey");
+        options << QStringLiteral("-o") << keyMethods;
         break;
     }
     return options;
@@ -142,7 +149,10 @@ QStringList commonOptions()
             // the key fingerprint (see confirmHostKey()).
             QStringLiteral("-o"), QStringLiteral("StrictHostKeyChecking=ask"),
             QStringLiteral("-o"), QStringLiteral("ConnectTimeout=20"),
-            QStringLiteral("-o"), QStringLiteral("NumberOfPasswordPrompts=1"),
+            // The askpass helper sends a stored secret only once per ssh
+            // process and asks the user for any further attempt (wrong
+            // password, mistyped code), so retries never replay a bad secret.
+            QStringLiteral("-o"), QStringLiteral("NumberOfPasswordPrompts=3"),
             QStringLiteral("-o"), QStringLiteral("ServerAliveInterval=30"),
             QStringLiteral("-o"), QStringLiteral("ServerAliveCountMax=3")};
 }
@@ -249,12 +259,33 @@ bool materializeKey(Connection &connection, const QString &runtimeDir, QStringLi
     return true;
 }
 
+// One entry per host of the chain; see askpass.cpp for how a prompt is
+// matched to an entry and answered.
 QJsonObject askpassEntry(const Connection &connection)
 {
     QJsonObject entry;
+    entry[QStringLiteral("name")] = connection.displayName();
     entry[QStringLiteral("host")] = connection.host;
+    entry[QStringLiteral("user")] = connection.user;
     entry[QStringLiteral("password")] = QString::fromUtf8(connection.password);
     entry[QStringLiteral("passphrase")] = QString::fromUtf8(connection.passphrase);
+    // ssh names the key file in the passphrase prompt.
+    if (connection.auth == AuthType::KeyFile && !connection.keyPath.isEmpty())
+        entry[QStringLiteral("key")] = expandUserPath(connection.keyPath);
+    switch (connection.otp) {
+    case OtpMode::None:
+        break;
+    case OtpMode::Prompt:
+        entry[QStringLiteral("otp")] = QStringLiteral("prompt");
+        break;
+    case OtpMode::Totp:
+        entry[QStringLiteral("otp")] = QStringLiteral("totp");
+        entry[QStringLiteral("totpSecret")] = QString::fromUtf8(connection.totpSecret);
+        entry[QStringLiteral("totpDigits")] = connection.totpDigits;
+        entry[QStringLiteral("totpPeriod")] = connection.totpPeriod;
+        entry[QStringLiteral("totpAlgorithm")] = connection.totpAlgorithm;
+        break;
+    }
     return entry;
 }
 
@@ -317,6 +348,8 @@ bool preparePrivateFiles(Connection &effective, QVector<Connection> &hops,
     }
     *askpassPath = path;
     files->append(path);
+    // Written by the helper (attempt counters, no secrets), removed with the rest.
+    files->append(path + QStringLiteral(".state"));
     return true;
 }
 

@@ -21,7 +21,7 @@ Legenda: ✅ presente · 🟡 parziale · ❌ assente.
 | Opzioni SSH per sessione | ✅ compressione, X11, agent forwarding, keepalive | ❌ opzioni fisse in `sshcommand.cpp` | **Da fare (21)** |
 | X11 forwarding | ✅ con X server integrato | ❌ (`DISPLAY` rimosso su Windows) | **Da fare (21)** il forwarding con un X server esterno; X server integrato no |
 | Agent SSH | ✅ MobAgent, carica le chiavi | 🟡 usa l'agent di sistema, niente forwarding | Forwarding in (21); caricamento delle chiavi del vault da valutare (vedi 21) |
-| Autenticazione 2FA | ✅ "2-steps authentication" | ❌ | Già in roadmap (2), priorità confermata |
+| Autenticazione 2FA | ✅ "2-steps authentication" | ✅ prompt keyboard-interactive in finestra, TOTP dal vault | Fatto (2) |
 | Browser SFTP | ✅ pannello laterale aperto con la sessione | 🟡 finestra separata, molto completa | **Da fare (22)**: pannello agganciato alla sessione |
 | "Segui la cartella del terminale" | ✅ | ❌ | **Da fare (22)**, seconda fase |
 | Modifica di file remoti | ✅ MobaTextEditor | ✅ editor locale associato, upload al salvataggio | Pari, nessun editor interno |
@@ -31,7 +31,7 @@ Legenda: ✅ presente · 🟡 parziale · ❌ assente.
 | Schede staccabili, schermo intero | ✅ | ❌ | Già in roadmap (14) |
 | Tunnel grafici (MobaSSHTunnel) | ✅ con avvio automatico | 🟡 `-L/-R/-D`, servizi con riavvio e tray; manca l'avvio automatico | Resto di (7) |
 | Macro | ✅ registrazione dei tasti | 🟡 snippet con variabili, comando all'avvio | Snippet nella palette (resto di 5); niente registrazione dei tasti |
-| Registrazione delle sessioni | ✅ log automatico su file | ❌ | Già in roadmap (8), **priorità alzata** |
+| Registrazione delle sessioni | ✅ log automatico su file | 🟡 log in testo con data e ora, "Salva output" | Fase 1 fatta (8); restano replay, cifratura, redazione |
 | Barra di monitoraggio remoto | ✅ CPU, RAM, rete, disco sotto il terminale | 🟡 finestra "Stato dell'host" | **Da fare (26)**, facoltativa |
 | Evidenziazione di parole chiave | ✅ error/warning/ok colorati | ❌ | **Da fare (27)**, bassa priorità |
 | Shell locali | ✅ bash (Cygwin), WSL, PowerShell, cmd | 🟡 solo `cmd.exe` / shell di login | **Da fare (24)** |
