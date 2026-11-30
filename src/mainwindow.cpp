@@ -4,6 +4,7 @@
 #include "connectiondialog.h"
 #include "crypto.h"
 #include "detachedwindow.h"
+#include "splithost.h"
 #include "filetransferdialog.h"
 #include "foreignimport.h"
 #include "localshells.h"
@@ -735,6 +736,24 @@ void MainWindow::createActions()
     closeAllAction_ = new QAction(tr("Chiudi tutte le sessioni"), this);
     connect(closeAllAction_, &QAction::triggered, this, &MainWindow::closeAllSessionWindows);
 
+    splitRightAction_ = new QAction(tr("Dividi affiancando"), this);
+    splitRightAction_->setIconText(tr("Affianca"));
+    splitRightAction_->setShortcut(QKeySequence(QStringLiteral("Alt+Shift+Right")));
+    splitRightAction_->setToolTip(
+        tr("Apri un'altra sessione della stessa connessione a destra di quella attiva, nella "
+           "stessa finestra (Alt+Shift+Destra)"));
+    connect(splitRightAction_, &QAction::triggered, this,
+            [this] { splitSession(activeSession(), Qt::Horizontal); });
+
+    splitDownAction_ = new QAction(tr("Dividi sotto"), this);
+    splitDownAction_->setIconText(tr("Sotto"));
+    splitDownAction_->setShortcut(QKeySequence(QStringLiteral("Alt+Shift+Down")));
+    splitDownAction_->setToolTip(
+        tr("Apri un'altra sessione della stessa connessione sotto quella attiva, nella stessa "
+           "finestra (Alt+Shift+Giù)"));
+    connect(splitDownAction_, &QAction::triggered, this,
+            [this] { splitSession(activeSession(), Qt::Vertical); });
+
     detachAction_ = new QAction(tr("Stacca in una finestra separata"), this);
     detachAction_->setIconText(tr("Stacca"));
     detachAction_->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+D")));
@@ -955,6 +974,7 @@ void MainWindow::createActions()
         {closeSessionAction_, "close"},         {closeAllAction_, "close-all"},
         {maximizeSessionAction_, "maximize"},   {restoreSessionAction_, "restore"},
         {fullScreenAction_, "fullscreen"},      {detachAction_, "detach"},
+        {splitRightAction_, "split-right"},     {splitDownAction_, "split-down"},
         {previousSessionAction_, "previous"},   {nextSessionAction_, "next"},
         {externalToolsAction_, "tools"},        {importSshConfigAction_, "file-import"},
         {exportSshConfigAction_, "file-export"}, {generateKeyAction_, "key-add"},
@@ -988,6 +1008,7 @@ void MainWindow::createActions()
         tileHorizontalAction_,   gridAction_,           cascadeAction_,
         tabbedViewAction_,       maximizeSessionAction_,  restoreSessionAction_, previousSessionAction_,
         nextSessionAction_,      fullScreenAction_,     detachAction_,
+        splitRightAction_,       splitDownAction_,
     };
     for (QAction *action : globalActions)
         addAction(action);
@@ -1223,6 +1244,8 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
                       {makeButton(fullScreenAction_, tabs),
                        makeStack({detachAction_, maximizeSessionAction_, restoreSessionAction_},
                                  tabs)},
+                      tabs),
+            makeGroup(tr("Dividi"), {makeStack({splitRightAction_, splitDownAction_}, tabs)},
                       tabs),
             makeGroup(tr("Pannelli"),
                       {makeStack({connectionsDock_->toggleViewAction(),
@@ -2937,6 +2960,8 @@ void MainWindow::activateSession(SessionView *session)
     if (QMdiSubWindow *sub = subWindowOf(session)) {
         lastDetached_ = nullptr;
         activateWindow();
+        if (auto *host = qobject_cast<SplitHost *>(sub->widget()))
+            host->setCurrent(session);
         mdi_->setActiveSubWindow(sub);
         sub->raise();
         session->terminal()->setFocus();
@@ -3138,15 +3163,14 @@ void MainWindow::updateSessionAttention(SessionView *session)
 {
     // The window or tab title carries a marker too: visible in tabbed view
     // and on the MDI title bars.
-    QString prefix;
-    if (session->attention() == SessionView::Attention::Bell)
-        prefix = QStringLiteral("🔔 ");
-    else if (session->attention() == SessionView::Attention::Activity)
-        prefix = QStringLiteral("● ");
-    if (QMdiSubWindow *sub = subWindowOf(session))
-        sub->setWindowTitle(prefix + session->title());
-    else if (DetachedWindow *window = detachedWindowOf(session))
-        window->setTitle(prefix + session->title());
+    if (QMdiSubWindow *sub = subWindowOf(session)) {
+        if (qobject_cast<SplitHost *>(sub->widget()))
+            updateSplitWindow(sub); // the current pane's title
+        else
+            sub->setWindowTitle(sessionWindowTitle(session));
+    } else if (DetachedWindow *window = detachedWindowOf(session)) {
+        window->setTitle(sessionWindowTitle(session));
+    }
     rebuildSessionList();
 }
 
@@ -3320,6 +3344,22 @@ void MainWindow::reconnectSession(SessionView *old)
             fresh->terminal()->setFocus();
         rebuildSessionList();
         updateSessionAction();
+        return;
+    }
+    // A pane of a split: the new session takes the same pane.
+    if (auto *host = oldSub ? qobject_cast<SplitHost *>(oldSub->widget()) : nullptr) {
+        if (QMdiSubWindow *freshSub = subWindowOf(fresh)) {
+            freshSub->setWidget(nullptr);
+            freshSub->close();
+        }
+        host->replace(old, fresh);
+        old->close();
+        old->deleteLater();
+        lastDetached_ = nullptr;
+        mdi_->setActiveSubWindow(oldSub);
+        updateSplitWindow(oldSub);
+        fresh->terminal()->setFocus();
+        refreshActiveSession(false);
         return;
     }
     // Same place and size as the window it replaces.
@@ -4764,6 +4804,8 @@ void MainWindow::updateSessionAction()
     maximizeSessionAction_->setEnabled(inArea && !tabbedView_ && !fullScreen_);
     restoreSessionAction_->setEnabled(inArea && !tabbedView_ && !fullScreen_);
     detachAction_->setEnabled(session != nullptr);
+    splitRightAction_->setEnabled(inArea);
+    splitDownAction_->setEnabled(inArea);
     detachAction_->setText(session && session->isDetached() ? tr("Riaggancia alla finestra principale")
                                                             : tr("Stacca in una finestra separata"));
     detachAction_->setIconText(session && session->isDetached() ? tr("Riaggancia") : tr("Stacca"));
@@ -4805,7 +4847,11 @@ SessionView *MainWindow::activeSession() const
     if (lastDetached_ && lastDetached_->isDetached() && sessions_.contains(lastDetached_.data()))
         return lastDetached_.data();
     QMdiSubWindow *sub = mdi_->activeSubWindow();
-    return sub ? qobject_cast<SessionView *>(sub->widget()) : nullptr;
+    if (!sub)
+        return nullptr;
+    if (auto *host = qobject_cast<SplitHost *>(sub->widget()))
+        return host->current();
+    return qobject_cast<SessionView *>(sub->widget());
 }
 
 bool MainWindow::resolveConnection(const QString &id, Connection *effective,
@@ -5505,11 +5551,116 @@ QMdiSubWindow *MainWindow::addSessionSubWindow(SessionView *session)
 
 QMdiSubWindow *MainWindow::subWindowOf(const SessionView *session) const
 {
+    if (!session)
+        return nullptr;
     for (QMdiSubWindow *sub : mdi_->subWindowList()) {
         if (sub->widget() == session)
             return sub;
+        if (auto *host = qobject_cast<SplitHost *>(sub->widget()); host && host->contains(session))
+            return sub;
     }
     return nullptr;
+}
+
+SplitHost *MainWindow::splitHostOf(const SessionView *session) const
+{
+    QMdiSubWindow *sub = subWindowOf(session);
+    return sub ? qobject_cast<SplitHost *>(sub->widget()) : nullptr;
+}
+
+QString MainWindow::sessionWindowTitle(const SessionView *session) const
+{
+    QString prefix;
+    if (session->attention() == SessionView::Attention::Bell)
+        prefix = QStringLiteral("🔔 ");
+    else if (session->attention() == SessionView::Attention::Activity)
+        prefix = QStringLiteral("● ");
+    return prefix + session->title();
+}
+
+// The window of a split shows the current pane's title; with every pane
+// (but one) gone, the last session goes back to being the window's widget.
+void MainWindow::updateSplitWindow(QMdiSubWindow *sub)
+{
+    auto *host = sub ? qobject_cast<SplitHost *>(sub->widget()) : nullptr;
+    if (!host)
+        return;
+    const QList<SessionView *> panes = host->sessions();
+    if (panes.size() == 1) {
+        SessionView *last = host->takeLast();
+        sub->setWidget(nullptr);
+        host->hide();
+        host->deleteLater();
+        sub->setWidget(last);
+        last->show();
+        sub->setWindowTitle(sessionWindowTitle(last));
+        if (sub == mdi_->activeSubWindow())
+            last->terminal()->setFocus();
+        return;
+    }
+    if (panes.isEmpty()) {
+        sub->close();
+        return;
+    }
+    if (SessionView *current = host->current())
+        sub->setWindowTitle(sessionWindowTitle(current));
+}
+
+// A new session of the same connection next to `session`, in the same
+// window: to its right (Qt::Horizontal) or below it.
+void MainWindow::splitSession(SessionView *session, Qt::Orientation orientation)
+{
+    if (!session || locked_)
+        return;
+    QMdiSubWindow *sub = subWindowOf(session);
+    if (!sub) {
+        statusBar()->showMessage(tr("Riaggancia la sessione alla finestra principale per dividerla"),
+                                 6000);
+        return;
+    }
+    const Connection connection = session->connection();
+    const QList<SessionView *> before = sessions_;
+    if (connection.local)
+        startSession(connection, session->plan()); // same shell or tool
+    else if (store_.findConnection(connection.id))
+        openConnection(connection.id); // fresh credentials; tmux: a new session
+    else if (session->plan().temporaryFiles.isEmpty())
+        startSession(connection, session->plan()); // quick connection
+    else
+        return;
+
+    SessionView *fresh = nullptr;
+    for (SessionView *candidate : std::as_const(sessions_)) {
+        if (!before.contains(candidate))
+            fresh = candidate;
+    }
+    if (!fresh)
+        return; // cancelled at a prompt, plan error
+    // It opened in a window of its own: move it next to `session`.
+    if (QMdiSubWindow *freshSub = subWindowOf(fresh)) {
+        freshSub->setWidget(nullptr);
+        freshSub->close();
+    }
+    auto *host = qobject_cast<SplitHost *>(sub->widget());
+    if (!host) {
+        sub->setWidget(nullptr);
+        host = new SplitHost(session);
+        connect(host, &SplitHost::currentChanged, this, [this](SplitHost *from) {
+            for (QMdiSubWindow *window : mdi_->subWindowList()) {
+                if (window->widget() == from)
+                    updateSplitWindow(window);
+            }
+            refreshActiveSession(false);
+        });
+        sub->setWidget(host);
+        host->show();
+    }
+    host->split(session, fresh, orientation);
+    lastDetached_ = nullptr;
+    mdi_->setActiveSubWindow(sub);
+    updateSplitWindow(sub);
+    fresh->terminal()->setFocus();
+    refreshActiveSession(false);
 }
 
 DetachedWindow *MainWindow::detachedWindowOf(const SessionView *session) const
@@ -5522,9 +5673,20 @@ void MainWindow::closeSessionWindow(SessionView *session)
 {
     if (!session)
         return;
-    if (DetachedWindow *window = detachedWindowOf(session))
+    if (DetachedWindow *window = detachedWindowOf(session)) {
         window->close();
-    else if (QMdiSubWindow *sub = subWindowOf(session))
+        return;
+    }
+    QMdiSubWindow *sub = subWindowOf(session);
+    if (auto *host = sub ? qobject_cast<SplitHost *>(sub->widget()) : nullptr) {
+        // One pane of a split: the others stay.
+        host->remove(session);
+        session->close(); // ends ssh and deletes the temporary files
+        session->deleteLater();
+        updateSplitWindow(sub);
+        return;
+    }
+    if (sub)
         sub->close();
 }
 
@@ -5549,10 +5711,16 @@ void MainWindow::detachSession(SessionView *session)
         return;
     if (fullScreen_)
         setFullScreenSession(false);
-    // setWidget(nullptr) gives the session back without closing it; the
-    // empty subwindow then goes away.
-    sub->setWidget(nullptr);
-    sub->close();
+    if (auto *host = qobject_cast<SplitHost *>(sub->widget())) {
+        // One pane of a split: the others stay in the window.
+        host->remove(session);
+        updateSplitWindow(sub);
+    } else {
+        // setWidget(nullptr) gives the session back without closing it; the
+        // empty subwindow then goes away.
+        sub->setWidget(nullptr);
+        sub->close();
+    }
 
     auto *window = new DetachedWindow(session);
     window->setWindowIcon(windowIcon());
@@ -5607,11 +5775,16 @@ void MainWindow::forgetDetachedFocus()
 void MainWindow::refreshActiveSession(bool focusTerminal)
 {
     const SessionView *current = activeSession();
+    // The other panes of the window in front are in sight too.
+    const SplitHost *frontHost = mdi_->activeSubWindow()
+                                     ? qobject_cast<SplitHost *>(mdi_->activeSubWindow()->widget())
+                                     : nullptr;
     for (SessionView *session : std::as_const(sessions_)) {
         // A detached window on screen is in sight even when not focused.
         const DetachedWindow *window = detachedWindowOf(session);
         session->setActive(session == current
-                           || (window && window->isVisible() && !window->isMinimized()));
+                           || (window && window->isVisible() && !window->isMinimized())
+                           || (frontHost && frontHost->contains(session)));
     }
     updateSessionAction();
     highlightActiveSession();
@@ -5679,6 +5852,7 @@ void MainWindow::startSession(const Connection &connection, const SshPlan &plan)
         updateStatus();
         updateSessionAction();
     });
+    connect(session, &SessionView::splitRequested, this, &MainWindow::splitSession);
     connect(session, &SessionView::detachToggleRequested, this, [this](SessionView *from) {
         if (from->isDetached())
             reattachSession(from);

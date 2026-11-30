@@ -56,6 +56,8 @@ commands, snippets and host health checks.
 - Tabbed or MDI view, with dockable panels whose layout is saved; full screen for the active
   session (`F11`); any session can be detached into its own window (another monitor, say)
   and reattached without restarting it (`Ctrl+Shift+D`).
+- Split windows: another session of the same connection side by side (`Alt+Shift+Right`) or
+  below (`Alt+Shift+Down`), combinable into a grid; the focused pane is outlined.
 - Local terminal with a choice of shell: Command Prompt, Windows PowerShell, PowerShell 7, each
   WSL distribution and Git Bash on Windows; the shells of `/etc/shells` on Linux.
 - Session end bar showing the reason, exit code and duration, with one-click **Reconnect**.

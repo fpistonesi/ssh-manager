@@ -386,7 +386,7 @@ deboli o disabilita il blocco.
 
 **Sforzo:** M.
 
-### 14. Terminale diviso, finestre staccabili e multi-monitor
+### 14. Terminale diviso, finestre staccabili e multi-monitor — FATTO
 Più sessioni affiancate nella stessa scheda (orizzontale, verticale, 2×2); spostare una
 sessione in una finestra di primo livello, ricordare geometria e schermo, layout persistente;
 schermo intero.
@@ -396,7 +396,7 @@ funzione quotidiana di MobaXterm.
 
 **Sforzo:** M. Serve un contenitore intermedio fra `QMdiSubWindow` e `SessionView`.
 
-Stato: IN PARTE, in tre passi (schermo intero, stacca e riaggancia, terminale diviso). 1)
+Stato: FATTO, in tre passi (schermo intero, stacca e riaggancia, terminale diviso). 1)
 Schermo intero, fatto: F11 o Visualizza › Finestra attiva. Nasconde ribbon, pannelli, barra di
 stato e schede e lascia la sessione attiva sull'intero schermo; nella vista a finestre la
 sottofinestra perde la barra del titolo e anche quella raggiunta con Ctrl+PgUp/PgDn occupa tutta
@@ -417,7 +417,19 @@ funzionano anche dalla finestra staccata; resta "in vista" (niente indicatore di
 attività) finché la finestra è visibile. Riconnetti la riporta nella stessa finestra; blocco e
 uscita chiudono anche le finestre staccate. Le sessioni riaperte all'avvio tornano nell'area
 principale. Test in `test_session`: stessa shell (stesso PID) che risponde da staccata e da
-riagganciata, sessione chiusa con la finestra.
+riagganciata, sessione chiusa con la finestra. 3) Terminale diviso, fatto: "Dividi affiancando"
+(Alt+Shift+Destra) e "Dividi sotto" (Alt+Shift+Giù), in Visualizza › Dividi e nel menu del
+terminale, aprono un'altra sessione della stessa connessione (credenziali nuove; con tmux una
+nuova sessione tmux) accanto a quella attiva, nella stessa finestra o scheda: un albero di
+`QSplitter` (`SplitHost`), usato solo quando serve. Il riquadro con il focus è la sessione attiva
+(ribbon, pannello File, cronologia) ed è bordato col colore d'accento; il titolo della finestra è
+il suo. Ctrl+W chiude solo il riquadro attivo e i divisori vuoti si ricompattano; con un solo
+riquadro la sessione torna a essere la finestra. Chiudere la finestra chiude tutti i riquadri.
+Riconnetti rimette la nuova sessione nello stesso riquadro; "Stacca" porta fuori solo quel
+riquadro. La griglia 2×2 si ottiene dividendo due volte; la trasmissione resta com'era; le
+divisioni non vengono ricordate alla riapertura. Test in `test_session` con shell vere: posizione
+dei riquadri, risposta di tutte le shell, chiusura con ricompattamento, sostituzione, ritorno a
+sessione singola con lo stesso processo, chiusura della finestra.
 
 ### 23. Desktop remoto e VNC attraverso un tunnel
 Tipi di connessione RDP e VNC che aprono un tunnel `-L` su una porta libera e avviano
@@ -565,7 +577,7 @@ condividere qualche host con un altro tecnico bisogna dargli tutto o ricopiare a
 
 ## Sequenza consigliata
 
-Completati: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 17, 19, 21, 22, 24; PuTTY del 20. Prossimi
+Completati: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 17, 19, 21, 22, 24; PuTTY del 20. Prossimi
 passi, per milestone:
 
 1. **M1 — Migrazione:** fatta, tranne l'import da MobaXterm (20), in attesa di un file di
@@ -574,7 +586,7 @@ passi, per milestone:
 3. **Backup automatici del vault (18):** fatti; resta l'audit delle credenziali.
 4. **M3 — Lavoro quotidiano:** fatta: pannello file che segue la cartella del terminale (22)
    e sessioni persistenti (1: tmux, riconnessione automatica, riapertura all'avvio).
-4. **M4 — Layout:** terminale diviso e finestre staccabili (14).
+4. **M4 — Layout:** fatta: schermo intero, finestre staccabili e terminale diviso (14).
 5. **M5 — Protocolli:** seriale e Telnet (25), RDP/VNC via tunnel (23).
 6. **M6 — Rifiniture:** barra di monitoraggio (26), evidenziazione (27), registrazione
    avanzata (28).

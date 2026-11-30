@@ -33,6 +33,8 @@ add_executable(sshmanager
   src/sessionview.h
   src/detachedwindow.cpp
   src/detachedwindow.h
+  src/splithost.cpp
+  src/splithost.h
   src/sessionlog.cpp
   src/sessionlog.h
   src/connectiondialog.cpp
@@ -187,6 +189,7 @@ if(SSHMANAGER_BUILD_TESTS)
   add_executable(test_session
     tests/test_session.cpp
     src/detachedwindow.cpp
+    src/splithost.cpp
     src/filetransferdialog.cpp
     src/sftpclient.cpp
     src/apptheme.cpp

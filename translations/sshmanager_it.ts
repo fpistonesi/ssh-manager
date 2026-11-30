@@ -4804,6 +4804,46 @@ Le sessioni aperte verranno chiuse. Prima viene salvata una copia dell'archivio 
             <source>Sposta la sessione attiva in una finestra a sé, ad esempio su un altro monitor, senza riavviarla; di nuovo per riagganciarla (Ctrl+Shift+D)</source>
             <translation>Sposta la sessione attiva in una finestra a sé, ad esempio su un altro monitor, senza riavviarla; di nuovo per riagganciarla (Ctrl+Shift+D)</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Dividi affiancando</source>
+            <translation>Dividi affiancando</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Dividi sotto</source>
+            <translation>Dividi sotto</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Affianca</source>
+            <translation>Affianca</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Sotto</source>
+            <translation>Sotto</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Dividi</source>
+            <translation>Dividi</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Apri un'altra sessione della stessa connessione a destra di quella attiva, nella stessa finestra (Alt+Shift+Destra)</source>
+            <translation>Apri un'altra sessione della stessa connessione a destra di quella attiva, nella stessa finestra (Alt+Shift+Destra)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Apri un'altra sessione della stessa connessione sotto quella attiva, nella stessa finestra (Alt+Shift+Giù)</source>
+            <translation>Apri un'altra sessione della stessa connessione sotto quella attiva, nella stessa finestra (Alt+Shift+Giù)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riaggancia la sessione alla finestra principale per dividerla</source>
+            <translation>Riaggancia la sessione alla finestra principale per dividerla</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -5298,6 +5338,16 @@ Le sessioni aperte verranno chiuse. Prima viene salvata una copia dell'archivio 
             <location filename="../src/sessionview.cpp" line="0" />
             <source>Stacca in una finestra separata</source>
             <translation>Stacca in una finestra separata</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Dividi affiancando</source>
+            <translation>Dividi affiancando</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Dividi sotto</source>
+            <translation>Dividi sotto</translation>
         </message>
     </context>
     <context>

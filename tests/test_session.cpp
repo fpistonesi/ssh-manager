@@ -5,6 +5,7 @@
 // Manager settings are never touched.
 
 #include "detachedwindow.h"
+#include "splithost.h"
 #include "filetransferdialog.h"
 #include "localshells.h"
 #include "sessionlog.h"
@@ -45,6 +46,7 @@ private slots:
     void tmuxAgainstServer();
     void followAgainstServer();
     void detachAndReattach();
+    void splitPanes();
     void reconnectCountdown();
     void networkDropAgainstServer();
 
@@ -703,6 +705,138 @@ void SessionTest::detachAndReattach()
     QTest::qWait(200);
     window->close();
     QVERIFY(waitFor([&] { return guard.isNull(); }, 5000));
+}
+
+// Split windows, as MainWindow builds them: panes side by side and below,
+// every shell answering, a pane closed (its splitter collapses), a pane
+// replaced (Reconnect), back to a single session, the whole window closed.
+void SessionTest::splitPanes()
+{
+    Connection connection;
+    connection.id = QStringLiteral("split");
+    connection.name = QStringLiteral("split");
+    connection.local = true;
+    SshPlan plan;
+    plan.valid = true;
+#ifdef _WIN32
+    plan.program = qEnvironmentVariable("COMSPEC", QStringLiteral("cmd.exe"));
+    plan.args = {QStringLiteral("/k"), QStringLiteral("echo ready")};
+#else
+    plan.program = QStringLiteral("/bin/sh");
+    plan.args = {QStringLiteral("-i")};
+#endif
+    const auto newSession = [&] {
+        auto *session = new SessionView(connection, plan);
+        session->start();
+        return session;
+    };
+    const QString screen = dir_.filePath(QStringLiteral("split.txt"));
+    // Prints "<marker>-ok", which the typed line does not contain.
+    const auto answers = [&](SessionView *session, const QString &marker) {
+#ifdef _WIN32
+        session->sendText(QStringLiteral("echo ") + marker + QStringLiteral("-%COMSPEC:~0,0%ok\r"));
+#else
+        session->sendText(QStringLiteral("echo ") + marker + QStringLiteral("-$(printf ok)\r"));
+#endif
+        return waitFor([&] {
+            QString ignored;
+            return session->saveOutput(screen, &ignored)
+                   && readAll(screen).contains(marker + QStringLiteral("-ok"));
+        });
+    };
+    const auto at = [](QWidget *widget, QWidget *host) { return widget->mapTo(host, QPoint(0, 0)); };
+
+    QMdiArea area;
+    area.resize(1000, 600);
+    area.show();
+    SessionView *a = newSession();
+    QMdiSubWindow *sub = area.addSubWindow(a);
+    sub->setAttribute(Qt::WA_DeleteOnClose);
+    sub->showMaximized();
+    QVERIFY(waitFor([&] { return a->terminal()->getShellPID() > 0; }));
+    const int pidA = a->terminal()->getShellPID();
+
+    // A | B
+    SessionView *b = newSession();
+    sub->setWidget(nullptr);
+    auto *host = new SplitHost(a);
+    sub->setWidget(host);
+    host->show();
+    host->split(a, b, Qt::Horizontal);
+    QTest::qWait(300);
+    QCOMPARE(host->sessions().size(), 2);
+    QCOMPARE(host->current(), b);
+    QVERIFY(at(b, host).x() > at(a, host).x() + 100);
+    QCOMPARE(at(b, host).y(), at(a, host).y());
+
+    // A | (B over C)
+    SessionView *c = newSession();
+    host->split(b, c, Qt::Vertical);
+    QTest::qWait(300);
+    QCOMPARE(host->sessions().size(), 3);
+    QVERIFY(at(c, host).y() > at(b, host).y() + 50);
+    QCOMPARE(at(c, host).x(), at(b, host).x());
+    QVERIFY(a->height() > c->height() + 50); // A keeps the full height
+    QVERIFY2(answers(a, QStringLiteral("pane-a")), "pane A does not answer");
+    QVERIFY2(answers(b, QStringLiteral("pane-b")), "pane B does not answer");
+    QVERIFY2(answers(c, QStringLiteral("pane-c")), "pane C does not answer");
+    host->setCurrent(a);
+    QCOMPARE(host->current(), a);
+    if (const QString snapshots = qEnvironmentVariable("SSHM_SNAPSHOT_DIR"); !snapshots.isEmpty()) {
+        QTest::qWait(200);
+        host->grab().save(QDir(snapshots).filePath(QStringLiteral("split.png")));
+    }
+
+    // B closes: C takes the whole right column.
+    QPointer<SessionView> guardB(b);
+    host->remove(b);
+    b->close();
+    b->deleteLater();
+    QVERIFY(waitFor([&] { return guardB.isNull(); }));
+    QTest::qWait(300);
+    QCOMPARE(host->sessions().size(), 2);
+    QVERIFY(at(c, host).x() > at(a, host).x() + 100);
+    QVERIFY(qAbs(c->height() - a->height()) < 10);
+
+    // Reconnect of C: D in its pane.
+    SessionView *d = newSession();
+    QPointer<SessionView> guardC(c);
+    host->replace(c, d);
+    c->close();
+    c->deleteLater();
+    QVERIFY(waitFor([&] { return guardC.isNull(); }));
+    QTest::qWait(300);
+    QVERIFY(host->contains(d));
+    QVERIFY(at(d, host).x() > at(a, host).x() + 100);
+    QVERIFY2(answers(d, QStringLiteral("pane-d")), "pane D does not answer");
+
+    // D closes: A alone again, back in the window, same shell.
+    QPointer<SessionView> guardD(d);
+    host->remove(d);
+    d->close();
+    d->deleteLater();
+    QCOMPARE(host->sessions().size(), 1);
+    QCOMPARE(host->takeLast(), a);
+    sub->setWidget(nullptr);
+    host->deleteLater();
+    sub->setWidget(a);
+    a->show();
+    QVERIFY(waitFor([&] { return guardD.isNull(); }));
+    QCOMPARE(sub->widget(), a);
+    QCOMPARE(a->terminal()->getShellPID(), pidA);
+    QVERIFY2(answers(a, QStringLiteral("alone-again")), "pane A does not answer once alone");
+
+    // Split again, then close the window: every pane's session ends.
+    SessionView *e = newSession();
+    sub->setWidget(nullptr);
+    host = new SplitHost(a);
+    sub->setWidget(host);
+    host->show();
+    host->split(a, e, Qt::Vertical);
+    QPointer<SessionView> guardA(a);
+    QPointer<SessionView> guardE(e);
+    sub->close();
+    QVERIFY(waitFor([&] { return guardA.isNull() && guardE.isNull(); }, 5000));
 }
 
 // The end bar's countdown: cancel stops it, otherwise Reconnect is requested

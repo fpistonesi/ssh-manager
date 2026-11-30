@@ -30,6 +30,7 @@ class QToolButton;
 class QTreeWidget;
 class QTreeWidgetItem;
 class DetachedWindow;
+class SplitHost;
 class FileTransferDialog;
 class QStackedWidget;
 class SessionView;
@@ -82,6 +83,11 @@ private:
     QMdiSubWindow *addSessionSubWindow(SessionView *session);
     QMdiSubWindow *subWindowOf(const SessionView *session) const;
     DetachedWindow *detachedWindowOf(const SessionView *session) const;
+    // Split windows (SplitHost): panes side by side or one above the other.
+    SplitHost *splitHostOf(const SessionView *session) const;
+    void splitSession(SessionView *session, Qt::Orientation orientation);
+    void updateSplitWindow(QMdiSubWindow *sub);
+    QString sessionWindowTitle(const SessionView *session) const;
     void closeSessionWindow(SessionView *session);
     void closeAllSessionWindows();
     void detachSession(SessionView *session);
@@ -330,6 +336,8 @@ private:
     QAction *maximizeSessionAction_ = nullptr;
     QAction *fullScreenAction_ = nullptr;
     QAction *detachAction_ = nullptr;
+    QAction *splitRightAction_ = nullptr;
+    QAction *splitDownAction_ = nullptr;
     // The detached session used last: the ribbon acts on it until a session
     // of the main area is clicked or chosen.
     QPointer<SessionView> lastDetached_;

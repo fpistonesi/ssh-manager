@@ -31,6 +31,8 @@
 #include <QLabel>
 #include <QMenu>
 #include <QTimer>
+#include <QPainter>
+#include <QPen>
 #include <QVBoxLayout>
 
 #include <qtermwidget.h>
@@ -627,6 +629,12 @@ void SessionView::showContextMenu(const QPoint &pos)
     }
 
     menu.addSeparator();
+    if (!detached_) {
+        menu.addAction(tr("Dividi affiancando"), this,
+                       [this] { emit splitRequested(this, Qt::Horizontal); });
+        menu.addAction(tr("Dividi sotto"), this,
+                       [this] { emit splitRequested(this, Qt::Vertical); });
+    }
     menu.addAction(detached_ ? tr("Riaggancia alla finestra principale")
                              : tr("Stacca in una finestra separata"),
                    this, [this] { emit detachToggleRequested(this); });
@@ -756,6 +764,29 @@ bool SessionView::eventFilter(QObject *watched, QEvent *event)
             emit keyPressed(this, key);
     }
     return QWidget::eventFilter(watched, event);
+}
+
+void SessionView::setPaneFrame(PaneFrame frame)
+{
+    if (frame == paneFrame_)
+        return;
+    paneFrame_ = frame;
+    const int margin = frame == PaneFrame::None ? 0 : 2;
+    if (layout())
+        layout()->setContentsMargins(margin, margin, margin, margin);
+    update();
+}
+
+void SessionView::paintEvent(QPaintEvent *event)
+{
+    QWidget::paintEvent(event);
+    if (paneFrame_ != PaneFrame::Current)
+        return;
+    QPainter painter(this);
+    QPen pen(palette().color(QPalette::Highlight));
+    pen.setWidth(2);
+    painter.setPen(pen);
+    painter.drawRect(QRectF(rect()).adjusted(1, 1, -1, -1));
 }
 
 void SessionView::closeEvent(QCloseEvent *event)

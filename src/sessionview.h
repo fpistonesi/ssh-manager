@@ -66,6 +66,11 @@ public:
     bool isDetached() const { return detached_; }
     void setDetached(bool detached) { detached_ = detached; }
 
+    // In a split window: a thin margin around every pane, outlined in the
+    // accent colour on the current one.
+    enum class PaneFrame { None, Other, Current };
+    void setPaneFrame(PaneFrame frame);
+
     // Text log of the output from now on (see SessionLog).
     bool isLogging() const;
     QString logPath() const { return logPath_; } // current or last log file
@@ -104,10 +109,13 @@ signals:
     void remoteDirectoryChanged(SessionView *self, const QString &path);
     // "Detach into a separate window" / "Reattach" from the context menu.
     void detachToggleRequested(SessionView *self);
+    // "Split side by side" (Qt::Horizontal) / "Split below" (Qt::Vertical).
+    void splitRequested(SessionView *self, Qt::Orientation orientation);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
     void closeEvent(QCloseEvent *event) override;
+    void paintEvent(QPaintEvent *event) override;
 
 private:
     void refreshStatus();
@@ -148,6 +156,7 @@ private:
     QString directoryHost_;
     bool directoryHostKnown_ = false;
     bool detached_ = false;
+    PaneFrame paneFrame_ = PaneFrame::None;
     bool notifyOnSilence_ = false;
     bool sawOutput_ = false;
     bool terminating_ = false;
