@@ -7,6 +7,7 @@
 #include "foreignimport.h"
 #include "localshells.h"
 #include "sessionlog.h"
+#include "sshcommand.h"
 #include "totp.h"
 
 #include <QDateTime>
@@ -37,6 +38,10 @@ private slots:
     void puttyUnescape();
     void puttyRegistrySmoke();
     void localShells();
+    void sshOptionValidation_data();
+    void sshOptionValidation();
+    void sshOptionArguments();
+    void sshOptionsAgainstServer();
 
 private:
     QString runHelper(const QString &askpassFile, const QString &prompt, int *exitCode = nullptr);
@@ -370,7 +375,8 @@ void CoreTest::puttyRegFile()
     const QString all = warnings.join(QLatin1Char('\n'));
     QVERIFY2(all.contains(QStringLiteral("telnet")) && all.contains(QStringLiteral("switch")), qPrintable(all));
     QVERIFY2(all.contains(QStringLiteral(".ppk")), qPrintable(all));
-    QVERIFY2(all.contains(QStringLiteral("X11")), qPrintable(all));
+    QCOMPARE(web.ssh.x11, SshOptions::X11::Trusted);
+    QVERIFY2(!all.contains(QStringLiteral("X11")), qPrintable(all));
     QVERIFY2(all.contains(QStringLiteral("Xbad")), qPrintable(all));
 }
 
@@ -423,6 +429,178 @@ void CoreTest::localShells()
              QStringList({"/bin/sh", "/bin/bash"}));
     QVERIFY(!localshells::available().isEmpty());
 #endif
+}
+
+void CoreTest::sshOptionValidation_data()
+{
+    QTest::addColumn<QString>("option");
+    QTest::addColumn<QString>("normalized"); // empty: rejected
+
+    QTest::newRow("equals") << "Ciphers=aes256-gcm@openssh.com" << "Ciphers=aes256-gcm@openssh.com";
+    QTest::newRow("space") << "  HostKeyAlgorithms +ssh-rsa " << "HostKeyAlgorithms=+ssh-rsa";
+    QTest::newRow("spaces in value") << "SetEnv FOO=bar BAZ=1" << "SetEnv=FOO=bar BAZ=1";
+    QTest::newRow("ProxyCommand") << "ProxyCommand=calc.exe" << "";
+    QTest::newRow("lowercase LocalCommand") << "localcommand touch /tmp/x" << "";
+    QTest::newRow("PermitLocalCommand") << "PermitLocalCommand=yes" << "";
+    QTest::newRow("KnownHostsCommand") << "KnownHostsCommand=/bin/sh" << "";
+    QTest::newRow("PKCS11Provider") << "PKCS11Provider=C:\\evil.dll" << "";
+    QTest::newRow("SecurityKeyProvider") << "SecurityKeyProvider=/tmp/x.so" << "";
+    QTest::newRow("Include") << "Include ~/.ssh/other" << "";
+    QTest::newRow("StrictHostKeyChecking") << "StrictHostKeyChecking=no" << "";
+    QTest::newRow("Hostname") << "HostName=elsewhere" << "";
+    QTest::newRow("no value") << "Compression" << "";
+    QTest::newRow("newline") << "Ciphers=a\nProxyCommand=x" << "";
+    QTest::newRow("not a key") << "-oProxyCommand=x" << "";
+}
+
+void CoreTest::sshOptionValidation()
+{
+    QFETCH(QString, option);
+    QFETCH(QString, normalized);
+    QString result;
+    QString error;
+    const bool ok = sshoptions::validate(option, &result, &error);
+    QCOMPARE(ok, !normalized.isEmpty());
+    if (ok)
+        QCOMPARE(result, normalized);
+    else
+        QVERIFY(!error.isEmpty());
+}
+
+// The options reach the ssh command line where they apply, and a forbidden
+// option stored in the vault (an imported archive) blocks the connection.
+void CoreTest::sshOptionArguments()
+{
+    QTemporaryDir runtime;
+    QVERIFY(runtime.isValid());
+
+    Connection connection;
+    connection.id = QStringLiteral("o1");
+    connection.name = QStringLiteral("Options");
+    connection.host = QStringLiteral("server.example.com");
+    connection.user = QStringLiteral("alice");
+    connection.auth = AuthType::Agent;
+    connection.ssh.compression = true;
+    connection.ssh.forwardAgent = true;
+    connection.ssh.x11 = SshOptions::X11::Trusted;
+    connection.ssh.keepAliveSeconds = 60;
+    connection.ssh.extra = {QStringLiteral("HostKeyAlgorithms=+ssh-rsa")};
+    TunnelConfig tunnel;
+    connection.tunnels = {tunnel};
+
+    const auto joined = [](const QStringList &args) { return args.join(QLatin1Char(' ')); };
+    const auto cleanup = [](const QStringList &files) {
+        for (const QString &file : files)
+            QFile::remove(file);
+    };
+
+    const SshPlan session = buildSshPlan(connection, {}, runtime.path());
+    QVERIFY2(session.valid, qPrintable(session.error));
+    const QString args = joined(session.args);
+    QVERIFY2(args.contains(QStringLiteral("-C")), qPrintable(args));
+    QVERIFY2(args.contains(QStringLiteral("-Y")), qPrintable(args));
+    QVERIFY2(args.contains(QStringLiteral("ForwardAgent=yes")), qPrintable(args));
+    QVERIFY2(args.contains(QStringLiteral("ServerAliveInterval=60")), qPrintable(args));
+    QVERIFY2(args.contains(QStringLiteral("-o HostKeyAlgorithms=+ssh-rsa")), qPrintable(args));
+#ifdef _WIN32
+    QVERIFY(session.environment.contains(QStringLiteral("DISPLAY=localhost:0.0")));
+#endif
+    cleanup(session.temporaryFiles);
+
+    // Background tunnels: no X11, no agent forwarding.
+    const SshPlan tunnels = buildTunnelPlan(connection, {}, runtime.path());
+    QVERIFY2(tunnels.valid, qPrintable(tunnels.error));
+    QVERIFY(!tunnels.args.contains(QStringLiteral("-Y")));
+    QVERIFY(!joined(tunnels.args).contains(QStringLiteral("ForwardAgent")));
+    QVERIFY(tunnels.args.contains(QStringLiteral("-C")));
+    cleanup(tunnels.temporaryFiles);
+
+    // File transfer: compression only.
+    const SftpPlan sftp = buildSftpPlan(connection, {}, runtime.path());
+    QVERIFY2(sftp.valid, qPrintable(sftp.error));
+    QVERIFY(sftp.args.contains(QStringLiteral("-C")));
+    QVERIFY(!sftp.args.contains(QStringLiteral("-Y")));
+    cleanup(sftp.temporaryFiles);
+
+    // Keepalive off: no ServerAlive options at all.
+    connection.ssh.keepAliveSeconds = 0;
+    const SshPlan noKeepAlive = buildCommandPlan(connection, {}, runtime.path());
+    QVERIFY(!joined(noKeepAlive.args).contains(QStringLiteral("ServerAlive")));
+    cleanup(noKeepAlive.temporaryFiles);
+
+    // A forbidden option, on the destination or on a jump host.
+    connection.ssh.extra = {QStringLiteral("ProxyCommand=calc.exe")};
+    const SshPlan blocked = buildSshPlan(connection, {}, runtime.path());
+    QVERIFY(!blocked.valid);
+    QVERIFY2(blocked.error.contains(QStringLiteral("ProxyCommand")), qPrintable(blocked.error));
+    QVERIFY(blocked.temporaryFiles.isEmpty());
+
+    connection.ssh.extra.clear();
+    Connection hop = connection;
+    hop.id = QStringLiteral("hop");
+    hop.ssh.extra = {QStringLiteral("LocalCommand=calc.exe")};
+    const SshPlan blockedHop = buildSshPlan(connection, {hop}, runtime.path());
+    QVERIFY(!blockedHop.valid);
+    QVERIFY(QDir(runtime.path()).isEmpty()); // no credentials written
+}
+
+// Optional end-to-end check against a disposable sshd (for example a Docker
+// container): SSHM_E2E_PORT, SSHM_E2E_USER and SSHM_E2E_PASSWORD on
+// 127.0.0.1. The real plan is used, with a temporary known_hosts so that the
+// test server never lands in the user's one.
+void CoreTest::sshOptionsAgainstServer()
+{
+    const int port = qEnvironmentVariableIntValue("SSHM_E2E_PORT");
+    if (port <= 0)
+        QSKIP("set SSHM_E2E_PORT, SSHM_E2E_USER and SSHM_E2E_PASSWORD to run");
+    QTemporaryDir runtime;
+    QVERIFY(runtime.isValid());
+
+    Connection connection;
+    connection.id = QStringLiteral("e2e");
+    connection.name = QStringLiteral("e2e");
+    connection.host = QStringLiteral("127.0.0.1");
+    connection.port = quint16(port);
+    connection.user = qEnvironmentVariable("SSHM_E2E_USER");
+    connection.password = qEnvironmentVariable("SSHM_E2E_PASSWORD").toUtf8();
+    connection.auth = AuthType::Password;
+    connection.ssh.compression = true;
+    connection.ssh.forwardAgent = true;
+    connection.ssh.x11 = SshOptions::X11::Trusted;
+    connection.ssh.keepAliveSeconds = 15;
+    connection.ssh.extra = {QStringLiteral("SetEnv=SSHM_MARK=options-ok")};
+
+    SshPlan plan = buildSshPlan(connection, {}, runtime.path());
+    QVERIFY2(plan.valid, qPrintable(plan.error));
+    const QString knownHosts = runtime.filePath(QStringLiteral("known_hosts"));
+    for (QString &arg : plan.args) {
+        if (arg.startsWith(QLatin1String("UserKnownHostsFile=")))
+            arg = QStringLiteral("UserKnownHostsFile=") + knownHosts;
+        else if (arg == QLatin1String("StrictHostKeyChecking=ask"))
+            arg = QStringLiteral("StrictHostKeyChecking=accept-new");
+    }
+    plan.args << QStringLiteral("echo DISPLAY=$DISPLAY; echo MARK=$SSHM_MARK");
+
+    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+    for (const QString &entry : std::as_const(plan.environment)) {
+        const int equals = entry.indexOf(QLatin1Char('='));
+        environment.insert(entry.left(equals), entry.mid(equals + 1));
+    }
+    environment.insert(QStringLiteral("SSH_ASKPASS"), QStringLiteral(SSHMANAGER_EXE));
+    QProcess ssh;
+    ssh.setProcessEnvironment(environment);
+    ssh.start(plan.program, plan.args);
+    QVERIFY(ssh.waitForFinished(30000));
+    const QString out = QString::fromUtf8(ssh.readAllStandardOutput());
+    const QString err = QString::fromUtf8(ssh.readAllStandardError());
+    for (const QString &file : std::as_const(plan.temporaryFiles))
+        QFile::remove(file);
+    QVERIFY2(ssh.exitCode() == 0, qPrintable(err));
+    // X11 forwarding accepted: the server sets a forwarded display.
+    QVERIFY2(out.contains(QRegularExpression(QStringLiteral("DISPLAY=localhost:\\d+"))),
+             qPrintable(out + err));
+    QVERIFY2(out.contains(QStringLiteral("MARK=options-ok")), qPrintable(out + err));
+    qInfo("%s", qPrintable(out.simplified()));
 }
 
 QTEST_GUILESS_MAIN(CoreTest)

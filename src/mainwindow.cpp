@@ -85,6 +85,7 @@
 #include <QStatusBar>
 #include <QStyle>
 #include <QSystemTrayIcon>
+#include <QTcpSocket>
 #include <QTimer>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
@@ -4723,8 +4724,39 @@ void MainWindow::rememberQuickTarget(const QString &target)
     settings.setValue(QStringLiteral("palette/recentQuickTargets"), targets);
 }
 
+// X11 forwarding needs an X server on this computer: say so when none is
+// there, instead of leaving graphical programs to fail with "cannot open
+// display".
+void MainWindow::checkX11Server()
+{
+#ifdef _WIN32
+    const QString display = sshoptions::x11Display();
+    const int colon = display.lastIndexOf(QLatin1Char(':'));
+    QString host = colon >= 0 ? display.left(colon) : QString();
+    const int number = colon >= 0 ? display.mid(colon + 1).section(QLatin1Char('.'), 0, 0).toInt() : 0;
+    if (host.isEmpty() || host == QLatin1String("localhost"))
+        host = QStringLiteral("127.0.0.1");
+    QTcpSocket socket;
+    socket.connectToHost(host, quint16(6000 + number));
+    if (socket.waitForConnected(400)) {
+        socket.abort();
+        return;
+    }
+    statusBar()->showMessage(tr("X11: nessun X server in ascolto su %1. Avvia VcXsrv, X410 o "
+                                "Xming prima dei programmi grafici.")
+                                 .arg(display),
+                             12000);
+#else
+    if (qEnvironmentVariableIsEmpty("DISPLAY") && qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY"))
+        statusBar()->showMessage(tr("X11: nessun display grafico in questa sessione (DISPLAY vuoto)."),
+                                 12000);
+#endif
+}
+
 void MainWindow::startSession(const Connection &connection, const SshPlan &plan)
 {
+    if (!connection.local && connection.ssh.x11 != SshOptions::X11::Off)
+        checkX11Server();
     auto *session = new SessionView(connection, plan);
     connect(session, &SessionView::keyPressed, this, &MainWindow::forwardKey);
     connect(session, &SessionView::pasteRequested, this, &MainWindow::forwardPaste);

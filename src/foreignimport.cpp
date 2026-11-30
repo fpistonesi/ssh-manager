@@ -292,8 +292,7 @@ ConnectionStore fromPutty(const QVector<PuttySession> &sessions, const Connectio
     };
 
     QMap<QString, QStringList> otherProtocols; // protocol -> session names
-    QStringList ppkKeys, noHost, noUser, x11, agentForwarding, compression, otherProxy,
-        badForwardings;
+    QStringList ppkKeys, noHost, noUser, otherProxy, badForwardings;
     QHash<QString, QString> idBySessionName;
     struct PendingJump {
         QString connectionId;
@@ -362,12 +361,15 @@ ConnectionStore fromPutty(const QVector<PuttySession> &sessions, const Connectio
         if (!remoteCommand.isEmpty())
             connection.startupCommand = remoteCommand;
 
+        // PuTTY's X11 forwarding gives the server the full display, like -Y.
         if (value("X11Forward").toInt() != 0)
-            x11 << session.name;
-        if (value("AgentFwd").toInt() != 0)
-            agentForwarding << session.name;
-        if (value("Compression").toInt() != 0)
-            compression << session.name;
+            connection.ssh.x11 = SshOptions::X11::Trusted;
+        connection.ssh.forwardAgent = value("AgentFwd").toInt() != 0;
+        connection.ssh.compression = value("Compression").toInt() != 0;
+        // PuTTY's keepalive is off by default (0); keep ours then.
+        const int keepAlive = value("PingIntervalSecs").toInt();
+        if (keepAlive > 0 && keepAlive <= 3600)
+            connection.ssh.keepAliveSeconds = keepAlive;
 
         connection.id = makeId(connection.host, connection.user, connection.port);
         idBySessionName.insert(session.name, connection.id);
@@ -450,12 +452,6 @@ ConnectionStore fromPutty(const QVector<PuttySession> &sessions, const Connectio
                                 "PuTTYgen (Conversioni › Esporta chiave OpenSSH) e aggiorna la "
                                 "connessione: %1")
                                  .arg(list(ppkKeys)));
-        if (!x11.isEmpty())
-            warnings->append(tr("X11 forwarding non ancora supportato: %1").arg(list(x11)));
-        if (!agentForwarding.isEmpty())
-            warnings->append(tr("Inoltro dell'agent non ancora supportato: %1").arg(list(agentForwarding)));
-        if (!compression.isEmpty())
-            warnings->append(tr("Compressione non ancora supportata: %1").arg(list(compression)));
         if (!otherProxy.isEmpty())
             warnings->append(tr("Proxy diverso da SSH non supportato: %1").arg(list(otherProxy)));
         if (!badForwardings.isEmpty())

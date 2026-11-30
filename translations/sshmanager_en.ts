@@ -793,6 +793,100 @@
             <source>Al primo sblocco dell'archivio i tunnel attivi partono senza aprire un terminale, con riconnessione automatica, come con &quot;Avvia tunnel&quot;</source>
             <translation>At the first unlock of the vault the enabled tunnels start without a terminal, with automatic reconnection, as with &quot;Start tunnels&quot;</translation>
         </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Opzioni SSH</source>
+            <translation>SSH options</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Compressione (-C)</source>
+            <translation>Compression (-C)</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Utile su collegamenti lenti; sulle reti veloci rallenta</source>
+            <translation>Useful on slow links; slows things down on fast networks</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Inoltra l'agent SSH (-A)</source>
+            <translation>Forward the SSH agent (-A)</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Le chiavi dell'agent locale diventano utilizzabili dal server per collegarsi altrove. Attivalo solo su server di cui ti fidi: chi controlla il server può usare le tue chiavi finché sei collegato.</source>
+            <translation>The server can use the keys of your local agent to connect elsewhere. Enable it only on servers you trust: whoever controls the server can use your keys while you are connected.</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Disattivato</source>
+            <translation>Off</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Attivo (-X)</source>
+            <translation>On (-X)</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Attivo, attendibile (-Y)</source>
+            <translation>On, trusted (-Y)</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Mostra qui le finestre dei programmi grafici del server. Serve un X server avviato su questo computer (VcXsrv, X410, Xming) su %1. Con OpenSSH per Windows usa la modalità attendibile: la -X richiede xauth.</source>
+            <translation>Shows the windows of the server's graphical programs here. It needs an X server running on this computer (VcXsrv, X410, Xming) on %1. With OpenSSH for Windows use trusted mode: -X needs xauth.</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Mostra qui le finestre dei programmi grafici del server. La modalità attendibile dà al server pieno accesso al display: usala solo se -X non basta.</source>
+            <translation>Shows the windows of the server's graphical programs here. Trusted mode gives the server full access to the display: use it only when -X is not enough.</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>X11 forwarding</source>
+            <translation>X11 forwarding</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>disattivato</source>
+            <translation>off</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Ogni quanti secondi verificare che il server risponda; dopo tre verifiche senza risposta la sessione viene chiusa</source>
+            <translation>How often to check that the server answers; after three checks without an answer the session is closed</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Keepalive</source>
+            <translation>Keepalive</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>una per riga, es.
+HostKeyAlgorithms=+ssh-rsa
+Ciphers=aes256-gcm@openssh.com</source>
+            <translation>one per line, e.g.
+HostKeyAlgorithms=+ssh-rsa
+Ciphers=aes256-gcm@openssh.com</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Opzioni -o di OpenSSH (vedi man ssh_config). Non sono ammesse quelle che eseguono programmi su questo computer né quelle che SSH Manager imposta da solo.</source>
+            <translation>OpenSSH -o options (see man ssh_config). Options that run programs on this computer and the ones SSH Manager sets itself are not allowed.</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Altre opzioni</source>
+            <translation>Other options</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Opzione SSH non valida</source>
+            <translation>Invalid SSH option</translation>
+        </message>
     </context>
     <context>
         <name>ConnectionPicker</name>
@@ -4323,6 +4417,16 @@ Include config_sshmanager</translation>
                 <numerusform>Tunnels started at launch: %n connections</numerusform>
             </translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>X11: nessun X server in ascolto su %1. Avvia VcXsrv, X410 o Xming prima dei programmi grafici.</source>
+            <translation>X11: no X server listening on %1. Start VcXsrv, X410 or Xming before graphical programs.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>X11: nessun display grafico in questa sessione (DISPLAY vuoto).</source>
+            <translation>X11: no graphical display in this session (DISPLAY is empty).</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -5334,6 +5438,24 @@ Include config_sshmanager</translation>
             <location filename="../src/localshells.cpp" line="0" />
             <source>Git Bash</source>
             <translation>Git Bash</translation>
+        </message>
+    </context>
+    <context>
+        <name>sshoptions</name>
+        <message>
+            <location filename="../src/sshcommand.cpp" line="0" />
+            <source>Opzione non valida «%1»: scrivi Chiave=valore</source>
+            <translation>Invalid option «%1»: write Key=value</translation>
+        </message>
+        <message>
+            <location filename="../src/sshcommand.cpp" line="0" />
+            <source>Opzione «%1» non consentita: esegue programmi o carica librerie su questo computer</source>
+            <translation>Option «%1» not allowed: it runs programs or loads libraries on this computer</translation>
+        </message>
+        <message>
+            <location filename="../src/sshcommand.cpp" line="0" />
+            <source>Opzione «%1» non consentita: è impostata da SSH Manager dai dati della connessione</source>
+            <translation>Option «%1» not allowed: SSH Manager sets it from the connection</translation>
         </message>
     </context>
 </TS>

@@ -151,6 +151,8 @@ if(SSHMANAGER_BUILD_TESTS)
     src/sessionlog.cpp
     src/foreignimport.cpp
     src/localshells.cpp
+    src/sshcommand.cpp
+    src/snippets.cpp
     src/model.cpp
     src/crypto.cpp
     src/paths.cpp

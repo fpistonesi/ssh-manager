@@ -99,6 +99,11 @@ private:
     QComboBox *jump_ = nullptr;
     QTableWidget *tunnels_ = nullptr;
     QCheckBox *autoStartTunnels_ = nullptr;
+    QCheckBox *compression_ = nullptr;
+    QCheckBox *forwardAgent_ = nullptr;
+    QComboBox *x11_ = nullptr;
+    QSpinBox *keepAlive_ = nullptr;
+    QPlainTextEdit *extraOptions_ = nullptr;
     QPlainTextEdit *notes_ = nullptr;
     QLineEdit *startupCommand_ = nullptr;
     QCheckBox *logSession_ = nullptr;

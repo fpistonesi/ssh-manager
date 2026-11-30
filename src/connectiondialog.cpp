@@ -1,6 +1,7 @@
 #include "connectiondialog.h"
 
 #include "crypto.h"
+#include "sshcommand.h"
 #include "terminaldialog.h"
 
 #include <QAbstractItemView>
@@ -40,7 +41,7 @@ ConnectionDialog::ConnectionDialog(const ConnectionStore &store, QWidget *parent
 {
     setWindowTitle(tr("Connessione SSH"));
     setMinimumWidth(660);
-    resize(760, 460);
+    resize(760, 600);
 
     auto *layout = new QVBoxLayout(this);
     auto *tabs = new QTabWidget(this);
@@ -217,6 +218,54 @@ ConnectionDialog::ConnectionDialog(const ConnectionStore &store, QWidget *parent
     jumpHint->setWordWrap(true);
     jumpForm->addRow(jumpHint);
     networkPageLayout->addWidget(jumpGroup);
+
+    auto *sshGroup = new QGroupBox(tr("Opzioni SSH"), this);
+    auto *sshForm = new QFormLayout(sshGroup);
+    compression_ = new QCheckBox(tr("Compressione (-C)"), sshGroup);
+    compression_->setToolTip(tr("Utile su collegamenti lenti; sulle reti veloci rallenta"));
+    forwardAgent_ = new QCheckBox(tr("Inoltra l'agent SSH (-A)"), sshGroup);
+    forwardAgent_->setToolTip(tr("Le chiavi dell'agent locale diventano utilizzabili dal server per "
+                                 "collegarsi altrove. Attivalo solo su server di cui ti fidi: chi "
+                                 "controlla il server può usare le tue chiavi finché sei collegato."));
+    auto *flags = new QHBoxLayout;
+    flags->addWidget(compression_);
+    flags->addSpacing(16);
+    flags->addWidget(forwardAgent_);
+    flags->addStretch(1);
+    sshForm->addRow(flags);
+    x11_ = new QComboBox(sshGroup);
+    x11_->addItem(tr("Disattivato"), int(SshOptions::X11::Off));
+    x11_->addItem(tr("Attivo (-X)"), int(SshOptions::X11::Untrusted));
+    x11_->addItem(tr("Attivo, attendibile (-Y)"), int(SshOptions::X11::Trusted));
+#ifdef _WIN32
+    x11_->setToolTip(tr("Mostra qui le finestre dei programmi grafici del server. Serve un X server "
+                        "avviato su questo computer (VcXsrv, X410, Xming) su %1. Con OpenSSH per "
+                        "Windows usa la modalità attendibile: la -X richiede xauth.")
+                         .arg(sshoptions::x11Display()));
+#else
+    x11_->setToolTip(tr("Mostra qui le finestre dei programmi grafici del server. La modalità "
+                        "attendibile dà al server pieno accesso al display: usala solo se -X non "
+                        "basta."));
+#endif
+    sshForm->addRow(tr("X11 forwarding"), x11_);
+    keepAlive_ = new QSpinBox(sshGroup);
+    keepAlive_->setRange(0, 3600);
+    keepAlive_->setValue(30);
+    keepAlive_->setSuffix(tr(" s"));
+    keepAlive_->setSpecialValueText(tr("disattivato"));
+    keepAlive_->setToolTip(tr("Ogni quanti secondi verificare che il server risponda; dopo tre "
+                              "verifiche senza risposta la sessione viene chiusa"));
+    sshForm->addRow(tr("Keepalive"), keepAlive_);
+    extraOptions_ = new QPlainTextEdit(sshGroup);
+    extraOptions_->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    extraOptions_->setPlaceholderText(tr("una per riga, es.\nHostKeyAlgorithms=+ssh-rsa\n"
+                                         "Ciphers=aes256-gcm@openssh.com"));
+    extraOptions_->setMaximumHeight(72);
+    extraOptions_->setToolTip(tr("Opzioni -o di OpenSSH (vedi man ssh_config). Non sono ammesse "
+                                 "quelle che eseguono programmi su questo computer né quelle che "
+                                 "SSH Manager imposta da solo."));
+    sshForm->addRow(tr("Altre opzioni"), extraOptions_);
+    networkPageLayout->addWidget(sshGroup);
 
     auto *terminalGroup = new QGroupBox(tr("Terminale"), this);
     auto *terminalLayout = new QHBoxLayout(terminalGroup);
@@ -685,6 +734,11 @@ void ConnectionDialog::setConnection(const Connection &connection)
     for (const TunnelConfig &tunnel : connection.tunnels)
         addTunnelRow(tunnel);
     autoStartTunnels_->setChecked(connection.autoStartTunnels);
+    compression_->setChecked(connection.ssh.compression);
+    forwardAgent_->setChecked(connection.ssh.forwardAgent);
+    x11_->setCurrentIndex(qMax(0, x11_->findData(int(connection.ssh.x11))));
+    keepAlive_->setValue(connection.ssh.keepAliveSeconds);
+    extraOptions_->setPlainText(connection.ssh.extra.join(QLatin1Char('\n')));
 
     jumpHost_->setChecked(connection.jumpHost);
     populateJumpHosts(connection.id, connection.jumpId);
@@ -743,6 +797,15 @@ Connection ConnectionDialog::connection() const
     }
     connection.tunnels = readTunnels();
     connection.autoStartTunnels = autoStartTunnels_->isChecked();
+    connection.ssh.compression = compression_->isChecked();
+    connection.ssh.forwardAgent = forwardAgent_->isChecked();
+    connection.ssh.x11 = static_cast<SshOptions::X11>(x11_->currentData().toInt());
+    connection.ssh.keepAliveSeconds = keepAlive_->value();
+    for (const QString &line : extraOptions_->toPlainText().split(QLatin1Char('\n'))) {
+        QString normalized;
+        if (!line.trimmed().isEmpty() && sshoptions::validate(line, &normalized, nullptr))
+            connection.ssh.extra << normalized;
+    }
     connection.terminal = terminal_;
     if (connection.name.isEmpty())
         connection.name = connection.host;
@@ -773,6 +836,14 @@ void ConnectionDialog::accept()
         QMessageBox::warning(this, tr("Chiave mancante"),
                              tr("Seleziona un file di chiave o importala nel database."));
         return;
+    }
+
+    for (const QString &line : extraOptions_->toPlainText().split(QLatin1Char('\n'))) {
+        QString problem;
+        if (!line.trimmed().isEmpty() && !sshoptions::validate(line, nullptr, &problem)) {
+            QMessageBox::warning(this, tr("Opzione SSH non valida"), problem);
+            return;
+        }
     }
 
     if (static_cast<OtpMode>(otp_->currentData().toInt()) == OtpMode::Totp) {

@@ -139,12 +139,13 @@ computer o da un file `.reg` esportato con regedit (UTF-16 o ANSI, anche su Linu
 ascolto, proxy SSH (anche tramite il nome di un'altra sessione) come jump host; host già presenti
 aggiornati, saltati o copiati con il dialogo dell'import selettivo, che ora è comune a tutte le
 sorgenti. Avvisi raggruppati per protocolli non SSH, sessioni senza host o utente, chiavi
-`.ppk`, X11/agent/compressione (punto 21), altri proxy, forwarding non riconosciuti. Senza chiave
+`.ppk`, altri proxy, forwarding non riconosciuti; X11, agent, compressione e keepalive
+importati nelle opzioni SSH (punto 21). Senza chiave
 l'autenticazione è a password, chiesta alla prima connessione. Test con un `.reg` di esempio e
 lettura del registro reale. Resta MobaXterm: il formato delle sessioni non è documentato e serve
 un file di esempio per non scrivere il parser a memoria.
 
-### 21. Opzioni SSH avanzate per connessione
+### 21. Opzioni SSH avanzate per connessione — COMPLETATO
 Compressione, agent forwarding, X11 forwarding (`-X`/`-Y`, `DISPLAY` verso un X server
 esterno su Windows), keepalive e opzioni `-o` libere con una lista di opzioni vietate
 (`ProxyCommand`, `LocalCommand`, `KnownHostsCommand`…).
@@ -153,6 +154,22 @@ esterno su Windows), keepalive e opzioni `-o` libere con una lista di opzioni vi
 MobaXterm e mancano del tutto.
 
 **Sforzo:** S. Formato del vault versione 4.
+
+Stato: gruppo "Opzioni SSH" nella scheda Rete. Compressione ovunque (terminale, tunnel,
+comandi, trasferimento file); agent forwarding nel terminale e nei comandi, con avviso sul
+rischio; X11 solo nel terminale, con `DISPLAY=localhost:0.0` su Windows (impostazione
+`ssh/x11Display`) e avviso nella barra di stato se nessun X server è in ascolto; keepalive
+0–3600 s (0 = disattivato), valido anche per i jump host. Opzioni libere una per riga,
+normalizzate in `Chiave=valore`; rifiutate quelle che eseguono programmi o caricano librerie
+(`ProxyCommand`, `LocalCommand`, `PermitLocalCommand`, `KnownHostsCommand`, `PKCS11Provider`,
+`SecurityKeyProvider`, `Match`, `Include`) e quelle gestite dall'app (host, utente, porta,
+`ProxyJump`, verifica delle chiavi host, `RemoteCommand`), sia nel dialogo sia alla costruzione
+del comando, così un archivio importato non le può usare. Import ed export di `~/.ssh/config`
+(`Compression`, `ForwardAgent`, `ForwardX11`, `ForwardX11Trusted`, `ServerAliveInterval` e le
+opzioni libere) e import da PuTTY (X11, agent, compressione, keepalive). Test degli argomenti
+per modalità e prova con ssh.exe di Windows contro un container OpenSSH: X11 accettato dal server
+e opzione libera recapitata. Il caricamento delle chiavi del vault in ssh-agent resta escluso
+(l'agent di Windows le salva in modo persistente).
 
 ### 22. Pannello file agganciato alla sessione
 Pannello "File" che mostra il lato remoto della sessione attiva e la segue; in seconda fase
@@ -448,12 +465,12 @@ condividere qualche host con un altro tecnico bisogna dargli tutto o ricopiare a
 
 ## Sequenza consigliata
 
-Completati: 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 17, 19, 24; fase 1 dell'8; PuTTY del 20.
+Completati: 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 17, 19, 21, 24; fase 1 dell'8; PuTTY del 20.
 Prossimi passi, per milestone:
 
 1. **M1 — Migrazione:** fatta, tranne l'import da MobaXterm (20), in attesa di un file di
    esempio.
-2. **M2 — Compatibilità SSH:** opzioni avanzate e X11 (21).
+2. **M2 — Compatibilità SSH:** fatta.
 3. **M3 — Lavoro quotidiano:** pannello file (22); tmux (1) e backup automatici (18) in
    parallelo o subito dopo.
 4. **M4 — Layout:** terminale diviso e finestre staccabili (14).

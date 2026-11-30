@@ -47,6 +47,24 @@ struct TunnelConfig {
     bool enabled = true;
 };
 
+// Per-connection ssh client options (see sshcommand.cpp for where each one
+// applies: terminal, tunnels, commands, file transfer).
+struct SshOptions {
+    enum class X11 { Off = 0, Untrusted = 1, Trusted = 2 }; // -X / -Y
+    bool compression = false;   // -C
+    bool forwardAgent = false;  // -A
+    X11 x11 = X11::Off;
+    int keepAliveSeconds = 30;  // ServerAliveInterval, 0 = off
+    // Extra "Key=value" options; checked by sshoptions::validate().
+    QStringList extra;
+
+    bool isDefault() const
+    {
+        return !compression && !forwardAgent && x11 == X11::Off && keepAliveSeconds == 30
+               && extra.isEmpty();
+    }
+};
+
 struct Connection {
     QString id;
     QString name;
@@ -73,6 +91,7 @@ struct Connection {
     // Offered in the "go through" list of the other connections.
     bool jumpHost = false;
     QStringList tags;
+    SshOptions ssh;
     QVector<TunnelConfig> tunnels;
     // Start the enabled tunnels as a background service when the vault is
     // first unlocked.

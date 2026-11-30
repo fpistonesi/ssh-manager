@@ -105,6 +105,15 @@ QJsonObject connectionToJson(const Connection &c)
         o[QStringLiteral("logSession")] = true;
     if (c.autoStartTunnels)
         o[QStringLiteral("autoStartTunnels")] = true;
+    if (!c.ssh.isDefault()) {
+        QJsonObject ssh;
+        ssh[QStringLiteral("compression")] = c.ssh.compression;
+        ssh[QStringLiteral("forwardAgent")] = c.ssh.forwardAgent;
+        ssh[QStringLiteral("x11")] = static_cast<int>(c.ssh.x11);
+        ssh[QStringLiteral("keepAlive")] = c.ssh.keepAliveSeconds;
+        ssh[QStringLiteral("extra")] = QJsonArray::fromStringList(c.ssh.extra);
+        o[QStringLiteral("ssh")] = ssh;
+    }
     if (!c.remoteBookmarks.isEmpty())
         o[QStringLiteral("remoteBookmarks")] = QJsonArray::fromStringList(c.remoteBookmarks);
     o[QStringLiteral("favorite")] = c.favorite;
@@ -155,6 +164,16 @@ Connection connectionFromJson(const QJsonObject &o, bool legacy)
     c.startupCommand = o.value(QStringLiteral("startupCommand")).toString();
     c.logSession = o.value(QStringLiteral("logSession")).toBool(false);
     c.autoStartTunnels = o.value(QStringLiteral("autoStartTunnels")).toBool(false);
+    const QJsonObject ssh = o.value(QStringLiteral("ssh")).toObject();
+    c.ssh.compression = ssh.value(QStringLiteral("compression")).toBool(false);
+    c.ssh.forwardAgent = ssh.value(QStringLiteral("forwardAgent")).toBool(false);
+    c.ssh.x11 = static_cast<SshOptions::X11>(qBound(0, ssh.value(QStringLiteral("x11")).toInt(0), 2));
+    c.ssh.keepAliveSeconds = qBound(0, ssh.value(QStringLiteral("keepAlive")).toInt(30), 3600);
+    for (const QJsonValue &option : ssh.value(QStringLiteral("extra")).toArray()) {
+        const QString text = option.toString().trimmed();
+        if (!text.isEmpty())
+            c.ssh.extra << text;
+    }
     for (const QJsonValue &bookmark : o.value(QStringLiteral("remoteBookmarks")).toArray())
         c.remoteBookmarks << bookmark.toString();
     c.favorite = o.value(QStringLiteral("favorite")).toBool(false);
@@ -309,7 +328,7 @@ QJsonObject ConnectionStore::toJson() const
 {
     QJsonObject document;
     // 3: per-connection jumpHost flag.
-    // 4: second factor (otp, totpSecret, totp), logSession, autoStartTunnels.
+    // 4: second factor (otp, totpSecret, totp), logSession, autoStartTunnels, ssh.
     document[QStringLiteral("version")] = 4;
     document[QStringLiteral("root")] = nodeToJson(root);
 

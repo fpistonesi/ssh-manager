@@ -793,6 +793,100 @@
             <source>Al primo sblocco dell'archivio i tunnel attivi partono senza aprire un terminale, con riconnessione automatica, come con &quot;Avvia tunnel&quot;</source>
             <translation>Al primo sblocco dell'archivio i tunnel attivi partono senza aprire un terminale, con riconnessione automatica, come con &quot;Avvia tunnel&quot;</translation>
         </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Opzioni SSH</source>
+            <translation>Opzioni SSH</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Compressione (-C)</source>
+            <translation>Compressione (-C)</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Utile su collegamenti lenti; sulle reti veloci rallenta</source>
+            <translation>Utile su collegamenti lenti; sulle reti veloci rallenta</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Inoltra l'agent SSH (-A)</source>
+            <translation>Inoltra l'agent SSH (-A)</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Le chiavi dell'agent locale diventano utilizzabili dal server per collegarsi altrove. Attivalo solo su server di cui ti fidi: chi controlla il server può usare le tue chiavi finché sei collegato.</source>
+            <translation>Le chiavi dell'agent locale diventano utilizzabili dal server per collegarsi altrove. Attivalo solo su server di cui ti fidi: chi controlla il server può usare le tue chiavi finché sei collegato.</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Disattivato</source>
+            <translation>Disattivato</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Attivo (-X)</source>
+            <translation>Attivo (-X)</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Attivo, attendibile (-Y)</source>
+            <translation>Attivo, attendibile (-Y)</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Mostra qui le finestre dei programmi grafici del server. Serve un X server avviato su questo computer (VcXsrv, X410, Xming) su %1. Con OpenSSH per Windows usa la modalità attendibile: la -X richiede xauth.</source>
+            <translation>Mostra qui le finestre dei programmi grafici del server. Serve un X server avviato su questo computer (VcXsrv, X410, Xming) su %1. Con OpenSSH per Windows usa la modalità attendibile: la -X richiede xauth.</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Mostra qui le finestre dei programmi grafici del server. La modalità attendibile dà al server pieno accesso al display: usala solo se -X non basta.</source>
+            <translation>Mostra qui le finestre dei programmi grafici del server. La modalità attendibile dà al server pieno accesso al display: usala solo se -X non basta.</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>X11 forwarding</source>
+            <translation>X11 forwarding</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>disattivato</source>
+            <translation>disattivato</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Ogni quanti secondi verificare che il server risponda; dopo tre verifiche senza risposta la sessione viene chiusa</source>
+            <translation>Ogni quanti secondi verificare che il server risponda; dopo tre verifiche senza risposta la sessione viene chiusa</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Keepalive</source>
+            <translation>Keepalive</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>una per riga, es.
+HostKeyAlgorithms=+ssh-rsa
+Ciphers=aes256-gcm@openssh.com</source>
+            <translation>una per riga, es.
+HostKeyAlgorithms=+ssh-rsa
+Ciphers=aes256-gcm@openssh.com</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Opzioni -o di OpenSSH (vedi man ssh_config). Non sono ammesse quelle che eseguono programmi su questo computer né quelle che SSH Manager imposta da solo.</source>
+            <translation>Opzioni -o di OpenSSH (vedi man ssh_config). Non sono ammesse quelle che eseguono programmi su questo computer né quelle che SSH Manager imposta da solo.</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Altre opzioni</source>
+            <translation>Altre opzioni</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Opzione SSH non valida</source>
+            <translation>Opzione SSH non valida</translation>
+        </message>
     </context>
     <context>
         <name>ConnectionPicker</name>
@@ -4323,6 +4417,16 @@ Include config_sshmanager</translation>
                 <numerusform>Tunnel avviati all'apertura: %n connessioni</numerusform>
             </translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>X11: nessun X server in ascolto su %1. Avvia VcXsrv, X410 o Xming prima dei programmi grafici.</source>
+            <translation>X11: nessun X server in ascolto su %1. Avvia VcXsrv, X410 o Xming prima dei programmi grafici.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>X11: nessun display grafico in questa sessione (DISPLAY vuoto).</source>
+            <translation>X11: nessun display grafico in questa sessione (DISPLAY vuoto).</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -5334,6 +5438,24 @@ Include config_sshmanager</translation>
             <location filename="../src/localshells.cpp" line="0" />
             <source>Git Bash</source>
             <translation>Git Bash</translation>
+        </message>
+    </context>
+    <context>
+        <name>sshoptions</name>
+        <message>
+            <location filename="../src/sshcommand.cpp" line="0" />
+            <source>Opzione non valida «%1»: scrivi Chiave=valore</source>
+            <translation>Opzione non valida «%1»: scrivi Chiave=valore</translation>
+        </message>
+        <message>
+            <location filename="../src/sshcommand.cpp" line="0" />
+            <source>Opzione «%1» non consentita: esegue programmi o carica librerie su questo computer</source>
+            <translation>Opzione «%1» non consentita: esegue programmi o carica librerie su questo computer</translation>
+        </message>
+        <message>
+            <location filename="../src/sshcommand.cpp" line="0" />
+            <source>Opzione «%1» non consentita: è impostata da SSH Manager dai dati della connessione</source>
+            <translation>Opzione «%1» non consentita: è impostata da SSH Manager dai dati della connessione</translation>
         </message>
     </context>
 </TS>

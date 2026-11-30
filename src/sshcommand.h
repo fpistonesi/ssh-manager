@@ -47,6 +47,24 @@ SftpPlan buildSftpPlan(const Connection &connection, const QVector<Connection> &
 
 QString expandUserPath(const QString &path);
 
+// Extra "-o" options of a connection (SshOptions::extra).
+namespace sshoptions {
+
+// "Key=value" or "Key value". Rejects options that run local programs or load
+// libraries (ProxyCommand, LocalCommand, PKCS11Provider...) and the ones SSH
+// Manager sets itself (host key checking, host, user, port, jump host): the
+// options may come from an archive someone else made. On success `normalized`
+// is "Key=value".
+bool validate(const QString &option, QString *normalized, QString *error);
+
+// The "-o" arguments for all of them; false with `error` at the first invalid one.
+bool toArguments(const QStringList &options, QStringList *arguments, QString *error);
+
+// X11 display used on Windows (setting "ssh/x11Display", default localhost:0.0).
+QString x11Display();
+
+} // namespace sshoptions
+
 // Ad-hoc destination for the quick-connect palette. No credentials are stored:
 // ssh prompts in the terminal (or uses the agent).
 SshPlan buildQuickSshPlan(const QString &user, const QString &host, quint16 port);

@@ -35,6 +35,10 @@ commands, snippets and host health checks.
   in the vault (Base32 or `otpauth://` URI). A stored password is sent only once per
   connection attempt; retries are asked, never replayed.
 - Recursive jump hosts: each hop is another saved connection with its own credentials.
+- Per-connection SSH options: compression, agent forwarding, X11 forwarding (to an X server
+  such as VcXsrv on Windows), keepalive, and extra `-o` options. Options that run local
+  programs or load libraries (`ProxyCommand`, `LocalCommand`, `PKCS11Provider`, …) are
+  refused, also when they come from an imported archive.
 - Command palette (`Ctrl+K`) with fuzzy search over connections, actions, snippets, local
   shells and recent hosts. Typing `user@host:port` opens a throwaway session.
 - Selective export and import of encrypted archives, to share a few hosts with a colleague.
@@ -357,6 +361,10 @@ When Qt Test is available, the build also produces two test programs:
 ```bash
 cmake --build build && ctest --test-dir build --output-on-failure
 ```
+
+`test_core` also has an optional check of the SSH options against a disposable `sshd` (for
+example a Docker container with `X11Forwarding yes` and `AcceptEnv SSHM_MARK`): set
+`SSHM_E2E_PORT`, `SSHM_E2E_USER` and `SSHM_E2E_PASSWORD` for a server on `127.0.0.1`.
 
 On Windows, run it with Qt's `bin` folder on the `PATH`. Configure with
 `-DSSHMANAGER_BUILD_TESTS=OFF` to skip it.

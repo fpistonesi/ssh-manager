@@ -12,6 +12,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QUuid>
 
@@ -141,25 +142,37 @@ QStringList authOptions(const Connection &connection)
     return options;
 }
 
-QStringList commonOptions()
+// Options for every ssh process of a connection (destination or jump host):
+// host key checking, timeouts, keepalive and the connection's extra options
+// (already checked by validTargets()).
+QStringList commonOptions(const Connection &connection)
 {
-    return {QStringLiteral("-o"),
-            QStringLiteral("UserKnownHostsFile=") + optionPath(paths::knownHostsFile()),
-            // Unknown hosts are confirmed explicitly: the askpass helper shows
-            // the key fingerprint (see confirmHostKey()).
-            QStringLiteral("-o"), QStringLiteral("StrictHostKeyChecking=ask"),
-            QStringLiteral("-o"), QStringLiteral("ConnectTimeout=20"),
-            // The askpass helper sends a stored secret only once per ssh
-            // process and asks the user for any further attempt (wrong
-            // password, mistyped code), so retries never replay a bad secret.
-            QStringLiteral("-o"), QStringLiteral("NumberOfPasswordPrompts=3"),
-            QStringLiteral("-o"), QStringLiteral("ServerAliveInterval=30"),
-            QStringLiteral("-o"), QStringLiteral("ServerAliveCountMax=3")};
+    QStringList options = {
+        QStringLiteral("-o"),
+        QStringLiteral("UserKnownHostsFile=") + optionPath(paths::knownHostsFile()),
+        // Unknown hosts are confirmed explicitly: the askpass helper shows
+        // the key fingerprint (see confirmHostKey()).
+        QStringLiteral("-o"), QStringLiteral("StrictHostKeyChecking=ask"),
+        QStringLiteral("-o"), QStringLiteral("ConnectTimeout=20"),
+        // The askpass helper sends a stored secret only once per ssh
+        // process and asks the user for any further attempt (wrong
+        // password, mistyped code), so retries never replay a bad secret.
+        QStringLiteral("-o"), QStringLiteral("NumberOfPasswordPrompts=3")};
+    if (connection.ssh.keepAliveSeconds > 0) {
+        options << QStringLiteral("-o")
+                << QStringLiteral("ServerAliveInterval=%1").arg(connection.ssh.keepAliveSeconds)
+                << QStringLiteral("-o") << QStringLiteral("ServerAliveCountMax=3");
+    }
+    QStringList extra;
+    QString ignored;
+    if (sshoptions::toArguments(connection.ssh.extra, &extra, &ignored))
+        options << extra;
+    return options;
 }
 
 QString hopCommand(const QString &ssh, const Connection &hop, const QString &nestedProxy)
 {
-    QStringList args = commonOptions();
+    QStringList args = commonOptions(hop);
     args << authOptions(hop);
     if (!nestedProxy.isEmpty())
         args << QStringLiteral("-o") << QStringLiteral("ProxyCommand=") + nestedProxy;
@@ -316,7 +329,41 @@ bool validTargets(const Connection &connection, const QVector<Connection> &jumpC
             return false;
         }
     }
+    // Extra options are checked again here, not only in the dialog: they may
+    // come from an imported archive.
+    QStringList ignored;
+    QString problem;
+    if (!sshoptions::toArguments(connection.ssh.extra, &ignored, &problem)) {
+        *error = QStringLiteral("%1: %2").arg(connection.displayName(), problem);
+        return false;
+    }
+    for (const Connection &hop : jumpChain) {
+        if (!sshoptions::toArguments(hop.ssh.extra, &ignored, &problem)) {
+            *error = QStringLiteral("%1: %2").arg(hop.displayName(), problem);
+            return false;
+        }
+    }
     return true;
+}
+
+enum class PlanMode { Session, Tunnels, Command, Sftp };
+
+// Compression, agent and X11 forwarding where they make sense: X11 only in a
+// terminal, the agent in a terminal or a remote command, compression always.
+QStringList featureOptions(const Connection &connection, PlanMode mode)
+{
+    QStringList options;
+    if (connection.ssh.compression)
+        options << QStringLiteral("-C");
+    if (connection.ssh.forwardAgent && (mode == PlanMode::Session || mode == PlanMode::Command))
+        options << QStringLiteral("-o") << QStringLiteral("ForwardAgent=yes");
+    if (mode == PlanMode::Session) {
+        if (connection.ssh.x11 == SshOptions::X11::Untrusted)
+            options << QStringLiteral("-X");
+        else if (connection.ssh.x11 == SshOptions::X11::Trusted)
+            options << QStringLiteral("-Y");
+    }
+    return options;
 }
 
 // Materializes embedded keys and the askpass document: terminal sessions and
@@ -497,8 +544,6 @@ SshPlan buildQuickSshPlan(const QString &user, const QString &host, quint16 port
     return plan;
 }
 
-enum class PlanMode { Session, Tunnels, Command };
-
 static SshPlan buildPlan(const Connection &connection, const QVector<Connection> &jumpChain,
                          const QString &runtimeDir, PlanMode mode)
 {
@@ -532,8 +577,9 @@ static SshPlan buildPlan(const Connection &connection, const QVector<Connection>
         return plan;
 
     plan.program = ssh;
-    plan.args = commonOptions();
+    plan.args = commonOptions(effective);
     plan.args << authOptions(effective);
+    plan.args << featureOptions(effective, mode);
     if (tunnelsOnly) {
         // No remote command and no terminal; exit (and get restarted) when a
         // forward cannot be set up instead of running half-broken.
@@ -566,6 +612,11 @@ static SshPlan buildPlan(const Connection &connection, const QVector<Connection>
     if (mode == PlanMode::Session)
         plan.environment << QStringLiteral("TERM=xterm-256color");
     plan.environment << askpassEnvironment(askpassFile);
+#ifdef _WIN32
+    // No DISPLAY on Windows: point ssh at the local X server (VcXsrv, X410...).
+    if (mode == PlanMode::Session && effective.ssh.x11 != SshOptions::X11::Off)
+        plan.environment << QStringLiteral("DISPLAY=") + sshoptions::x11Display();
+#endif
 
     plan.valid = true;
     return plan;
@@ -608,8 +659,9 @@ SftpPlan buildSftpPlan(const Connection &connection, const QVector<Connection> &
 
     // No tunnels here: the transfer only needs the SFTP subsystem.
     plan.program = ssh;
-    plan.args = commonOptions();
+    plan.args = commonOptions(effective);
     plan.args << authOptions(effective);
+    plan.args << featureOptions(effective, PlanMode::Sftp);
     if (!hops.isEmpty())
         plan.args << QStringLiteral("-o") << QStringLiteral("ProxyCommand=") + proxyOption(ssh, hops);
     plan.args << QStringLiteral("-p") << QString::number(effective.port);
@@ -621,3 +673,86 @@ SftpPlan buildSftpPlan(const Connection &connection, const QVector<Connection> &
     plan.valid = true;
     return plan;
 }
+
+namespace sshoptions {
+
+namespace {
+
+QString tr(const char *text)
+{
+    return QCoreApplication::translate("sshoptions", text);
+}
+
+} // namespace
+
+bool validate(const QString &option, QString *normalized, QString *error)
+{
+    static const QRegularExpression form(
+        QStringLiteral("^\\s*([A-Za-z][A-Za-z0-9]*)\\s*(?:=\\s*|\\s+)(\\S.*?)\\s*$"));
+    // Run a program or load a library on this computer.
+    static const QStringList dangerous = {
+        QStringLiteral("proxycommand"),       QStringLiteral("localcommand"),
+        QStringLiteral("permitlocalcommand"), QStringLiteral("knownhostscommand"),
+        QStringLiteral("pkcs11provider"),     QStringLiteral("securitykeyprovider"),
+        QStringLiteral("match"),              QStringLiteral("include"),
+    };
+    // Set by SSH Manager from the connection.
+    static const QStringList managed = {
+        QStringLiteral("host"),                  QStringLiteral("hostname"),
+        QStringLiteral("user"),                  QStringLiteral("port"),
+        QStringLiteral("proxyjump"),             QStringLiteral("stricthostkeychecking"),
+        QStringLiteral("userknownhostsfile"),    QStringLiteral("globalknownhostsfile"),
+        QStringLiteral("remotecommand"),
+    };
+
+    const QRegularExpressionMatch match = form.match(option);
+    const bool controlCharacters =
+        option.contains(QRegularExpression(QStringLiteral("[\\x00-\\x1f\\x7f]")));
+    if (!match.hasMatch() || controlCharacters) {
+        if (error)
+            *error = tr("Opzione non valida «%1»: scrivi Chiave=valore").arg(option.trimmed());
+        return false;
+    }
+    const QString key = match.captured(1);
+    const QString lower = key.toLower();
+    if (dangerous.contains(lower)) {
+        if (error)
+            *error = tr("Opzione «%1» non consentita: esegue programmi o carica librerie su "
+                        "questo computer")
+                         .arg(key);
+        return false;
+    }
+    if (managed.contains(lower)) {
+        if (error)
+            *error = tr("Opzione «%1» non consentita: è impostata da SSH Manager dai dati della "
+                        "connessione")
+                         .arg(key);
+        return false;
+    }
+    if (normalized)
+        *normalized = key + QLatin1Char('=') + match.captured(2);
+    return true;
+}
+
+bool toArguments(const QStringList &options, QStringList *arguments, QString *error)
+{
+    QStringList out;
+    for (const QString &option : options) {
+        if (option.trimmed().isEmpty())
+            continue;
+        QString normalized;
+        if (!validate(option, &normalized, error))
+            return false;
+        out << QStringLiteral("-o") << normalized;
+    }
+    *arguments = out;
+    return true;
+}
+
+QString x11Display()
+{
+    const QString stored = QSettings().value(QStringLiteral("ssh/x11Display")).toString().trimmed();
+    return stored.isEmpty() ? QStringLiteral("localhost:0.0") : stored;
+}
+
+} // namespace sshoptions

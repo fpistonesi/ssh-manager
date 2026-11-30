@@ -80,6 +80,7 @@ private:
     void importPutty();
     void openLocalShell(const QString &shellId); // empty: the default shell
     void rebuildLocalShellMenu();
+    void checkX11Server();
     // Selection dialog, merge and summary shared by every import source.
     void importConnections(const QString &title, const ConnectionStore &imported,
                            const QStringList &warnings);
