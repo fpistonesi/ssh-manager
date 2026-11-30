@@ -53,7 +53,8 @@ commands, snippets and host health checks.
   (port forwardings and SSH proxies included).
 
 **Sessions and terminal**
-- Tabbed or MDI view, with dockable panels whose layout is saved.
+- Tabbed or MDI view, with dockable panels whose layout is saved; full screen for the active
+  session (`F11`).
 - Local terminal with a choice of shell: Command Prompt, Windows PowerShell, PowerShell 7, each
   WSL distribution and Git Bash on Windows; the shells of `/etc/shells` on Linux.
 - Session end bar showing the reason, exit code and duration, with one-click **Reconnect**.

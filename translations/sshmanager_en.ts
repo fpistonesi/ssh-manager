@@ -4764,6 +4764,21 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <source>Non ora</source>
             <translation>Not now</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Schermo intero</source>
+            <translation>Full screen</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Solo la sessione attiva, a tutto schermo, senza ribbon né pannelli (F11 per uscire)</source>
+            <translation>Only the active session, on the whole screen, without ribbon or panels (F11 to leave)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Schermo intero: premi F11 per uscire</source>
+            <translation>Full screen: press F11 to leave</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>

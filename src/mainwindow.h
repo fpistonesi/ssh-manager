@@ -13,6 +13,8 @@
 #include <QSet>
 #include <QList>
 #include <QMainWindow>
+#include <QMdiSubWindow>
+#include <QPointer>
 
 class QAction;
 class QDockWidget;
@@ -72,6 +74,9 @@ private:
     void setAutoLockMinutes(int minutes);
     void cycleSession(int direction);
     void setTabbedView(bool tabbed);
+    // F11: the active session alone on the whole screen (no ribbon, docks,
+    // status bar or tabs); everything comes back as it was.
+    void setFullScreenSession(bool on);
     void arrangeSessions(SessionLayout layout);
     void customizeActiveTerminal();
     void showLogSettings();
@@ -313,6 +318,17 @@ private:
     QAction *cascadeAction_ = nullptr;
     QAction *tabbedViewAction_ = nullptr;
     QAction *maximizeSessionAction_ = nullptr;
+    QAction *fullScreenAction_ = nullptr;
+    bool fullScreen_ = false;
+    QByteArray fullScreenDocks_;              // dock layout before F11
+    Qt::WindowStates fullScreenWindowState_;  // maximized or not before F11
+    struct SubWindowState {
+        QPointer<QMdiSubWindow> window;
+        Qt::WindowFlags flags;
+        Qt::WindowStates states;
+    };
+    QList<SubWindowState> fullScreenWindows_; // MDI windows before F11 (frame, maximized...)
+    bool fullScreenStatusBar_ = true;
     QAction *restoreSessionAction_ = nullptr;
     QAction *previousSessionAction_ = nullptr;
     QAction *nextSessionAction_ = nullptr;

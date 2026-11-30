@@ -4764,6 +4764,21 @@ Le sessioni aperte verranno chiuse. Prima viene salvata una copia dell'archivio 
             <source>Non ora</source>
             <translation>Non ora</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Schermo intero</source>
+            <translation>Schermo intero</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Solo la sessione attiva, a tutto schermo, senza ribbon né pannelli (F11 per uscire)</source>
+            <translation>Solo la sessione attiva, a tutto schermo, senza ribbon né pannelli (F11 per uscire)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Schermo intero: premi F11 per uscire</source>
+            <translation>Schermo intero: premi F11 per uscire</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>

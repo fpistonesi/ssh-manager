@@ -396,6 +396,16 @@ funzione quotidiana di MobaXterm.
 
 **Sforzo:** M. Serve un contenitore intermedio fra `QMdiSubWindow` e `SessionView`.
 
+Stato: IN PARTE, in tre passi (schermo intero, stacca e riaggancia, terminale diviso). 1)
+Schermo intero, fatto: F11 o Visualizza › Finestra attiva. Nasconde ribbon, pannelli, barra di
+stato e schede e lascia la sessione attiva sull'intero schermo; nella vista a finestre la
+sottofinestra perde la barra del titolo e anche quella raggiunta con Ctrl+PgUp/PgDn occupa tutta
+l'area. All'uscita tornano pannelli, stato della finestra, posizione e stato di ogni sottofinestra.
+Si esce solo con F11 (Esc resta al terminale per vim, less...); un avviso lo ricorda all'ingresso.
+Esce da solo al blocco dell'archivio, alla chiusura dell'app (il layout salvato è quello normale)
+e quando si chiude l'ultima sessione. Verificata con un programma di prova la parte MDI
+(geometrie e stati ripristinati, cornice tolta e rimessa).
+
 ### 23. Desktop remoto e VNC attraverso un tunnel
 Tipi di connessione RDP e VNC che aprono un tunnel `-L` su una porta libera e avviano
 `mstsc` o il viewer configurato; il tunnel si chiude con il client.

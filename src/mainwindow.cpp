@@ -896,6 +896,14 @@ void MainWindow::createActions()
             sub->showNormal();
     });
 
+    fullScreenAction_ = new QAction(tr("Schermo intero"), this);
+    fullScreenAction_->setIconText(tr("Schermo intero"));
+    fullScreenAction_->setCheckable(true);
+    fullScreenAction_->setShortcut(QKeySequence(Qt::Key_F11));
+    fullScreenAction_->setToolTip(
+        tr("Solo la sessione attiva, a tutto schermo, senza ribbon né pannelli (F11 per uscire)"));
+    connect(fullScreenAction_, &QAction::toggled, this, &MainWindow::setFullScreenSession);
+
     previousSessionAction_ = new QAction(style()->standardIcon(QStyle::SP_ArrowBack),
                                          tr("Finestra precedente"), this);
     previousSessionAction_->setIconText(tr("Precedente"));
@@ -932,6 +940,7 @@ void MainWindow::createActions()
         {favoriteAction_, "star"},              {favoritesOnlyAction_, "star"},
         {closeSessionAction_, "close"},         {closeAllAction_, "close-all"},
         {maximizeSessionAction_, "maximize"},   {restoreSessionAction_, "restore"},
+        {fullScreenAction_, "fullscreen"},
         {previousSessionAction_, "previous"},   {nextSessionAction_, "next"},
         {externalToolsAction_, "tools"},        {importSshConfigAction_, "file-import"},
         {exportSshConfigAction_, "file-export"}, {generateKeyAction_, "key-add"},
@@ -964,7 +973,7 @@ void MainWindow::createActions()
         tileAction_,             tileVerticalAction_,
         tileHorizontalAction_,   gridAction_,           cascadeAction_,
         tabbedViewAction_,       maximizeSessionAction_,  restoreSessionAction_, previousSessionAction_,
-        nextSessionAction_,
+        nextSessionAction_,      fullScreenAction_,
     };
     for (QAction *action : globalActions)
         addAction(action);
@@ -1197,7 +1206,9 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
                       tabs),
             makeGroup(tr("Aspetto"), {themeButton_, languageButton_}, tabs),
             makeGroup(tr("Finestra attiva"),
-                      {makeStack({maximizeSessionAction_, restoreSessionAction_}, tabs)}, tabs),
+                      {makeButton(fullScreenAction_, tabs),
+                       makeStack({maximizeSessionAction_, restoreSessionAction_}, tabs)},
+                      tabs),
             makeGroup(tr("Pannelli"),
                       {makeStack({connectionsDock_->toggleViewAction(),
                                   sessionDock_->toggleViewAction(),
@@ -1274,6 +1285,101 @@ void MainWindow::arrangeSessions(SessionLayout layout)
         const int height = area.height() * (row + 1) / rows - y;
         sub->setGeometry(QRect(area.x() + x, area.y() + y, width, height));
     }
+}
+
+void MainWindow::setFullScreenSession(bool on)
+{
+    const auto syncAction = [this] {
+        const QSignalBlocker blocker(fullScreenAction_);
+        fullScreenAction_->setChecked(fullScreen_);
+    };
+    if (on == fullScreen_ || (on && (locked_ || !activeSession()))) {
+        syncAction();
+        return;
+    }
+    QTabBar *tabBar = mdi_->findChild<QTabBar *>();
+    fullScreen_ = on;
+    if (on) {
+        fullScreenDocks_ = saveState(kLayoutVersion);
+        fullScreenWindowState_ = windowState() & ~Qt::WindowFullScreen;
+        fullScreenStatusBar_ = statusBar()->isVisible();
+        for (QDockWidget *dock : findChildren<QDockWidget *>(Qt::FindDirectChildrenOnly))
+            dock->hide();
+        statusBar()->hide();
+        if (tabbedView_) {
+            if (tabBar)
+                tabBar->hide();
+        } else {
+            // Windows: the active one fills the area without its title bar,
+            // and so does the one Ctrl+PgUp/PgDown moves to.
+            QMdiSubWindow *active = mdi_->activeSubWindow();
+            fullScreenWindows_.clear();
+            for (QMdiSubWindow *sub : mdi_->subWindowList()) {
+                fullScreenWindows_.append({sub, sub->windowFlags(), sub->windowState()});
+                sub->setWindowFlags(sub->windowFlags() | Qt::FramelessWindowHint);
+                sub->show(); // setWindowFlags() hides it
+            }
+            mdi_->setOption(QMdiArea::DontMaximizeSubWindowOnActivation, false);
+            if (active) {
+                mdi_->setActiveSubWindow(active);
+                active->showMaximized();
+            }
+        }
+        showFullScreen();
+
+        // How to get out: the ribbon button is gone. Esc stays with the
+        // terminal (vim, less...).
+        auto *hint = new QLabel(tr("Schermo intero: premi F11 per uscire"), this);
+        hint->setObjectName(QStringLiteral("fullScreenHint"));
+        hint->setStyleSheet(QStringLiteral(
+            "QLabel { background: rgba(32, 32, 32, 215); color: white; padding: 8px 16px; "
+            "border-radius: 6px; }"));
+        hint->setAttribute(Qt::WA_TransparentForMouseEvents);
+        hint->adjustSize();
+        hint->hide();
+        QTimer::singleShot(150, hint, [this, hint] {
+            hint->move((width() - hint->width()) / 2, 24);
+            hint->show();
+            hint->raise();
+        });
+        QTimer::singleShot(2800, hint, &QObject::deleteLater);
+    } else {
+        if (!tabbedView_) {
+            mdi_->setOption(QMdiArea::DontMaximizeSubWindowOnActivation, true);
+            QMdiSubWindow *active = mdi_->activeSubWindow();
+            for (const SubWindowState &saved : std::as_const(fullScreenWindows_)) {
+                QMdiSubWindow *sub = saved.window;
+                if (!sub)
+                    continue;
+                sub->setWindowFlags(saved.flags);
+                if (saved.states & Qt::WindowMinimized)
+                    sub->showMinimized();
+                else if (saved.states & Qt::WindowMaximized)
+                    sub->showMaximized();
+                else
+                    sub->showNormal();
+            }
+            // Windows opened meanwhile keep their frame and are no longer
+            // maximized by activation.
+            if (active)
+                mdi_->setActiveSubWindow(active);
+        }
+        fullScreenWindows_.clear();
+        if (tabBar && tabbedView_)
+            tabBar->show();
+        statusBar()->setVisible(fullScreenStatusBar_);
+        if (fullScreenWindowState_ & Qt::WindowMaximized)
+            showMaximized();
+        else
+            showNormal();
+        restoreState(fullScreenDocks_, kLayoutVersion);
+        for (QLabel *hint : findChildren<QLabel *>(QStringLiteral("fullScreenHint")))
+            hint->deleteLater();
+    }
+    syncAction();
+    updateSessionAction();
+    if (SessionView *session = activeSession())
+        session->setFocus();
 }
 
 void MainWindow::setTabbedView(bool tabbed)
@@ -3603,6 +3709,8 @@ void MainWindow::lockVault()
 {
     if (locked_)
         return;
+    // The lock screen needs the ribbon (Unlock).
+    setFullScreenSession(false);
 
     // Save the command history still waiting for its delayed save.
     if (historySaveTimer_ && historySaveTimer_->isActive()) {
@@ -4634,8 +4742,10 @@ void MainWindow::updateSessionAction()
     saveOutputAction_->setEnabled(session != nullptr);
     closeSessionAction_->setEnabled(session != nullptr);
     // Window geometry commands make no sense when every session is a tab.
-    maximizeSessionAction_->setEnabled(session != nullptr && !tabbedView_);
-    restoreSessionAction_->setEnabled(session != nullptr && !tabbedView_);
+    maximizeSessionAction_->setEnabled(session != nullptr && !tabbedView_ && !fullScreen_);
+    restoreSessionAction_->setEnabled(session != nullptr && !tabbedView_ && !fullScreen_);
+    // Always possible to leave; entering needs a session.
+    fullScreenAction_->setEnabled(fullScreen_ || session != nullptr);
     nextSessionAction_->setEnabled(sessions_.size() > 1);
     previousSessionAction_->setEnabled(sessions_.size() > 1);
     const bool hasSessions = !locked_ && !sessions_.isEmpty();
@@ -5389,6 +5499,8 @@ void MainWindow::startSession(const Connection &connection, const SshPlan &plan)
     connect(session, &QObject::destroyed, this, [this, session] {
         sessions_.removeAll(session);
         rememberOpenSessions();
+        if (sessions_.isEmpty() && fullScreen_ && !sessionRecordFrozen_)
+            setFullScreenSession(false); // nothing left to show
         closeFilePanels(false);
         rebuildSessionList();
         updateStatus();
@@ -5712,6 +5824,7 @@ void MainWindow::closeEvent(QCloseEvent *event)
 {
     // With background tunnels running, closing the window keeps the app in
     // the tray; "Esci" (tray menu or Ctrl+Q) really quits.
+    setFullScreenSession(false); // the saved layout is the normal one
     saveLayout();
     if (!quitting_ && tray_ && tray_->isVisible() && keepInTray_ && !tunnelServices_.isEmpty()) {
         persist();
