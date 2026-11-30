@@ -3,6 +3,9 @@
 Idee ordinate per valore percepito: frequenza d'uso × dolore rimosso × rischio coperto,
 rapportati allo sforzo. Lo stato indica cosa è già stato iniziato.
 
+I punti 20–27 vengono dal confronto con MobaXterm: dettagli, motivazioni e piano di
+implementazione in [docs/confronto-mobaxterm.md](docs/confronto-mobaxterm.md).
+
 ## Priorità alta
 
 ### 1. Sessioni persistenti e riconnessione (tmux/screen)
@@ -100,6 +103,35 @@ rwx/ottale; drag & drop tra i pannelli e da Esplora file; modifica remota con il
 associato e invio a ogni salvataggio; segnalibri locali e remoti (questi nel vault).
 Resta: conferma di sovrascrittura dei file già esistenti.
 
+### 20. Importazione da MobaXterm e PuTTY
+Import delle sessioni SSH da `MobaXterm.ini`/`.mxtsessions` (cartelle, chiavi, jump host,
+X11) e dal registro di PuTTY (tunnel compresi), con il dialogo dell'import selettivo; avviso
+per le chiavi `.ppk` e per i tipi di sessione non ancora supportati.
+
+**Perché:** senza import chi viene da MobaXterm deve ricopiare decine di sessioni a mano; è
+la barriera d'ingresso più alta per gli utenti Windows.
+
+**Sforzo:** S/M.
+
+### 21. Opzioni SSH avanzate per connessione
+Compressione, agent forwarding, X11 forwarding (`-X`/`-Y`, `DISPLAY` verso un X server
+esterno su Windows), keepalive e opzioni `-o` libere con una lista di opzioni vietate
+(`ProxyCommand`, `LocalCommand`, `KnownHostsCommand`…).
+
+**Perché:** oggi le opzioni sono fisse; X11 e agent forwarding sono d'uso comune in
+MobaXterm e mancano del tutto.
+
+**Sforzo:** S. Formato del vault versione 4.
+
+### 22. Pannello file agganciato alla sessione
+Pannello "File" che mostra il lato remoto della sessione attiva e la segue; in seconda fase
+"segui la cartella del terminale" tramite OSC 7 (patch qtermwidget 0004).
+
+**Perché:** è il modo in cui chi usa MobaXterm lavora con i file: terminale e file insieme,
+senza aprire una finestra separata.
+
+**Sforzo:** M/L. Richiede di estrarre il pannello remoto da `filetransferdialog.cpp`.
+
 ## Priorità media
 
 ### 7. Tunnel completi e gestiti come servizi — IN CORSO
@@ -121,12 +153,30 @@ Icona nella tray con lo stato complessivo (verde/arancio/rosso), menu con i tunn
 tunnel attivi l'app resta nella tray (disattivabile), Esci la chiude davvero.
 Resta: avvio automatico dei servizi all'apertura dell'app.
 
-### 8. Registrazione e audit delle sessioni
+### 8. Registrazione e audit delle sessioni — PRIORITÀ ALZATA
 Log in formato asciicast (o testo con timestamp), cifrati nel vault o su file con policy per
 host; replay; redazione di pattern sensibili; esportazione.
 
 **Perché:** serve per diagnosi, passaggio di consegne e compliance; si sposa con l'architettura
-del vault.
+del vault. In MobaXterm il log automatico è tra le funzioni più usate.
+
+**Sforzo:** M. In due fasi: prima "Salva output" e log automatico in testo per connessione
+(S), poi asciicast, replay, cifratura e redazione.
+
+### 24. Profili di shell locale
+Terminale locale con `cmd`, PowerShell, `pwsh`, le distribuzioni WSL e Git Bash su Windows;
+le shell di `/etc/shells` su Linux; shell predefinita e voci nella palette.
+
+**Perché:** oggi il terminale locale è solo `cmd.exe`; MobaXterm offre WSL e PowerShell.
+
+**Sforzo:** S.
+
+### 25. Console seriale e Telnet
+Tipo di connessione SSH/Telnet/Seriale; l'eseguibile in modalità helper fa da ponte fra la
+PTY del terminale e la porta seriale (Qt SerialPort) o un client Telnet minimo (RFC 854,
+NAWS).
+
+**Perché:** i tecnici di rete usano MobaXterm anche per le console degli apparati.
 
 **Sforzo:** M.
 
@@ -208,11 +258,37 @@ deboli o disabilita il blocco.
 
 **Sforzo:** M.
 
-### 14. Finestre staccabili e multi-monitor
-Spostare una sessione in una finestra di primo livello, ricordare geometria e schermo, layout
-persistente.
+### 14. Terminale diviso, finestre staccabili e multi-monitor
+Più sessioni affiancate nella stessa scheda (orizzontale, verticale, 2×2); spostare una
+sessione in una finestra di primo livello, ricordare geometria e schermo, layout persistente;
+schermo intero.
 
-**Perché:** l'MDI è ottimo su un monitor, limitante su due.
+**Perché:** l'MDI è ottimo su un monitor, limitante su due; la divisione in riquadri è una
+funzione quotidiana di MobaXterm.
+
+**Sforzo:** M. Serve un contenitore intermedio fra `QMdiSubWindow` e `SessionView`.
+
+### 23. Desktop remoto e VNC attraverso un tunnel
+Tipi di connessione RDP e VNC che aprono un tunnel `-L` su una porta libera e avviano
+`mstsc` o il viewer configurato; il tunnel si chiude con il client.
+
+**Perché:** copre l'uso di MobaXterm per RDP/VNC dietro un bastion senza integrare FreeRDP.
+
+**Sforzo:** S/M.
+
+### 26. Barra di monitoraggio sotto la sessione
+Barra facoltativa con carico, CPU, RAM, disco e rete, alimentata da una sola connessione
+`ssh -T` aperta per tutta la sessione (Windows OpenSSH non ha ControlMaster).
+
+**Perché:** equivalente della barra di MobaXterm, riusa il parser dello stato dell'host.
+
+**Sforzo:** M.
+
+### 27. Evidenziazione di parole chiave nel terminale
+Regole espressione regolare → colore, con valori predefiniti per error/warning/ok; richiede
+una patch qtermwidget 0005 facoltativa.
+
+**Perché:** rende leggibili log e output lunghi; presente in MobaXterm.
 
 **Sforzo:** M.
 
@@ -309,11 +385,20 @@ condividere qualche host con un altro tecnico bisogna dargli tutto o ricopiare a
   chiaro.
 - **Supporto Mosh:** utile in nicchia, ma aggiunge un secondo canale di trasporto da gestire.
 - **Provider cloud/SSO dedicati:** meglio prima consolidare l'interoperabilità OpenSSH.
+- **Funzioni di MobaXterm fuori scopo:** X server integrato e XDMCP, RDP/VNC dentro la
+  finestra, server di rete (TFTP, HTTP, NFS…), port scanner e cattura pacchetti, ambiente
+  Cygwin, editor interno, registrazione di macro da tastiera (motivi in
+  [docs/confronto-mobaxterm.md](docs/confronto-mobaxterm.md)).
 
 ## Sequenza consigliata
 
-Completati: 3, 4, 5, 6, 9, 10, 11, 12, 17, 19. Prossimi passi:
+Completati: 3, 4, 5, 6, 9, 10, 11, 12, 17, 19. Prossimi passi, per milestone:
 
-1. 2FA/OTP (2), subito se ci sono host che lo richiedono.
-2. tmux/riconnessione (1): salto di qualità quotidiano.
-3. Backup automatici (18) e avvio automatico dei tunnel (resto del 7).
+1. **M1 — Migrazione:** import MobaXterm/PuTTY (20), profili di shell (24), snippet nella
+   palette (resto del 5), avvio automatico dei tunnel (resto del 7).
+2. **M2 — Compatibilità SSH:** opzioni avanzate e X11 (21), 2FA/OTP (2).
+3. **M3 — Lavoro quotidiano:** pannello file (22), log delle sessioni fase 1 (8); tmux (1) e
+   backup automatici (18) in parallelo o subito dopo.
+4. **M4 — Layout:** terminale diviso e finestre staccabili (14).
+5. **M5 — Protocolli:** seriale e Telnet (25), RDP/VNC via tunnel (23).
+6. **M6 — Rifiniture:** barra di monitoraggio (26), evidenziazione (27), log fase 2 (8).
