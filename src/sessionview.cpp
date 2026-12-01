@@ -320,13 +320,13 @@ void SessionView::refreshStatus()
 
     QString text = connection_.local ? tr("sessione locale") : connection_.target();
     if (tunnels > 0)
-        text += QStringLiteral(" · %1 tunnel").arg(tunnels);
+        text += QStringLiteral(" · ") + tr("%n tunnel", nullptr, tunnels);
     if (!connection_.tmuxSession.isEmpty())
         text += QStringLiteral(" · tmux %1").arg(connection_.tmuxSession);
     if (finished_)
-        text += QStringLiteral(" · sessione terminata");
+        text += QStringLiteral(" · ") + tr("sessione terminata");
     else if (started_)
-        text += QStringLiteral(" · attiva");
+        text += QStringLiteral(" · ") + tr("attiva");
     if (broadcastActive_ && included_)
         text += QStringLiteral(" · TX");
     if (log_)

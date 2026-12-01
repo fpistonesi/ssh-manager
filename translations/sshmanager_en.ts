@@ -5544,6 +5544,24 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <source>Monitoraggio non disponibile: %1</source>
             <translation>Monitoring not available: %1</translation>
         </message>
+        <message numerus="yes">
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>%n tunnel</source>
+            <translation>
+                <numerusform>%n tunnel</numerusform>
+                <numerusform>%n tunnels</numerusform>
+            </translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>sessione terminata</source>
+            <translation>session ended</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>attiva</source>
+            <translation>active</translation>
+        </message>
     </context>
     <context>
         <name>SftpSession</name>

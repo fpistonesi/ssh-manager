@@ -5544,6 +5544,24 @@ Le sessioni aperte verranno chiuse. Prima viene salvata una copia dell'archivio 
             <source>Monitoraggio non disponibile: %1</source>
             <translation>Monitoraggio non disponibile: %1</translation>
         </message>
+        <message numerus="yes">
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>%n tunnel</source>
+            <translation>
+                <numerusform>%n tunnel</numerusform>
+                <numerusform>%n tunnel</numerusform>
+            </translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>sessione terminata</source>
+            <translation>sessione terminata</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>attiva</source>
+            <translation>attiva</translation>
+        </message>
     </context>
     <context>
         <name>SftpSession</name>
