@@ -4994,6 +4994,21 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <source>Evidenziazione</source>
             <translation>Highlighting</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Controllo credenziali…</source>
+            <translation>Credential check…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Controllo credenziali</source>
+            <translation>Credential check</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Password riusate, deboli o vecchie; chiavi mancanti, obsolete, senza passphrase o condivise, con le impronte. Non mostra nessun segreto.</source>
+            <translation>Reused, weak or old passwords; missing, obsolete, unprotected or shared keys, with their fingerprints. No secret is shown.</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -6296,6 +6311,313 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <location filename="../src/highlight.cpp" line="0" />
             <source>L'espressione alla riga %1 non è valida: %2</source>
             <translation>The expression on row %1 is not valid: %2</translation>
+        </message>
+    </context>
+    <context>
+        <name>credaudit</name>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>formato OpenSSH non valido</source>
+            <translation>invalid OpenSSH format</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>chiave PuTTY (.ppk): OpenSSH non la usa, convertila con PuTTYgen</source>
+            <translation>PuTTY key (.ppk): OpenSSH does not use it, convert it with PuTTYgen</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>formato della chiave non riconosciuto</source>
+            <translation>key format not recognised</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Password salvata ma non usata: la connessione accede con una chiave o l'agent</source>
+            <translation>Password saved but not used: the connection logs in with a key or the agent</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Se non serve più, cancellala dalla connessione</source>
+            <translation>If it is no longer needed, delete it from the connection</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Password molto corta (meno di 8 caratteri)</source>
+            <translation>Very short password (fewer than 8 characters)</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Cambiala sul server con una lunga e casuale, o passa a una chiave</source>
+            <translation>Change it on the server to a long random one, or switch to a key</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Password debole (meno di 12 caratteri o pochi tipi di carattere)</source>
+            <translation>Weak password (fewer than 12 characters or few kinds of character)</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Usa almeno 12 caratteri con maiuscole, minuscole, cifre e simboli, o una chiave</source>
+            <translation>Use at least 12 characters with upper and lower case, digits and symbols, or a key</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Password non cambiata da %1 giorni</source>
+            <translation>Password not changed for %1 days</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Cambiala sul server e aggiornala qui</source>
+            <translation>Change it on the server and update it here</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Stessa password di: %1</source>
+            <translation>Same password as: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Una password scoperta apre tutti questi server: usane una diversa per ciascuno</source>
+            <translation>One leaked password opens all these servers: use a different one for each</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>nell'archivio: %1</source>
+            <translation>in the archive: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Il file della chiave non esiste: %1</source>
+            <translation>The key file does not exist: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Ripristina il file o scegli un'altra chiave nella connessione</source>
+            <translation>Restore the file or choose another key in the connection</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Il file della chiave non si può leggere: %1</source>
+            <translation>The key file cannot be read: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Controlla i permessi del file</source>
+            <translation>Check the file's permissions</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Accesso con chiave ma nessuna chiave indicata</source>
+            <translation>Key login but no key given</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Scegli il file della chiave o importala nella connessione</source>
+            <translation>Choose the key file or import the key into the connection</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Chiave non leggibile: %1</source>
+            <translation>Key not readable: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Controlla il file o rigenera la chiave</source>
+            <translation>Check the file or generate the key again</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Chiave DSA: algoritmo obsoleto, rifiutato da OpenSSH recente</source>
+            <translation>DSA key: obsolete algorithm, refused by recent OpenSSH</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Genera una chiave Ed25519 (Archivio › OpenSSH › Genera chiave)</source>
+            <translation>Generate an Ed25519 key (Vault › OpenSSH › Generate key)</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Chiave RSA a %1 bit: troppo corta</source>
+            <translation>%1-bit RSA key: too short</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Genera una chiave Ed25519, o RSA di almeno 3072 bit</source>
+            <translation>Generate an Ed25519 key, or RSA of at least 3072 bits</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Chiave RSA a %1 bit</source>
+            <translation>%1-bit RSA key</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Ancora accettata, ma per le chiavi nuove preferisci Ed25519</source>
+            <translation>Still accepted, but prefer Ed25519 for new keys</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Chiave su disco senza passphrase: chi copia il file può usarla</source>
+            <translation>Key on disk without a passphrase: whoever copies the file can use it</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Aggiungi una passphrase (ssh-keygen -p -f &lt;file&gt;) e salvala nella connessione</source>
+            <translation>Add a passphrase (ssh-keygen -p -f &lt;file&gt;) and save it in the connection</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Stessa chiave in %1 connessioni (%2)</source>
+            <translation>Same key in %1 connections (%2)</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Normale per server dello stesso gruppo; se la chiave viene compromessa vanno sostituite tutte</source>
+            <translation>Normal for servers of the same group; if the key is compromised, all of them must be replaced</translation>
+        </message>
+    </context>
+    <context>
+        <name>CredentialAuditDialog</name>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Controllo delle credenziali</source>
+            <translation>Credential check</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Gravità</source>
+            <translation>Severity</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Connessione</source>
+            <translation>Connection</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Problema</source>
+            <translation>Problem</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Cosa fare</source>
+            <translation>What to do</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Chiave</source>
+            <translation>Key</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Tipo</source>
+            <translation>Type</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Impronta</source>
+            <translation>Fingerprint</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Passphrase</source>
+            <translation>Passphrase</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Usata da</source>
+            <translation>Used by</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Modifica connessione</source>
+            <translation>Edit connection</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Controlla di nuovo</source>
+            <translation>Check again</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Grave</source>
+            <translation>Serious</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Da sistemare</source>
+            <translation>To fix</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Nota</source>
+            <translation>Note</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>sì</source>
+            <translation>yes</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>no</source>
+            <translation>no</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>?</source>
+            <translation>?</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>non leggibile</source>
+            <translation>not readable</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>non disponibile</source>
+            <translation>not available</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Come la stampa ssh-keygen -l: confrontala con quella del server</source>
+            <translation>As ssh-keygen -l prints it: compare it with the server's</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Problemi (%1)</source>
+            <translation>Problems (%1)</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Chiavi (%1)</source>
+            <translation>Keys (%1)</translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Nessun problema nelle %n connessioni.</source>
+            <translation>
+                <numerusform>No problems in the %n connection.</numerusform>
+                <numerusform>No problems in the %n connections.</numerusform>
+            </translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>%1 gravi, %2 da sistemare, %3 note su %4 connessioni.</source>
+            <translation>%1 serious, %2 to fix, %3 notes in %4 connections.</translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>L'età di %n password non è nota: viene registrata da ora in poi a ogni modifica.</source>
+            <translation>
+                <numerusform>The age of %n password is not known: it is recorded from now on at every change.</numerusform>
+                <numerusform>The age of %n passwords is not known: it is recorded from now on at every change.</numerusform>
+            </translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Nessuna password o chiave viene mostrata.</source>
+            <translation>No password or key is shown.</translation>
         </message>
     </context>
 </TS>

@@ -23,6 +23,9 @@ commands, snippets and host health checks.
 - Private keys can be imported into the vault, so they never sit unencrypted on disk.
 - Automatic, rotated backups of the encrypted vault (daily, and before imports and password
   changes), optionally to a synced folder, with a restore that checks the backup first.
+- Credential check (*Vault › Security*): weak, reused, old or unused passwords; missing,
+  obsolete (DSA, short RSA), passphrase-less or shared keys; every key with its type, size and
+  SHA256 fingerprint. Nothing secret is shown, nothing is asked.
 - Host key verification on first connection (SHA-256 fingerprint) and a known-hosts manager
   that shows the fingerprint, first-seen date and the connections that use each key.
 

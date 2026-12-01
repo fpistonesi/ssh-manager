@@ -5,6 +5,7 @@
 // Manager settings are never touched.
 
 #include "commandpalette.h"
+#include "credaudit.h"
 #include "detachedwindow.h"
 #include "splithost.h"
 #include "filetransferdialog.h"
@@ -18,6 +19,8 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QTabWidget>
+#include <QTreeWidget>
 #include <QMdiArea>
 #include <QVBoxLayout>
 #include <QMdiSubWindow>
@@ -58,6 +61,7 @@ private slots:
     void paletteUnavailableCommands();
     void monitorAgainstServer();
     void highlightInTerminal();
+    void credentialAuditDialog();
     void reconnectCountdown();
     void networkDropAgainstServer();
 
@@ -1075,6 +1079,66 @@ void SessionTest::highlightInTerminal()
         dialog.grab().save(QDir(snapshots).filePath(QStringLiteral("highlight-dialog.png")));
     }
 #endif
+}
+
+// The credential audit window: problems and keys tabs, edit request for a
+// connection, nothing secret in the visible text.
+void SessionTest::credentialAuditDialog()
+{
+    ConnectionStore store;
+    const auto add = [&](const QString &id, const QByteArray &password, const QString &folderName) {
+        Node node;
+        node.kind = Node::Kind::Host;
+        node.id = id;
+        node.name = id;
+        node.conn.id = id;
+        node.conn.name = id;
+        node.conn.host = id + ".example";
+        node.conn.password = password;
+        node.conn.passwordChanged = QDateTime::currentDateTimeUtc();
+        if (folderName.isEmpty()) {
+            store.root.children.append(node);
+            return;
+        }
+        Node folder;
+        folder.kind = Node::Kind::Folder;
+        folder.id = folderName;
+        folder.name = folderName;
+        folder.children.append(node);
+        store.root.children.append(folder);
+    };
+    add(QStringLiteral("web01"), "Shared-Secret-2024!", QStringLiteral("Produzione"));
+    add(QStringLiteral("web02"), "Shared-Secret-2024!", QString());
+    add(QStringLiteral("legacy"), "1234", QString());
+
+    CredentialAuditDialog dialog(store);
+    dialog.resize(1000, 420);
+    dialog.show();
+    auto *tabs = dialog.findChild<QTabWidget *>();
+    QVERIFY(tabs);
+    QCOMPARE(tabs->tabText(0), QStringLiteral("Problemi (3)"));
+    QCOMPARE(tabs->tabText(1), QStringLiteral("Chiavi (0)"));
+    auto *problems = qobject_cast<QTreeWidget *>(tabs->widget(0));
+    QVERIFY(problems);
+    QCOMPARE(problems->topLevelItemCount(), 3);
+    QCOMPARE(problems->topLevelItem(0)->text(1), QStringLiteral("legacy")); // the grave one first
+    QCOMPARE(problems->topLevelItem(1)->text(1) + problems->topLevelItem(2)->text(1),
+             QStringLiteral("Produzione / web01web02"));
+    for (int row = 0; row < problems->topLevelItemCount(); ++row) {
+        for (int column = 0; column < 4; ++column) {
+            const QString text = problems->topLevelItem(row)->text(column);
+            QVERIFY(!text.contains(QLatin1String("Shared-Secret")) && !text.contains(QLatin1String("1234")));
+        }
+    }
+    QSignalSpy edit(&dialog, &CredentialAuditDialog::editRequested);
+    problems->setCurrentItem(problems->topLevelItem(0));
+    emit problems->itemDoubleClicked(problems->topLevelItem(0), 0);
+    QCOMPARE(edit.count(), 1);
+    QCOMPARE(edit.first().first().toString(), QStringLiteral("legacy"));
+    if (const QString snapshots = qEnvironmentVariable("SSHM_SNAPSHOT_DIR"); !snapshots.isEmpty()) {
+        QTest::qWait(200);
+        dialog.grab().save(QDir(snapshots).filePath(QStringLiteral("audit.png")));
+    }
 }
 
 // Commands that cannot run now stay in the palette: greyed, after the

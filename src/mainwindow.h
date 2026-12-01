@@ -312,6 +312,7 @@ private:
     QAction *autoReconnectAction_ = nullptr;
     QAction *offerRestoreAction_ = nullptr;
     QAction *monitorAction_ = nullptr;
+    QAction *credentialAuditAction_ = nullptr;
     QAction *highlightAction_ = nullptr;
     QAction *highlightRulesAction_ = nullptr;
     QList<QPair<QRegularExpression, QColor>> highlightCompiled_; // empty: off

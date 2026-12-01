@@ -4,6 +4,7 @@
 // OpenSSH does; its path comes from SSHMANAGER_EXE (set by CMake).
 
 #include "askpass.h"
+#include "credaudit.h"
 #include "foreignimport.h"
 #include "highlight.h"
 #include "localshells.h"
@@ -22,6 +23,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -59,6 +61,7 @@ private slots:
     void sessionRestoreRecord();
     void monitorSamples();
     void highlightRules();
+    void credentialKeys();
 
 private:
     QTemporaryDir settingsDir_;
@@ -988,6 +991,177 @@ void CoreTest::highlightRules()
     QVERIFY(!highlight::patternError(QStringLiteral("x*")).isEmpty()); // matches empty text
     QVERIFY(!highlight::patternError(QString()).isEmpty());
     QVERIFY(highlight::compile({{QStringLiteral("(bad"), QColor(Qt::red)}}).isEmpty());
+}
+
+// Keys made by the real ssh-keygen: type, size, protection and the same
+// fingerprint ssh-keygen -l prints, read without asking anything.
+void CoreTest::credentialKeys()
+{
+    QString keygen = QStandardPaths::findExecutable(QStringLiteral("ssh-keygen"));
+#ifdef _WIN32
+    if (keygen.isEmpty())
+        keygen = QStandardPaths::findExecutable(QStringLiteral("ssh-keygen"),
+                                                {qEnvironmentVariable("SystemRoot") + "\\System32\\OpenSSH"});
+#endif
+    if (keygen.isEmpty())
+        QSKIP("ssh-keygen not found");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto make = [&](const QString &name, const QStringList &args) {
+        QProcess process;
+        process.start(keygen, QStringList{"-q", "-f", dir.filePath(name), "-C", "test"} + args);
+        process.waitForFinished(60000);
+        return process.exitCode() == 0 && QFileInfo::exists(dir.filePath(name));
+    };
+    const auto read = [&](const QString &name) {
+        QFile file(dir.filePath(name));
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto keygenFingerprint = [&](const QString &name) {
+        QProcess process;
+        process.start(keygen, {"-l", "-E", "sha256", "-f", dir.filePath(name + ".pub")});
+        process.waitForFinished(30000);
+        return QString::fromUtf8(process.readAllStandardOutput()).split(' ').value(1);
+    };
+
+    QVERIFY(make("ed", {"-t", "ed25519", "-N", ""}));
+    credaudit::KeyInfo info = credaudit::inspectKey(read("ed"));
+    QVERIFY2(info.readable, qPrintable(info.error));
+    QCOMPARE(info.type, QStringLiteral("Ed25519"));
+    QCOMPARE(info.protection, credaudit::KeyInfo::Protection::None);
+    QCOMPARE(info.fingerprint, keygenFingerprint("ed"));
+    QCOMPARE(credaudit::publicKeyFingerprint(read("ed.pub")), info.fingerprint);
+
+    // With a passphrase: still type and fingerprint, nothing asked.
+    QVERIFY(make("edpass", {"-t", "ed25519", "-N", "a passphrase"}));
+    info = credaudit::inspectKey(read("edpass"));
+    QVERIFY(info.readable);
+    QCOMPARE(info.protection, credaudit::KeyInfo::Protection::Passphrase);
+    QCOMPARE(info.fingerprint, keygenFingerprint("edpass"));
+
+    QVERIFY(make("rsa1024", {"-t", "rsa", "-b", "1024", "-N", ""}));
+    info = credaudit::inspectKey(read("rsa1024"));
+    QCOMPARE(info.type, QStringLiteral("RSA"));
+    QCOMPARE(info.bits, 1024);
+    QCOMPARE(info.fingerprint, keygenFingerprint("rsa1024"));
+
+    // Old PEM format: size from OpenSSL, fingerprint from the .pub file.
+    QVERIFY(make("rsapem", {"-t", "rsa", "-b", "3072", "-m", "PEM", "-N", ""}));
+    QVERIFY(read("rsapem").contains("BEGIN RSA PRIVATE KEY"));
+    info = credaudit::inspectKey(read("rsapem"), read("rsapem.pub"));
+    QCOMPARE(info.type, QStringLiteral("RSA"));
+    QCOMPARE(info.bits, 3072);
+    QCOMPARE(info.protection, credaudit::KeyInfo::Protection::None);
+    QCOMPARE(info.fingerprint, keygenFingerprint("rsapem"));
+    QVERIFY(make("rsapempass", {"-t", "rsa", "-b", "2048", "-m", "PEM", "-N", "secret phrase"}));
+    info = credaudit::inspectKey(read("rsapempass"));
+    QCOMPARE(info.protection, credaudit::KeyInfo::Protection::Passphrase);
+    QVERIFY(info.fingerprint.isEmpty()); // no .pub given, encrypted: unknown, not guessed
+
+    if (make("dsa", {"-t", "dsa", "-N", ""})) { // recent OpenSSH no longer makes them
+        info = credaudit::inspectKey(read("dsa"));
+        QCOMPARE(info.type, QStringLiteral("DSA"));
+    }
+
+    QVERIFY(!credaudit::inspectKey("PuTTY-User-Key-File-3: ssh-ed25519\n").readable);
+    QVERIFY(!credaudit::inspectKey("garbage").readable);
+    QVERIFY(!credaudit::inspectKey("-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----\n").readable);
+
+    // --- The audit of an archive with one of each problem -------------------
+    const auto connection = [](const QString &id, const QByteArray &password) {
+        Connection c;
+        c.id = id;
+        c.name = id;
+        c.host = id + ".example";
+        c.user = "root";
+        c.auth = AuthType::Password;
+        c.password = password;
+        c.passwordChanged = QDateTime::currentDateTimeUtc();
+        return c;
+    };
+    QList<Connection> list;
+    list << connection("short", "abc");
+    list << connection("twinA", "Tr0ub4dor&3xyz!") << connection("twinB", "Tr0ub4dor&3xyz!");
+    Connection old = connection("old", "Unique-Pass-2024!");
+    old.passwordChanged = QDateTime::currentDateTimeUtc().addDays(-500);
+    list << old;
+    list << connection("undated", "Another-Pass-99!");
+    list.last().passwordChanged = QDateTime();
+    Connection missing = connection("missingkey", QByteArray());
+    missing.auth = AuthType::KeyFile;
+    missing.keyPath = dir.filePath("does-not-exist");
+    list << missing;
+    Connection bare = missing;
+    bare.id = bare.name = "barekey";
+    bare.keyPath = dir.filePath("ed");
+    list << bare;
+    Connection bare2 = bare;
+    bare2.id = bare2.name = "barekey2";
+    list << bare2;
+    Connection weakKey = missing;
+    weakKey.id = weakKey.name = "weakkey";
+    weakKey.keyPath.clear();
+    weakKey.privateKey = read("rsa1024");
+    weakKey.keyName = "rsa1024";
+    list << weakKey;
+    Connection agent = connection("agent", "Leftover-Pass-1!");
+    agent.auth = AuthType::Agent;
+    list << agent;
+    Connection fine = missing;
+    fine.id = fine.name = "fine";
+    fine.keyPath = dir.filePath("edpass");
+    list << fine;
+
+    ConnectionStore store;
+    for (const Connection &c : std::as_const(list)) {
+        Node node;
+        node.kind = Node::Kind::Host;
+        node.id = c.id;
+        node.name = c.name;
+        node.conn = c;
+        store.root.children.append(node);
+    }
+    const credaudit::Report report = credaudit::audit(store);
+    QCOMPARE(report.connections, list.size());
+    QCOMPARE(report.passwordsWithoutDate, 1);
+    const auto has = [&](const QString &id, credaudit::Severity severity, const QString &words) {
+        for (const credaudit::Finding &f : report.findings) {
+            if (f.connectionId == id && f.severity == severity && f.problem.contains(words))
+                return true;
+        }
+        return false;
+    };
+    QVERIFY(has("short", credaudit::Severity::Danger, "corta"));
+    QVERIFY(has("twinA", credaudit::Severity::Warning, "twinB"));
+    QVERIFY(has("twinB", credaudit::Severity::Warning, "twinA"));
+    QVERIFY(has("old", credaudit::Severity::Warning, "giorni"));
+    QVERIFY(has("missingkey", credaudit::Severity::Danger, "non esiste"));
+    QVERIFY(has("barekey", credaudit::Severity::Warning, "senza passphrase"));
+    QVERIFY(!has("barekey2", credaudit::Severity::Warning, "senza passphrase")); // said once per key
+    QVERIFY(has("weakkey", credaudit::Severity::Danger, "1024"));
+    QVERIFY(has("agent", credaudit::Severity::Info, "non usata"));
+    for (const credaudit::Finding &f : report.findings)
+        QVERIFY2(f.connectionId != "fine" && f.connectionId != "undated", qPrintable(f.problem));
+    // Shared key: listed once, with both connections, and noted.
+    int edEntries = 0;
+    for (const credaudit::KeyEntry &key : report.keys) {
+        if (key.info.fingerprint == keygenFingerprint("ed")) {
+            ++edEntries;
+            QCOMPARE(key.connectionIds, (QStringList{"barekey", "barekey2"}));
+        }
+    }
+    QCOMPARE(edEntries, 1);
+    QVERIFY(std::any_of(report.findings.cbegin(), report.findings.cend(), [](const credaudit::Finding &f) {
+        return f.connectionId.isEmpty() && f.problem.contains("2 connessioni");
+    }));
+    // Most severe first, and no secret anywhere in the report.
+    QCOMPARE(report.findings.first().severity, credaudit::Severity::Danger);
+    for (const credaudit::Finding &f : report.findings) {
+        for (const char *secret : {"abc", "Tr0ub4dor", "Unique-Pass", "Leftover-Pass"}) {
+            QVERIFY(!f.problem.contains(QLatin1String(secret)) || QLatin1String(secret) == QLatin1String("abc"));
+            QVERIFY(!f.advice.contains(QLatin1String(secret)));
+        }
+    }
 }
 
 void CoreTest::sessionRestoreRecord()

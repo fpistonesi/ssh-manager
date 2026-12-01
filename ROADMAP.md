@@ -538,7 +538,7 @@ lampeggio nella barra delle applicazioni al campanello; tema Sistema/Chiaro/Scur
 (Visualizza > Aspetto) applicato dal vivo, e schema terminale "Automatico" (predefinito per le
 nuove connessioni) che segue il tema.
 
-### 18. Backup versionato, sincronizzazione e igiene del vault — IN PARTE
+### 18. Backup versionato, sincronizzazione e igiene del vault — FATTO
 Backup cifrati automatici con rotazione, sincronizzazione opzionale via cartella/cloud
 dell'utente, merge in importazione; audit di password/chiavi vecchie o duplicate, fingerprint
 delle chiavi.
@@ -557,7 +557,21 @@ e ripristino…": impostazioni, elenco, "Backup ora" e ripristino, che verifica 
 backup e il contenuto prima di toccare qualcosa, salva una copia dell'archivio attuale e lo
 riapre. Il merge in importazione c'era già (punto 19). Test con un vault reale: backup solo
 quando dovuti e cambiati, rotazione, ordine anche nello stesso secondo, ripristino apribile con
-la sua password. Resta l'audit di password e chiavi vecchie o duplicate.
+la sua password. Audit delle credenziali, fatto: Archivio › Sicurezza › "Controllo
+credenziali…" (anche nella palette) elenca, dal più grave, password molto corte o deboli, riusate
+su più connessioni, non cambiate da più di un anno o salvate ma non usate (accesso con chiave o
+agent); file chiave mancanti o illeggibili, accesso a chiave senza chiave, chiavi DSA o RSA corte,
+chiavi su disco senza passphrase, stessa chiave in più connessioni. La scheda "Chiavi" mostra tipo,
+lunghezza, impronta SHA256 (come `ssh-keygen -l`), passphrase sì/no e connessioni che la usano;
+doppio clic su un problema apre la connessione. Nessun segreto viene mostrato. Le chiavi si leggono
+nell'app (`credaudit.cpp`): il formato OpenSSH tiene la chiave pubblica in chiaro anche con la
+passphrase, il formato PEM dà tipo e protezione dall'intestazione, lunghezza con OpenSSL e impronta
+dal `.pub`; niente viene chiesto e nessun programma avviato. La data della password
+(`passwordChanged` nel vault) si registra da ora a ogni modifica; quelle senza data sono contate a
+parte. Test: chiavi generate con il vero `ssh-keygen` (Ed25519 con e senza passphrase, RSA 1024,
+RSA PEM con e senza passphrase) con impronte identiche a `ssh-keygen -l`; un archivio con ogni tipo
+di problema; nessun segreto nel rapporto. Corretto insieme: modificando una connessione si perdevano
+i segnalibri remoti.
 
 ### 28. Registrazione avanzata delle sessioni
 Log cifrati con la chiave del vault e consultabili ad archivio sbloccato; formato asciicast con
@@ -615,13 +629,13 @@ condividere qualche host con un altro tecnico bisogna dargli tutto o ricopiare a
 
 ## Sequenza consigliata
 
-Completati: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 17, 19, 21, 22, 24, 26, 27; PuTTY del 20. Prossimi
+Completati: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 17, 18, 19, 21, 22, 24, 26, 27; PuTTY del 20. Prossimi
 passi, per milestone:
 
 1. **M1 — Migrazione:** fatta, tranne l'import da MobaXterm (20), in attesa di un file di
    esempio.
 2. **M2 — Compatibilità SSH:** fatta.
-3. **Backup automatici del vault (18):** fatti; resta l'audit delle credenziali.
+3. **Backup automatici e audit delle credenziali (18):** fatti.
 4. **M3 — Lavoro quotidiano:** fatta: pannello file che segue la cartella del terminale (22)
    e sessioni persistenti (1: tmux, riconnessione automatica, riapertura all'avvio).
 4. **M4 — Layout:** fatta: schermo intero, finestre staccabili e terminale diviso (14).

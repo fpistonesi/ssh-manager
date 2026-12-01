@@ -89,6 +89,8 @@ add_executable(sshmanager
   src/monitor.h
   src/highlight.cpp
   src/highlight.h
+  src/credaudit.cpp
+  src/credaudit.h
   src/apptheme.cpp
   src/apptheme.h
 )
@@ -191,6 +193,7 @@ if(SSHMANAGER_BUILD_TESTS)
     src/sessionrestore.cpp
     src/monitor.cpp
     src/highlight.cpp
+    src/credaudit.cpp
     src/model.cpp
     src/crypto.cpp
     src/paths.cpp
@@ -214,6 +217,7 @@ if(SSHMANAGER_BUILD_TESTS)
     src/sessionview.cpp
     src/monitor.cpp
     src/highlight.cpp
+    src/credaudit.cpp
     src/sessionend.cpp
     src/sessionlog.cpp
     src/snippets.cpp

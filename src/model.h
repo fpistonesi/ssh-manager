@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QDateTime>
 #include <QHash>
 #include <QJsonObject>
 #include <QString>
@@ -74,6 +75,9 @@ struct Connection {
     AuthType auth = AuthType::Password;
 
     QByteArray password;    // wipeable, encrypted inside the vault
+    // When the stored password was last set (credential audit); invalid
+    // for passwords saved before this was recorded.
+    QDateTime passwordChanged;
     QByteArray passphrase;  // wipeable, encrypted inside the vault
     QByteArray privateKey;  // imported key material, encrypted inside the vault
     QString keyName;        // original file name, for display

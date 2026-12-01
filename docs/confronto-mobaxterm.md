@@ -16,7 +16,7 @@ Legenda: ✅ presente · 🟡 parziale · ❌ assente.
 | Area | MobaXterm | SSHManager | Valutazione |
 |---|---|---|---|
 | Sessioni SSH | ✅ | ✅ OpenSSH di sistema, jump host ricorsivi | Pari; i jump host di SSHManager sono più flessibili |
-| Archivio credenziali | ✅ master password | ✅ vault AES-256-GCM, chiavi private nel vault, blocco automatico | SSHManager è avanti |
+| Archivio credenziali | ✅ master password | ✅ vault AES-256-GCM, chiavi private nel vault, blocco automatico, backup, controllo di password e chiavi | SSHManager è avanti |
 | Importazione sessioni | ✅ da PuTTY | 🟡 `~/.ssh/config` e PuTTY (registro o `.reg`) | **In corso (20)**: manca MobaXterm |
 | Opzioni SSH per sessione | ✅ compressione, X11, agent forwarding, keepalive | ✅ le stesse più opzioni `-o` libere controllate | Fatto (21) |
 | X11 forwarding | ✅ con X server integrato | ✅ verso un X server esterno (VcXsrv, X410) | Fatto (21); X server integrato no |
@@ -259,7 +259,7 @@ Regole che valgono per ogni punto, già seguite nel progetto:
 
 Le milestone M1–M3 coprono le cinque lacune che pesano di più. I punti 1 (sessioni
 persistenti: tmux, riconnessione automatica e riapertura all'avvio) e 18 (backup) sono stati
-inseriti fra M2 e M3 e sono fatti (del 18 resta l'audit delle credenziali).
+inseriti fra M2 e M3 e sono fatti, compreso l'audit delle credenziali del 18.
 
 ### Ordine dei lavori dentro M1
 

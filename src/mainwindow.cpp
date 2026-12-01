@@ -2,6 +2,7 @@
 
 #include "commandpalette.h"
 #include "connectiondialog.h"
+#include "credaudit.h"
 #include "crypto.h"
 #include "detachedwindow.h"
 #include "splithost.h"
@@ -965,6 +966,22 @@ void MainWindow::createActions()
     newSnippetAction_->setToolTip(tr("Salva un comando da riusare, con variabili"));
     connect(newSnippetAction_, &QAction::triggered, this, [this] { newSnippet(Snippet()); });
 
+    credentialAuditAction_ = new QAction(tr("Controllo credenziali…"), this);
+    credentialAuditAction_->setIconText(tr("Controllo credenziali"));
+    credentialAuditAction_->setToolTip(
+        tr("Password riusate, deboli o vecchie; chiavi mancanti, obsolete, senza passphrase o "
+           "condivise, con le impronte. Non mostra nessun segreto."));
+    connect(credentialAuditAction_, &QAction::triggered, this, [this] {
+        if (locked_)
+            return;
+        CredentialAuditDialog dialog(store_, this);
+        connect(&dialog, &CredentialAuditDialog::editRequested, this, [this, &dialog](const QString &id) {
+            editConnection(id);
+            dialog.refresh();
+        });
+        dialog.exec();
+    });
+
     knownHostsAction_ = new QAction(tr("Chiavi host…"), this);
     knownHostsAction_->setIconText(tr("Chiavi host"));
     knownHostsAction_->setToolTip(
@@ -1047,7 +1064,7 @@ void MainWindow::createActions()
         {importPuttyAction_, "file-import"},    {backupsAction_, "backup"},
         {autoReconnectAction_, "refresh"},      {offerRestoreAction_, "history"},
         {monitorAction_, "health"},             {highlightAction_, "filter"},
-        {highlightRulesAction_, "edit"},
+        {highlightRulesAction_, "edit"},        {credentialAuditAction_, "password"},
         {saveOutputAction_, "save"},            {logSettingsAction_, "folder-log"},
     };
     for (const auto &entry : actionIcons) {
@@ -1339,7 +1356,7 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
                       tabs),
             makeGroup(tr("Altri client"), {makeStack({importPuttyAction_}, tabs)}, tabs),
             makeGroup(tr("Sicurezza"),
-                      {makeButton(lockAction_, tabs),
+                      {makeButton(lockAction_, tabs), makeButton(credentialAuditAction_, tabs),
                        makeStackOf({makeSmallButton(unlockAction_, tabs),
                                     makeSmallButton(changePasswordAction_, tabs),
                                     makeAutoLockButton(tabs),
@@ -3897,6 +3914,7 @@ void MainWindow::applyLockedState()
     unlockAction_->setEnabled(locked_);
     lockAction_->setEnabled(unlocked);
     changePasswordAction_->setEnabled(unlocked);
+    credentialAuditAction_->setEnabled(unlocked);
     updateSessionAction();
     updateNodeActions();
 }
@@ -5465,7 +5483,8 @@ QList<QPair<QAction *, QString>> MainWindow::allCommands() const
         importAction_,           backupAction_,           backupsAction_,
         importSshConfigAction_,  exportSshConfigAction_,  generateKeyAction_,
         copyKeyAction_,          importPuttyAction_,      lockAction_,
-        changePasswordAction_,   knownHostsAction_,       aboutAction_,
+        changePasswordAction_,   knownHostsAction_,       credentialAuditAction_,
+        aboutAction_,
         quitAction_,
     };
     for (QAction *action : plain)
@@ -6176,6 +6195,8 @@ void MainWindow::newConnection(const QString &folderId)
 
     Connection connection = dialog.connection();
     connection.id = ConnectionStore::newId();
+    if (!connection.password.isEmpty())
+        connection.passwordChanged = QDateTime::currentDateTimeUtc();
 
     Node node;
     node.kind = Node::Kind::Host;
@@ -6272,6 +6293,15 @@ void MainWindow::editConnection(const QString &id)
 
     Connection updated = dialog.connection();
     updated.id = id;
+    // What the dialog does not edit stays as it was (the remote bookmarks
+    // were lost here before).
+    updated.remoteBookmarks = existing->remoteBookmarks;
+    // The password's age, for the credential audit.
+    if (updated.password != existing->password)
+        updated.passwordChanged = updated.password.isEmpty() ? QDateTime()
+                                                             : QDateTime::currentDateTimeUtc();
+    else
+        updated.passwordChanged = existing->passwordChanged;
 
     Node node;
     node.kind = Node::Kind::Host;
