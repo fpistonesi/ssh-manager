@@ -6,6 +6,7 @@
 #include "askpass.h"
 #include "foreignimport.h"
 #include "localshells.h"
+#include "monitor.h"
 #include "sessionend.h"
 #include "sessionlog.h"
 #include "sessionrestore.h"
@@ -55,6 +56,7 @@ private slots:
     void sessionEndNetwork_data();
     void sessionEndNetwork();
     void sessionRestoreRecord();
+    void monitorSamples();
 
 private:
     QTemporaryDir settingsDir_;
@@ -877,6 +879,69 @@ void CoreTest::sessionEndNetwork()
     QFETCH(QString, output);
     QFETCH(bool, network);
     QCOMPARE(sessionend::describe(true, exitCode, crashed, output, local).network, network);
+}
+
+void CoreTest::monitorSamples()
+{
+    QVERIFY(monitor::script(7).contains("sleep 7"));
+    QVERIFY(monitor::script(7).contains("@@sample"));
+
+    // What the loop prints on a Linux server (one block).
+    const QByteArray first =
+        "cpus 4\n"
+        "cpu  1000 0 500 8000 500 0 0 0 0 0\n"
+        "load 0.42 0.30 0.20 1/123 4567\n"
+        "MemTotal:        8000000 kB\n"
+        "MemAvailable:    6000000 kB\n"
+        "disk /dev/sda1 100000000 63000000 37000000 63% /\n"
+        "net 1000000 200000\n"
+        "users 2\n";
+    const monitor::Sample a = monitor::parse(first);
+    QCOMPARE(a.cpus, 4);
+    QCOMPARE(a.cpuTotal, qint64(10000));
+    QCOMPARE(a.cpuIdle, qint64(8500));
+    QCOMPARE(a.load1, 0.42);
+    QCOMPARE(a.memTotalKb, qint64(8000000));
+    QCOMPARE(a.diskPercent, 63);
+    QCOMPARE(a.rxBytes, qint64(1000000));
+    QCOMPARE(a.users, 2);
+
+    // The first sample has no CPU or network rate.
+    const monitor::Stats only = monitor::compute(monitor::Sample(), a, 0);
+    QCOMPARE(only.cpuPercent, -1.0);
+    QCOMPARE(only.rxPerSecond, -1.0);
+    QCOMPARE(only.memPercent(), 25);
+
+    // 5 s later: 1000 jiffies, 250 idle -> 75% busy; 512 KB/s down.
+    monitor::Sample b = a;
+    b.cpuTotal += 1000;
+    b.cpuIdle += 250;
+    b.rxBytes += 5 * 512 * 1024;
+    b.txBytes += 5 * 1024;
+    const monitor::Stats stats = monitor::compute(a, b, 5000);
+    QCOMPARE(qRound(stats.cpuPercent), 75);
+    QCOMPARE(qRound(stats.rxPerSecond), 512 * 1024);
+    QCOMPARE(monitor::formatRate(stats.rxPerSecond), QLocale().toString(512.0, 'f', 0) + " KB/s");
+    QCOMPARE(monitor::formatRate(stats.txPerSecond), QLocale().toString(1.0, 'f', 0) + " KB/s");
+
+    const monitor::Colors colors{QColor(Qt::yellow), QColor(Qt::red)};
+    const QString html = monitor::formatHtml(stats, colors);
+    QVERIFY2(html.contains("CPU 75%"), qPrintable(html));
+    QVERIFY2(html.contains(QColor(Qt::yellow).name()), qPrintable(html)); // 75% is a warning
+    QVERIFY(html.contains("Utenti 2"));
+    QVERIFY(html.contains("Disco / 63%"));
+
+    // Counters that went down (reboot): no rate rather than a nonsense one.
+    monitor::Sample rebooted = b;
+    rebooted.rxBytes = 10;
+    QCOMPARE(monitor::compute(b, rebooted, 5000).rxPerSecond, -1.0);
+
+    // A minimal system (busybox, no /proc/stat): only what is there.
+    const monitor::Sample bare = monitor::parse("cpus 1\nload \nusers 0\n");
+    QCOMPARE(bare.cpuTotal, qint64(-1));
+    QCOMPARE(bare.load1, -1.0);
+    QCOMPARE(monitor::formatHtml(monitor::compute(monitor::Sample(), bare, 0), colors),
+             QStringLiteral("Utenti 0"));
 }
 
 void CoreTest::sessionRestoreRecord()

@@ -447,13 +447,28 @@ Tipi di connessione RDP e VNC che aprono un tunnel `-L` su una porta libera e av
 
 **Sforzo:** S/M.
 
-### 26. Barra di monitoraggio sotto la sessione
+### 26. Barra di monitoraggio sotto la sessione — FATTO
 Barra facoltativa con carico, CPU, RAM, disco e rete, alimentata da una sola connessione
 `ssh -T` aperta per tutta la sessione (Windows OpenSSH non ha ControlMaster).
 
 **Perché:** equivalente della barra di MobaXterm, riusa il parser dello stato dell'host.
 
 **Sforzo:** M.
+
+Stato: FATTO. "Barra di monitoraggio" (Sessioni › Terminale, anche nella palette; spenta per
+default) mostra sotto ogni sessione SSH CPU, carico, RAM, disco della root, rete e utenti, con
+i colori di avviso. Un `ssh -T … sh -s` per sessione esegue un ciclo POSIX (`monitor.cpp`) che
+ogni 5 s stampa un blocco; CPU e rete si calcolano dalle differenze fra due campioni, i valori
+che il sistema non fornisce vengono omessi. Il piano è costruito con le stesse credenziali appena
+risolte per la sessione (anche una password digitata nel dialogo) e parte 4 s dopo, a login
+avvenuto; la connessione di monitoraggio non chiede mai la chiave host (`StrictHostKeyChecking=yes`:
+se non è ancora accettata riprova dopo 15 s), dopo una caduta riprova ogni 30 s, dopo un accesso
+negato si ferma, così nessuna richiesta di password si ripete. Non parte con il codice di verifica
+chiesto a mano (anche su un jump host). Attivandola con sessioni già aperte la barra compare in
+quelle con credenziali salvate. Si ferma con la sessione. Test: parsing, calcolo e testo in
+`test_core`; in `test_session` contro un container la barra mostra i valori dopo due campioni e si
+ferma all'uscita. Corretto insieme: "Chiudi" nella barra di fine sessione ora chiude solo quella
+sessione anche in una finestra divisa e funziona nelle finestre staccate.
 
 ### 27. Evidenziazione di parole chiave nel terminale
 Regole espressione regolare → colore, con valori predefiniti per error/warning/ok; richiede
@@ -585,7 +600,7 @@ condividere qualche host con un altro tecnico bisogna dargli tutto o ricopiare a
 
 ## Sequenza consigliata
 
-Completati: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 17, 19, 21, 22, 24; PuTTY del 20. Prossimi
+Completati: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 17, 19, 21, 22, 24, 26; PuTTY del 20. Prossimi
 passi, per milestone:
 
 1. **M1 — Migrazione:** fatta, tranne l'import da MobaXterm (20), in attesa di un file di
@@ -596,5 +611,5 @@ passi, per milestone:
    e sessioni persistenti (1: tmux, riconnessione automatica, riapertura all'avvio).
 4. **M4 — Layout:** fatta: schermo intero, finestre staccabili e terminale diviso (14).
 5. **M5 — Protocolli:** seriale e Telnet (25), RDP/VNC via tunnel (23).
-6. **M6 — Rifiniture:** barra di monitoraggio (26), evidenziazione (27), registrazione
-   avanzata (28).
+6. **M6 — Rifiniture** (anticipata rispetto a M5): barra di monitoraggio (26) fatta; poi
+   evidenziazione (27); registrazione avanzata (28) solo se serve per audit.

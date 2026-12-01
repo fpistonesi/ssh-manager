@@ -55,6 +55,7 @@ private slots:
     void shortcutsInTerminal_data();
     void shortcutsInTerminal();
     void paletteUnavailableCommands();
+    void monitorAgainstServer();
     void reconnectCountdown();
     void networkDropAgainstServer();
 
@@ -771,6 +772,7 @@ void SessionTest::splitPanes()
     sub->setWidget(host);
     host->show();
     host->split(a, b, Qt::Horizontal);
+    b->terminal()->setFocus(); // as MainWindow::splitSession does
     QTest::qWait(300);
     QCOMPARE(host->sessions().size(), 2);
     QCOMPARE(host->current(), b);
@@ -780,6 +782,7 @@ void SessionTest::splitPanes()
     // A | (B over C)
     SessionView *c = newSession();
     host->split(b, c, Qt::Vertical);
+    c->terminal()->setFocus();
     QTest::qWait(300);
     QCOMPARE(host->sessions().size(), 3);
     QVERIFY(at(c, host).y() > at(b, host).y() + 50);
@@ -940,6 +943,66 @@ void SessionTest::shortcutsInTerminal()
         QTest::keyClick(display, Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier);
         QVERIFY2(waitFor(searchVisible, 2000), "Ctrl+Shift+F did not open the search bar");
     }
+}
+
+// The monitoring bar against a real server: values after two samples, then
+// stopped with the session.
+void SessionTest::monitorAgainstServer()
+{
+    const int port = qEnvironmentVariableIntValue("SSHM_E2E_PORT");
+    if (port <= 0)
+        QSKIP("set SSHM_E2E_PORT, SSHM_E2E_USER and SSHM_E2E_PASSWORD to run");
+    QTemporaryDir runtime;
+    QVERIFY(runtime.isValid());
+    const QString knownHosts = runtime.filePath(QStringLiteral("known_hosts"));
+
+    Connection connection;
+    connection.id = QStringLiteral("monitor");
+    connection.name = QStringLiteral("monitor e2e");
+    connection.host = QStringLiteral("127.0.0.1");
+    connection.port = quint16(port);
+    connection.user = qEnvironmentVariable("SSHM_E2E_USER");
+    connection.password = qEnvironmentVariable("SSHM_E2E_PASSWORD").toUtf8();
+    connection.auth = AuthType::Password;
+    const auto adjust = [&](SshPlan plan) {
+        for (QString &arg : plan.args) {
+            if (arg.startsWith(QLatin1String("UserKnownHostsFile=")))
+                arg = QStringLiteral("UserKnownHostsFile=") + knownHosts;
+            else if (arg == QLatin1String("StrictHostKeyChecking=ask"))
+                arg = QStringLiteral("StrictHostKeyChecking=accept-new");
+        }
+        for (QString &entry : plan.environment) {
+            if (entry.startsWith(QLatin1String("SSH_ASKPASS=")))
+                entry = QStringLiteral("SSH_ASKPASS=") + QStringLiteral(SSHMANAGER_EXE);
+        }
+        return plan;
+    };
+    SessionView view(connection, adjust(buildSshPlan(connection, {}, runtime.path())));
+    view.resize(900, 450);
+    view.show();
+    view.start();
+    // As MainWindow does: the monitor's own plan for the same connection.
+    view.setMonitorPlan(adjust(buildCommandPlan(connection, {}, runtime.path())), 2);
+    connection.clearSensitive();
+
+    auto *bar = view.findChild<QLabel *>(QStringLiteral("sessionMonitor"));
+    QVERIFY(bar);
+    QVERIFY(bar->isVisible());
+    const bool shown = waitFor([&] {
+        static const QRegularExpression cpu(QStringLiteral("CPU \\d+%"));
+        return cpu.match(bar->text()).hasMatch();
+    }, 40000);
+    qInfo("bar: %s", qPrintable(bar->text()));
+    QVERIFY2(shown, "no CPU figure in the monitoring bar");
+    for (const char *part : {"Carico", "RAM", "Disco /", "Rete", "Utenti"})
+        QVERIFY2(bar->text().contains(QLatin1String(part)), part);
+    if (const QString snapshots = qEnvironmentVariable("SSHM_SNAPSHOT_DIR"); !snapshots.isEmpty())
+        view.grab().save(QDir(snapshots).filePath(QStringLiteral("monitor.png")));
+
+    QSignalSpy ended(&view, &SessionView::sessionEnded);
+    view.sendText(QStringLiteral("exit\r"));
+    QVERIFY(waitFor([&] { return ended.count() > 0; }, 15000));
+    QVERIFY2(bar->text().contains(QStringLiteral("fermo")), qPrintable(bar->text()));
 }
 
 // Commands that cannot run now stay in the palette: greyed, after the

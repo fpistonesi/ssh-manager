@@ -1,6 +1,8 @@
 #include "sessionview.h"
 
+#include "apptheme.h"
 #include "knownhosts.h"
+#include "monitor.h"
 #include "sessionend.h"
 #include "sessionlog.h"
 #include "snippets.h"
@@ -30,6 +32,7 @@
 #include <QIcon>
 #include <QLabel>
 #include <QMenu>
+#include <QMetaMethod>
 #include <QTimer>
 #include <QPainter>
 #include <QPen>
@@ -108,6 +111,12 @@ SessionView::SessionView(const Connection &connection, const SshPlan &plan, QWid
         emit reconnectRequested(this);
     });
     connect(closeSession, &QPushButton::clicked, this, [this] {
+        // The main window knows where the session is (window, pane of a
+        // split, detached window); without one, the enclosing MDI window.
+        if (isSignalConnected(QMetaMethod::fromSignal(&SessionView::closeRequested))) {
+            emit closeRequested(this);
+            return;
+        }
         for (QWidget *w = parentWidget(); w; w = w->parentWidget()) {
             if (auto *sub = qobject_cast<QMdiSubWindow *>(w)) {
                 sub->close();
@@ -117,6 +126,18 @@ SessionView::SessionView(const Connection &connection, const SshPlan &plan, QWid
     });
 
     layout->addWidget(terminal_, 1);
+
+    // Monitoring bar (setMonitorPlan): hidden until a session gets one.
+    monitorBar_ = new QLabel(this);
+    monitorBar_->setObjectName(QStringLiteral("sessionMonitor"));
+    monitorBar_->setTextFormat(Qt::RichText);
+    monitorBar_->setContentsMargins(6, 2, 6, 2);
+    monitorBar_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    monitorBar_->setToolTip(
+        tr("Dati del server ogni 5 secondi, da una seconda connessione ssh aperta per tutta la "
+           "sessione: nei log del server compare come un accesso in più."));
+    monitorBar_->hide();
+    layout->addWidget(monitorBar_, 0);
 
     status_ = new QLabel(this);
     status_->setObjectName(QStringLiteral("sessionStatus"));
@@ -193,6 +214,10 @@ SessionView::SessionView(const Connection &connection, const SshPlan &plan, QWid
     });
     connect(terminal_, &QTermWidget::finished, this, [this] {
         finished_ = true;
+        if (monitor_) {
+            monitor_->stop();
+            setMonitorText(tr("Monitoraggio fermo: la sessione è terminata."), true);
+        }
         refreshStatus();
         setNotifyOnSilence(false);
         // Drop terminal control sequences the pseudo console mixes in.
@@ -780,6 +805,48 @@ bool SessionView::eventFilter(QObject *watched, QEvent *event)
             emit keyPressed(this, key);
     }
     return QWidget::eventFilter(watched, event);
+}
+
+void SessionView::setMonitorPlan(const SshPlan &plan, int intervalSeconds)
+{
+    removeMonitor();
+    monitor_ = new SessionMonitor(plan, intervalSeconds, this);
+    connect(monitor_, &SessionMonitor::updated, this, [this](const monitor::Stats &stats) {
+        const QString text = monitor::formatHtml(stats, {apptheme::warning(), apptheme::danger()});
+        setMonitorText(text.isEmpty() ? tr("Monitoraggio: nessun dato dal server") : text, false);
+    });
+    connect(monitor_, &SessionMonitor::failed, this, [this](const QString &reason, bool) {
+        setMonitorText(tr("Monitoraggio: %1").arg(reason), true);
+    });
+    setMonitorText(tr("Monitoraggio: in attesa della sessione…"), true);
+    // Once the session has logged in (host key, password and second factor
+    // answered in the terminal), so that nothing is asked twice.
+    QTimer::singleShot(4000, monitor_, [this] {
+        if (monitor_ && !finished_)
+            monitor_->start();
+    });
+}
+
+void SessionView::setMonitorUnavailable(const QString &reason)
+{
+    removeMonitor();
+    setMonitorText(tr("Monitoraggio non disponibile: %1").arg(reason), true);
+}
+
+void SessionView::removeMonitor()
+{
+    delete monitor_; // stops ssh, deletes the plan's files
+    monitor_ = nullptr;
+    monitorBar_->hide();
+}
+
+void SessionView::setMonitorText(const QString &text, bool muted)
+{
+    monitorBar_->setText(muted ? QStringLiteral("<span style=\"color:%1\">%2</span>")
+                                     .arg(palette().color(QPalette::PlaceholderText).name(),
+                                          text.toHtmlEscaped())
+                               : text);
+    monitorBar_->show();
 }
 
 void SessionView::setPaneFrame(PaneFrame frame)

@@ -85,6 +85,8 @@ add_executable(sshmanager
   src/batchdialog.h
   src/hosthealth.cpp
   src/hosthealth.h
+  src/monitor.cpp
+  src/monitor.h
   src/apptheme.cpp
   src/apptheme.h
 )
@@ -175,6 +177,7 @@ if(SSHMANAGER_BUILD_TESTS)
     src/vaultbackup.cpp
     src/sessionend.cpp
     src/sessionrestore.cpp
+    src/monitor.cpp
     src/model.cpp
     src/crypto.cpp
     src/paths.cpp
@@ -196,6 +199,7 @@ if(SSHMANAGER_BUILD_TESTS)
     src/apptheme.cpp
     src/localshells.cpp
     src/sessionview.cpp
+    src/monitor.cpp
     src/sessionend.cpp
     src/sessionlog.cpp
     src/snippets.cpp

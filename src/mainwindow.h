@@ -308,6 +308,10 @@ private:
     QAction *backupsAction_ = nullptr;
     QAction *autoReconnectAction_ = nullptr;
     QAction *offerRestoreAction_ = nullptr;
+    QAction *monitorAction_ = nullptr;
+    QString monitorUnavailableReason(const Connection &connection,
+                                     const QVector<Connection> &chain) const;
+    void attachMonitor(SessionView *session);
     // The record of open sessions is left alone until it has been offered
     // after an unlock, and while every window closes (lock, quit).
     bool sessionRecordFrozen_ = true;

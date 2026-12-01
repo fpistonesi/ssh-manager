@@ -4909,6 +4909,51 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <source>Non disponibile ora</source>
             <translation>Not available now</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Barra di monitoraggio</source>
+            <translation>Monitoring bar</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Monitoraggio</source>
+            <translation>Monitoring</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Sotto ogni sessione SSH: CPU, carico, RAM, disco, rete e utenti del server, ogni 5 secondi. Usa una seconda connessione ssh per sessione, che nei log del server compare come un accesso in più.</source>
+            <translation>Under every SSH session: the server's CPU, load, memory, disk, network and users, every 5 seconds. It uses a second ssh connection per session, which the server's logs show as one more login.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>impossibile preparare la connessione</source>
+            <translation>the connection could not be prepared</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>il codice di verifica viene chiesto a ogni accesso</source>
+            <translation>the verification code is asked at every login</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>il jump host chiede un codice di verifica a ogni accesso</source>
+            <translation>the jump host asks for a verification code at every login</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>connessione non salvata</source>
+            <translation>connection not saved</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>la sessione è terminata</source>
+            <translation>the session has ended</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>la password non è salvata: riapri la sessione</source>
+            <translation>the password is not saved: reopen the session</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -5413,6 +5458,36 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <location filename="../src/sessionview.cpp" line="0" />
             <source>Dividi sotto</source>
             <translation>Split below</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Dati del server ogni 5 secondi, da una seconda connessione ssh aperta per tutta la sessione: nei log del server compare come un accesso in più.</source>
+            <translation>Server figures every 5 seconds, from a second ssh connection open for the whole session: the server's logs show it as one more login.</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Monitoraggio fermo: la sessione è terminata.</source>
+            <translation>Monitoring stopped: the session has ended.</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Monitoraggio: nessun dato dal server</source>
+            <translation>Monitoring: no data from the server</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Monitoraggio: %1</source>
+            <translation>Monitoring: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Monitoraggio: in attesa della sessione…</source>
+            <translation>Monitoring: waiting for the session…</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Monitoraggio non disponibile: %1</source>
+            <translation>Monitoring not available: %1</translation>
         </message>
     </context>
     <context>
@@ -6019,6 +6094,72 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <location filename="../src/sshcommand.cpp" line="0" />
             <source>SSH Manager: tmux non è installato su questo server, si apre una shell normale (la sessione non sopravvive alle disconnessioni).</source>
             <translation>SSH Manager: tmux is not installed on this server, opening a plain shell (the session does not survive disconnections).</translation>
+        </message>
+    </context>
+    <context>
+        <name>monitor</name>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>CPU %1%</source>
+            <translation>CPU %1%</translation>
+        </message>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>CPU …</source>
+            <translation>CPU …</translation>
+        </message>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>Carico %1</source>
+            <translation>Load %1</translation>
+        </message>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>RAM %1/%2 (%3%)</source>
+            <translation>RAM %1/%2 (%3%)</translation>
+        </message>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>Disco / %1%</source>
+            <translation>Disk / %1%</translation>
+        </message>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>Rete ↓ %1 ↑ %2</source>
+            <translation>Network ↓ %1 ↑ %2</translation>
+        </message>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>Utenti %1</source>
+            <translation>Users %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>SessionMonitor</name>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>ssh non disponibile</source>
+            <translation>ssh not available</translation>
+        </message>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>ssh non avviato</source>
+            <translation>ssh did not start</translation>
+        </message>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>accesso non riuscito</source>
+            <translation>login failed</translation>
+        </message>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>chiave del server non ancora accettata, nuovo tentativo tra poco</source>
+            <translation>server key not accepted yet, trying again shortly</translation>
+        </message>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>connessione interrotta, nuovo tentativo tra 30 s</source>
+            <translation>connection lost, trying again in 30 s</translation>
         </message>
     </context>
 </TS>

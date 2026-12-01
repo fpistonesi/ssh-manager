@@ -63,6 +63,11 @@ commands, snippets and host health checks.
 - Local terminal with a choice of shell: Command Prompt, Windows PowerShell, PowerShell 7, each
   WSL distribution and Git Bash on Windows; the shells of `/etc/shells` on Linux.
 - Session end bar showing the reason, exit code and duration, with one-click **Reconnect**.
+- Optional monitoring bar under each SSH session (*Sessions › Terminal*, off by default): the
+  server's CPU, load, memory, root disk, network and logged-in users every 5 seconds, from a
+  second ssh connection per session (the server's logs show it as one more login). It never
+  asks anything: no host key questions, no retries after a refused login, not used when the
+  verification code is typed by hand.
 - Persistent sessions with tmux (per connection): the session keeps running on the server
   when the connection drops, and Reconnect attaches to it again.
 - Automatic reconnection after network failures (not after a logout or an authentication

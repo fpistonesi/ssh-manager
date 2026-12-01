@@ -662,6 +662,27 @@ void MainWindow::createActions()
         QSettings().setValue(QStringLiteral("sessions/autoReconnect"), on);
     });
 
+    monitorAction_ = new QAction(tr("Barra di monitoraggio"), this);
+    monitorAction_->setIconText(tr("Monitoraggio"));
+    monitorAction_->setCheckable(true);
+    monitorAction_->setChecked(
+        QSettings().value(QStringLiteral("sessions/monitorBar"), false).toBool());
+    monitorAction_->setToolTip(
+        tr("Sotto ogni sessione SSH: CPU, carico, RAM, disco, rete e utenti del server, ogni 5 "
+           "secondi. Usa una seconda connessione ssh per sessione, che nei log del server compare "
+           "come un accesso in più."));
+    connect(monitorAction_, &QAction::toggled, this, [this](bool on) {
+        QSettings().setValue(QStringLiteral("sessions/monitorBar"), on);
+        for (SessionView *session : std::as_const(sessions_)) {
+            if (session->connection().local)
+                continue;
+            if (on)
+                attachMonitor(session);
+            else
+                session->removeMonitor();
+        }
+    });
+
     offerRestoreAction_ = new QAction(tr("Riapri le sessioni all'avvio"), this);
     offerRestoreAction_->setIconText(tr("Riapri all'avvio"));
     offerRestoreAction_->setCheckable(true);
@@ -989,6 +1010,7 @@ void MainWindow::createActions()
         {copyKeyAction_, "key-send"},           {recordAction_, "record"},
         {importPuttyAction_, "file-import"},    {backupsAction_, "backup"},
         {autoReconnectAction_, "refresh"},      {offerRestoreAction_, "history"},
+        {monitorAction_, "health"},
         {saveOutputAction_, "save"},            {logSettingsAction_, "folder-log"},
     };
     for (const auto &entry : actionIcons) {
@@ -1222,7 +1244,7 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
                       {makeButton(broadcastAction_, tabs), makeStack({includeAction_}, tabs)},
                       tabs),
             makeGroup(tr("Terminale"),
-                      {makeButton(terminalAction_, tabs), makeStack({autoReconnectAction_, offerRestoreAction_}, tabs)},
+                      {makeButton(terminalAction_, tabs), makeStack({autoReconnectAction_, offerRestoreAction_, monitorAction_}, tabs)},
                       tabs),
             makeGroup(tr("Registrazione"),
                       {makeButton(recordAction_, tabs),
@@ -4979,26 +5001,118 @@ void MainWindow::openConnection(const QString &id, const QString &tmuxSession)
         effective.tmuxSession = tmuxSession.isEmpty() ? freeTmuxName(effective) : tmuxSession;
 
     const SshPlan plan = buildSshPlan(effective, chain, paths::runtimeDir());
+    // The monitoring bar's connection, with the credentials just resolved
+    // (a password typed in the dialog included).
+    SshPlan monitorPlan;
+    const QString monitorBlocked = monitorUnavailableReason(effective, chain);
+    if (monitorAction_->isChecked() && plan.valid && monitorBlocked.isEmpty())
+        monitorPlan = buildCommandPlan(effective, chain, paths::runtimeDir());
     effective.clearSensitive();
     for (Connection &hop : chain)
         hop.clearSensitive();
 
+    const auto dropMonitorPlan = [&monitorPlan] {
+        for (const QString &path : std::as_const(monitorPlan.temporaryFiles))
+            QFile::remove(path);
+    };
     if (!plan.valid) {
         for (const QString &path : plan.temporaryFiles)
             QFile::remove(path);
+        dropMonitorPlan();
         QMessageBox::warning(this, tr("Impossibile avviare la sessione"), plan.error);
         return;
     }
     if (!QFileInfo::exists(plan.program)) {
         for (const QString &path : plan.temporaryFiles)
             QFile::remove(path);
+        dropMonitorPlan();
         QMessageBox::critical(this, tr("OpenSSH non trovato"),
                               tr("Il client \"ssh\" non è stato trovato in %1.").arg(plan.program));
         return;
     }
 
     rememberRecentConnection(id);
+    const QList<SessionView *> before = sessions_;
     startSession(effective, plan);
+    SessionView *fresh = sessions_.isEmpty() || before.contains(sessions_.last())
+                             ? nullptr
+                             : sessions_.last();
+    if (!fresh) {
+        dropMonitorPlan();
+        return;
+    }
+    if (monitorPlan.valid) {
+        fresh->setMonitorPlan(monitorPlan); // the session owns the files now
+        return;
+    }
+    dropMonitorPlan();
+    if (monitorAction_->isChecked() && !fresh->connection().local) {
+        fresh->setMonitorUnavailable(monitorBlocked.isEmpty() ? tr("impossibile preparare la connessione")
+                                                              : monitorBlocked);
+    }
+}
+
+// Why a second, unattended connection to this host would have to ask
+// something (empty: it would not).
+QString MainWindow::monitorUnavailableReason(const Connection &connection,
+                                             const QVector<Connection> &chain) const
+{
+    if (connection.otp == OtpMode::Prompt)
+        return tr("il codice di verifica viene chiesto a ogni accesso");
+    for (const Connection &hop : chain) {
+        if (hop.otp == OtpMode::Prompt)
+            return tr("il jump host chiede un codice di verifica a ogni accesso");
+    }
+    return QString();
+}
+
+// The bar for a session already open (the toggle was turned on): only with
+// stored credentials, nothing is asked again.
+void MainWindow::attachMonitor(SessionView *session)
+{
+    if (!session || session->hasMonitor() || session->connection().local || locked_)
+        return;
+    const Connection *stored = store_.findConnection(session->connection().id);
+    if (!stored) {
+        session->setMonitorUnavailable(tr("connessione non salvata"));
+        return;
+    }
+    if (session->isFinished()) {
+        session->setMonitorUnavailable(tr("la sessione è terminata"));
+        return;
+    }
+    Connection effective = *stored;
+    QVector<Connection> chain;
+    QSet<QString> visited{effective.id};
+    for (QString next = effective.jumpId; !next.isEmpty() && !visited.contains(next);) {
+        const Connection *hop = store_.findConnection(next);
+        if (!hop)
+            break;
+        visited.insert(next);
+        chain.append(*hop);
+        next = hop->jumpId;
+    }
+    QString reason = monitorUnavailableReason(effective, chain);
+    if (reason.isEmpty() && effective.auth == AuthType::Password && effective.password.isEmpty())
+        reason = tr("la password non è salvata: riapri la sessione");
+    if (!reason.isEmpty()) {
+        effective.clearSensitive();
+        for (Connection &hop : chain)
+            hop.clearSensitive();
+        session->setMonitorUnavailable(reason);
+        return;
+    }
+    const SshPlan plan = buildCommandPlan(effective, chain, paths::runtimeDir());
+    effective.clearSensitive();
+    for (Connection &hop : chain)
+        hop.clearSensitive();
+    if (!plan.valid) {
+        for (const QString &path : plan.temporaryFiles)
+            QFile::remove(path);
+        session->setMonitorUnavailable(plan.error);
+        return;
+    }
+    session->setMonitorPlan(plan);
 }
 
 bool MainWindow::prepareSftp(const QString &id, Connection *effective, SftpPlan *plan,
@@ -5290,7 +5404,8 @@ QList<QPair<QAction *, QString>> MainWindow::allCommands() const
         batchAction_,            healthAction_,           reachabilityAction_,
         checkReachabilityAction_, externalToolsAction_,   broadcastAction_,
         includeAction_,          terminalAction_,         autoReconnectAction_,
-        offerRestoreAction_,     recordAction_,           saveOutputAction_,
+        offerRestoreAction_,     monitorAction_,          recordAction_,
+        saveOutputAction_,
         logSettingsAction_,      newSnippetAction_,       previousSessionAction_,
         nextSessionAction_,      closeSessionAction_,     closeAllAction_,
         tabbedViewAction_,       tileAction_,             gridAction_,
@@ -5969,6 +6084,7 @@ void MainWindow::startSession(const Connection &connection, const SshPlan &plan)
         updateSessionAction();
     });
     connect(session, &SessionView::splitRequested, this, &MainWindow::splitSession);
+    connect(session, &SessionView::closeRequested, this, &MainWindow::closeSessionWindow);
     connect(session, &SessionView::detachToggleRequested, this, [this](SessionView *from) {
         if (from->isDetached())
             reattachSession(from);

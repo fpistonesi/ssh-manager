@@ -32,7 +32,7 @@ Legenda: ✅ presente · 🟡 parziale · ❌ assente.
 | Tunnel grafici (MobaSSHTunnel) | ✅ con avvio automatico | ✅ `-L/-R/-D`, servizi con riavvio, tray e avvio all'apertura | Fatto (7) |
 | Macro | ✅ registrazione dei tasti | 🟡 snippet con variabili (anche nella palette), comando all'avvio | Niente registrazione dei tasti |
 | Registrazione delle sessioni | ✅ log automatico su file | ✅ log in testo con data e ora, regole per tag, conservazione, "Salva output" | Fatto (8); replay, cifratura e oscuramento nel punto 28 |
-| Barra di monitoraggio remoto | ✅ CPU, RAM, rete, disco sotto il terminale | 🟡 finestra "Stato dell'host" | **Da fare (26)**, facoltativa |
+| Barra di monitoraggio remoto | ✅ CPU, RAM, rete, disco sotto il terminale | ✅ barra facoltativa (CPU, carico, RAM, disco, rete, utenti) e finestra "Stato dell'host" | Fatto (26) |
 | Evidenziazione di parole chiave | ✅ error/warning/ok colorati | ❌ | **Da fare (27)**, bassa priorità |
 | Shell locali | ✅ bash (Cygwin), WSL, PowerShell, cmd | ✅ cmd, PowerShell, pwsh, WSL, Git Bash | Fatto (24) |
 | Telnet, Rlogin, Rsh | ✅ | ❌ | **Da fare (25)** solo Telnet |

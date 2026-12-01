@@ -16,6 +16,7 @@ class QPushButton;
 class QTermWidget;
 class QTimer;
 class SessionLog;
+class SessionMonitor;
 
 // One MDI session: a QTermWidget running the ssh client for a saved
 // connection, with a small status strip and broadcast support.
@@ -71,6 +72,14 @@ public:
     enum class PaneFrame { None, Other, Current };
     void setPaneFrame(PaneFrame frame);
 
+    // Monitoring bar under the terminal (monitor.h): `plan` is a command
+    // plan for the same connection, owned from now on; it starts a few
+    // seconds later, once the session has logged in.
+    void setMonitorPlan(const SshPlan &plan, int intervalSeconds = 5);
+    void setMonitorUnavailable(const QString &reason);
+    void removeMonitor();
+    bool hasMonitor() const { return monitor_ != nullptr; }
+
     // Text log of the output from now on (see SessionLog).
     bool isLogging() const;
     QString logPath() const { return logPath_; } // current or last log file
@@ -111,6 +120,8 @@ signals:
     void detachToggleRequested(SessionView *self);
     // "Split side by side" (Qt::Horizontal) / "Split below" (Qt::Vertical).
     void splitRequested(SessionView *self, Qt::Orientation orientation);
+    // "Close" in the end bar: the main window closes the session wherever it is.
+    void closeRequested(SessionView *self);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -157,6 +168,9 @@ private:
     bool directoryHostKnown_ = false;
     bool detached_ = false;
     PaneFrame paneFrame_ = PaneFrame::None;
+    void setMonitorText(const QString &text, bool muted);
+    QLabel *monitorBar_ = nullptr;
+    SessionMonitor *monitor_ = nullptr;
     bool notifyOnSilence_ = false;
     bool sawOutput_ = false;
     bool terminating_ = false;
