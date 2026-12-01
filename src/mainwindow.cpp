@@ -12,6 +12,9 @@
 #include "localshells.h"
 #include "vault.h"
 #include "vaultbackup.h"
+#ifdef _WIN32
+#include "windowchrome.h"
+#endif
 #include "masterdialog.h"
 #include "paths.h"
 #include "sessionlog.h"
@@ -282,6 +285,14 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 
     createTray();
 
+#ifdef _WIN32
+    // After createTray(): the title bar shows the window icon.
+    if (auto *ribbon = findChild<QTabWidget *>(QStringLiteral("ribbon"))) {
+        chrome_ = new WindowChrome(this, ribbon);
+        chrome_->setEnabled(titleBarAction_->isChecked());
+    }
+#endif
+
     qApp->installEventFilter(this);
 
     connect(mdi_, &QMdiArea::subWindowActivated, this,
@@ -308,6 +319,15 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 
     QTimer::singleShot(0, this, &MainWindow::initializeVault);
 }
+
+#ifdef _WIN32
+bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr *result)
+{
+    if (chrome_ && chrome_->handleNativeEvent(message, result))
+        return true;
+    return QMainWindow::nativeEvent(eventType, message, result);
+}
+#endif
 
 void MainWindow::showEvent(QShowEvent *event)
 {
@@ -988,6 +1008,22 @@ void MainWindow::createActions()
         tr("Elenco delle chiavi dei server accettate, con fingerprint e data del primo contatto"));
     connect(knownHostsAction_, &QAction::triggered, this, [this] { showKnownHosts(); });
 
+#ifdef _WIN32
+    titleBarAction_ = new QAction(tr("Barra del titolo integrata"), this);
+    titleBarAction_->setIconText(tr("Barra del titolo"));
+    titleBarAction_->setCheckable(true);
+    titleBarAction_->setChecked(
+        QSettings().value(QStringLiteral("view/integratedTitleBar"), true).toBool());
+    titleBarAction_->setToolTip(
+        tr("Toglie la barra del titolo di Windows: le schede della ribbon trascinano la finestra "
+           "e i pulsanti riduci, ingrandisci e chiudi stanno alla loro destra"));
+    connect(titleBarAction_, &QAction::toggled, this, [this](bool on) {
+        QSettings().setValue(QStringLiteral("view/integratedTitleBar"), on);
+        if (chrome_)
+            chrome_->setEnabled(on);
+    });
+#endif
+
     tabbedViewAction_ = new QAction(tr("Vista a schede"), this);
     tabbedViewAction_->setIconText(tr("Schede"));
     tabbedViewAction_->setToolTip(tr("Mostra le sessioni come schede invece che come finestre"));
@@ -1325,7 +1361,13 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
                                   tileHorizontalAction_, cascadeAction_},
                                  tabs)},
                       tabs),
-            makeGroup(tr("Aspetto"), {themeButton_, languageButton_}, tabs),
+            makeGroup(tr("Aspetto"),
+                      {themeButton_, languageButton_
+#ifdef _WIN32
+                       , makeStack({titleBarAction_}, tabs)
+#endif
+                      },
+                      tabs),
             makeGroup(tr("Finestra attiva"),
                       {makeButton(fullScreenAction_, tabs),
                        makeStack({detachAction_, maximizeSessionAction_, restoreSessionAction_},
@@ -5493,6 +5535,9 @@ QList<QPair<QAction *, QString>> MainWindow::allCommands() const
         commands.append({action, QString()}); // "Tema chiaro"...
     for (QAction *action : languageActions_)
         commands.append({action, tr("Lingua: ")});
+#ifdef _WIN32
+    commands.append({titleBarAction_, QString()});
+#endif
     for (QAction *action : {sortManualAction_, sortNameAction_, sortStoreAction_})
         commands.append({action, tr("Ordinamento: ")});
     for (QDockWidget *dock : {connectionsDock_, sessionDock_, tunnelDock_, snippetDock_,

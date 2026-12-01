@@ -34,6 +34,7 @@ class QTreeWidget;
 class QTreeWidgetItem;
 class DetachedWindow;
 class SplitHost;
+class WindowChrome;
 class FileTransferDialog;
 class QStackedWidget;
 class SessionView;
@@ -51,6 +52,10 @@ protected:
     void closeEvent(QCloseEvent *event) override;
     void showEvent(QShowEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
+#ifdef _WIN32
+    // Title bar integrated into the ribbon (WindowChrome).
+    bool nativeEvent(const QByteArray &eventType, void *message, qintptr *result) override;
+#endif
 
 private:
     enum class SessionLayout { Vertical, Horizontal, Grid };
@@ -370,6 +375,10 @@ private:
     };
     QList<SubWindowState> fullScreenWindows_; // MDI windows before F11 (frame, maximized...)
     bool fullScreenStatusBar_ = true;
+#ifdef _WIN32
+    WindowChrome *chrome_ = nullptr;
+    QAction *titleBarAction_ = nullptr;
+#endif
     QAction *restoreSessionAction_ = nullptr;
     QAction *previousSessionAction_ = nullptr;
     QAction *nextSessionAction_ = nullptr;

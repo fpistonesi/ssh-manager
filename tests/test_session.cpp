@@ -40,6 +40,19 @@
 
 #include <qtermwidget.h>
 
+#ifdef _WIN32
+#include "windowchrome.h"
+#include <QDockWidget>
+#include <QMainWindow>
+#include <QTabBar>
+#include <QTextEdit>
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <windowsx.h>
+#endif
+
 class SessionTest : public QObject {
     Q_OBJECT
 
@@ -64,6 +77,7 @@ private slots:
     void credentialAuditDialog();
     void reconnectCountdown();
     void networkDropAgainstServer();
+    void windowChrome();
 
 private:
     SshPlan shellPlan(const QString &command) const;
@@ -1285,6 +1299,210 @@ void SessionTest::networkDropAgainstServer()
 #endif
     }
     QVERIFY2(view.endedByNetwork(), qPrintable(view.endReason()));
+}
+
+#ifdef _WIN32
+namespace {
+
+// A main window built like MainWindow: the ribbon tab widget in a top dock.
+class ChromeWindow : public QMainWindow {
+public:
+    WindowChrome *chrome = nullptr;
+
+protected:
+    bool nativeEvent(const QByteArray &eventType, void *message, qintptr *result) override
+    {
+        if (chrome && chrome->handleNativeEvent(message, result))
+            return true;
+        return QMainWindow::nativeEvent(eventType, message, result);
+    }
+};
+
+// Only the window itself (PrintWindow), never the screen.
+void snapshotWindow(HWND hwnd, const QString &name)
+{
+    const QString folder = qEnvironmentVariable("SSHM_SNAPSHOT_DIR");
+    if (folder.isEmpty())
+        return;
+    RECT rect;
+    GetWindowRect(hwnd, &rect);
+    HDC screen = GetDC(nullptr);
+    HDC memory = CreateCompatibleDC(screen);
+    HBITMAP bitmap = CreateCompatibleBitmap(screen, rect.right - rect.left, rect.bottom - rect.top);
+    HGDIOBJ old = SelectObject(memory, bitmap);
+    PrintWindow(hwnd, memory, PW_RENDERFULLCONTENT);
+    SelectObject(memory, old);
+    QImage::fromHBITMAP(bitmap).save(QDir(folder).filePath(name));
+    DeleteObject(bitmap);
+    DeleteDC(memory);
+    ReleaseDC(nullptr, screen);
+}
+
+} // namespace
+#endif
+
+// Integrated title bar (WindowChrome) on a real window, briefly visible:
+// no caption, native side and bottom borders, Qt and Win32 agreeing on the
+// client area, hit-testing of each part of the tab row, maximize exactly on
+// the work area, full screen, and switching it off and on again.
+void SessionTest::windowChrome()
+{
+#ifndef _WIN32
+    QSKIP("Windows only");
+#else
+    ChromeWindow window;
+    window.setWindowTitle(QStringLiteral("chrome test"));
+    auto *dock = new QDockWidget(&window);
+    dock->setObjectName(QStringLiteral("ribbonDock"));
+    dock->setFeatures(QDockWidget::NoDockWidgetFeatures);
+    dock->setTitleBarWidget(new QWidget(dock));
+    auto *tabs = new QTabWidget(dock);
+    tabs->setDocumentMode(true);
+    tabs->tabBar()->setExpanding(false);
+    for (const QString &name : {QStringLiteral("Connections"), QStringLiteral("Sessions"),
+                                QStringLiteral("View")}) {
+        auto *page = new QWidget;
+        page->setFixedHeight(60);
+        tabs->addTab(page, name);
+    }
+    dock->setWidget(tabs);
+    window.addDockWidget(Qt::TopDockWidgetArea, dock);
+    window.setCentralWidget(new QTextEdit(&window));
+    window.chrome = new WindowChrome(&window, tabs);
+    window.chrome->setEnabled(true);
+    window.setGeometry(80, 80, 900, 500);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    QTest::qWait(300);
+
+    const HWND hwnd = reinterpret_cast<HWND>(window.winId());
+    const qreal dpr = window.devicePixelRatioF();
+    WindowChrome *chrome = window.chrome;
+
+    struct Frame {
+        RECT window;
+        RECT client; // in screen coordinates
+    };
+    const auto frame = [&] {
+        Frame f;
+        GetWindowRect(hwnd, &f.window);
+        RECT client;
+        GetClientRect(hwnd, &client);
+        POINT origin{0, 0};
+        ClientToScreen(hwnd, &origin);
+        f.client = {origin.x, origin.y, origin.x + client.right, origin.y + client.bottom};
+        return f;
+    };
+    const auto hitScreen = [&](LONG x, LONG y) {
+        return SendMessageW(hwnd, WM_NCHITTEST, 0, MAKELPARAM(LOWORD(x), LOWORD(y)));
+    };
+    // `pos` in window (logical) coordinates.
+    const auto hit = [&](const QPoint &pos) {
+        POINT p{LONG(qRound(pos.x() * dpr)), LONG(qRound(pos.y() * dpr))};
+        ClientToScreen(hwnd, &p);
+        return hitScreen(p.x, p.y);
+    };
+    const auto centerOf = [&](QWidget *widget) {
+        return widget->mapTo(&window, widget->rect().center());
+    };
+    // Qt's idea of the client area, in physical pixels, against Win32's.
+    const auto qtAgrees = [&](const Frame &f) {
+        const QRect qt = window.geometry();
+        return qAbs(qRound(qt.x() * dpr) - f.client.left) <= 1
+               && qAbs(qRound(qt.y() * dpr) - f.client.top) <= 1
+               && qAbs(qRound(qt.width() * dpr) - (f.client.right - f.client.left)) <= 1
+               && qAbs(qRound(qt.height() * dpr) - (f.client.bottom - f.client.top)) <= 1;
+    };
+
+    // Normal window: the client area starts at the window's top edge, the
+    // other three borders are the native (invisible) resize borders.
+    Frame f = frame();
+    QCOMPARE(f.client.top, f.window.top);
+    const LONG border = f.client.left - f.window.left;
+    QVERIFY(border > 0);
+    QCOMPARE(f.window.right - f.client.right, border);
+    QCOMPARE(f.window.bottom - f.client.bottom, border);
+    QVERIFY2(qtAgrees(f), "Qt and Windows disagree on the client area");
+    snapshotWindow(hwnd, QStringLiteral("chrome-normal.png"));
+
+    QTabBar *bar = tabs->tabBar();
+    const int rowMiddle = bar->mapTo(&window, QPoint(0, bar->height() / 2)).y();
+    const QPoint onTab = bar->mapTo(&window, bar->tabRect(1).center());
+    const QPoint emptyRow(bar->mapTo(&window, QPoint(bar->width(), 0)).x() + 40, rowMiddle);
+    QCOMPARE(hit(onTab), LRESULT(HTCLIENT));
+    QCOMPARE(hit(emptyRow), LRESULT(HTCAPTION));
+    QCOMPARE(hit(QPoint(window.width() / 2, 1)), LRESULT(HTTOP));
+    QCOMPARE(hit(QPoint(1, 1)), LRESULT(HTTOPLEFT));
+    QCOMPARE(hit(QPoint(window.width() - 2, 1)), LRESULT(HTTOPRIGHT));
+    QCOMPARE(hit(centerOf(chrome->maximizeButton())), LRESULT(HTMAXBUTTON));
+    QCOMPARE(hit(centerOf(chrome->minimizeButton())), LRESULT(HTCLIENT));
+    QCOMPARE(hit(centerOf(chrome->closeButton())), LRESULT(HTCLIENT));
+    QCOMPARE(hit(centerOf(window.centralWidget())), LRESULT(HTCLIENT));
+    QCOMPARE(hitScreen(f.window.left + border / 2, (f.window.top + f.window.bottom) / 2), LRESULT(HTLEFT));
+    QCOMPARE(hitScreen((f.window.left + f.window.right) / 2, f.window.bottom - border / 2), LRESULT(HTBOTTOM));
+
+    // A click on the maximize button arrives as non-client messages.
+    POINT maxPoint{LONG(qRound(centerOf(chrome->maximizeButton()).x() * dpr)),
+                   LONG(qRound(centerOf(chrome->maximizeButton()).y() * dpr))};
+    ClientToScreen(hwnd, &maxPoint);
+    const LPARAM maxParam = MAKELPARAM(LOWORD(maxPoint.x), LOWORD(maxPoint.y));
+    SendMessageW(hwnd, WM_NCLBUTTONDOWN, HTMAXBUTTON, maxParam);
+    SendMessageW(hwnd, WM_NCLBUTTONUP, HTMAXBUTTON, maxParam);
+    QVERIFY(waitFor([&] { return window.isMaximized(); }, 3000));
+    QTest::qWait(400);
+
+    // Maximized: the client area is exactly the monitor's work area (nothing
+    // cut off at the top), and there is no top resize band.
+    MONITORINFO monitor{};
+    monitor.cbSize = sizeof(monitor);
+    GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &monitor);
+    f = frame();
+    QCOMPARE(f.client.left, monitor.rcWork.left);
+    QCOMPARE(f.client.top, monitor.rcWork.top);
+    QCOMPARE(f.client.right, monitor.rcWork.right);
+    QCOMPARE(f.client.bottom, monitor.rcWork.bottom);
+    QVERIFY2(qtAgrees(f), "Qt and Windows disagree on the maximized client area");
+    QCOMPARE(hit(QPoint(emptyRow.x(), 1)), LRESULT(HTCAPTION));
+    snapshotWindow(hwnd, QStringLiteral("chrome-maximized.png"));
+
+    SendMessageW(hwnd, WM_NCLBUTTONDOWN, HTMAXBUTTON, maxParam);
+    SendMessageW(hwnd, WM_NCLBUTTONUP, HTMAXBUTTON, maxParam);
+    QVERIFY(waitFor([&] { return !window.isMaximized(); }, 3000));
+    QTest::qWait(300);
+    QCOMPARE(frame().client.top, frame().window.top);
+
+    // Full screen: the whole monitor.
+    window.showFullScreen();
+    QVERIFY(waitFor([&] { return window.isFullScreen(); }, 3000));
+    QTest::qWait(400);
+    f = frame();
+    QCOMPARE(f.client.left, monitor.rcMonitor.left);
+    QCOMPARE(f.client.top, monitor.rcMonitor.top);
+    QCOMPARE(f.client.right, monitor.rcMonitor.right);
+    QCOMPARE(f.client.bottom, monitor.rcMonitor.bottom);
+    window.showNormal();
+    QVERIFY(waitFor([&] { return !window.isFullScreen(); }, 3000));
+    QTest::qWait(400);
+    QCOMPARE(frame().client.top, frame().window.top);
+
+    // Off: the native caption comes back and the buttons go away.
+    chrome->setEnabled(false);
+    QTest::qWait(300);
+    f = frame();
+    QVERIFY2(f.client.top - f.window.top > border, "the native caption did not come back");
+    QVERIFY(!chrome->controls()->isVisible());
+    QVERIFY(qtAgrees(f));
+    QCOMPARE(hit(emptyRow), LRESULT(HTCLIENT));
+    snapshotWindow(hwnd, QStringLiteral("chrome-off.png"));
+
+    // And on again.
+    chrome->setEnabled(true);
+    QTest::qWait(300);
+    f = frame();
+    QCOMPARE(f.client.top, f.window.top);
+    QVERIFY(chrome->controls()->isVisible());
+    QVERIFY(qtAgrees(f));
+#endif
 }
 
 QTEST_MAIN(SessionTest)

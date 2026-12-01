@@ -241,6 +241,7 @@ if(SSHMANAGER_BUILD_TESTS)
   add_test(NAME session COMMAND test_session)
 
   if(WIN32)
+    target_sources(test_session PRIVATE src/windowchrome.cpp src/windowchrome.h)
     # Qt and OpenSSL DLLs are next to sshmanager.exe (windeployqt).
     set_tests_properties(core session PROPERTIES WORKING_DIRECTORY $<TARGET_FILE_DIR:sshmanager>)
   endif()
@@ -258,6 +259,9 @@ if(WIN32)
 
   # GetExtendedTcpTable, for the tunnel listening state.
   target_link_libraries(sshmanager PRIVATE iphlpapi ws2_32)
+
+  # Title bar integrated into the ribbon (native caption removed).
+  target_sources(sshmanager PRIVATE src/windowchrome.cpp src/windowchrome.h)
 
   # Runtime files next to the executable, so the build directory can be run
   # directly (Qt itself is added with windeployqt, see README):
