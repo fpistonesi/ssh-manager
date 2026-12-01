@@ -1,0 +1,303 @@
+From 2b6bcdb3a23243cd4acbd25599995e7f59fd3ffa Mon Sep 17 00:00:00 2001
+From: fpskianet <fpistonesi@webeasytech.com>
+Date: Tue, 1 Dec 2026 10:10:42 +0100
+Subject: [PATCH] Add keyword highlighting: QTermWidget::setHighlightRules()
+
+Text matching each regular expression is drawn in its colour, on screen and in the scrollback. A HighlightFilter (a RegExpFilter whose hotspots are neither links nor markers) finds the matches; at paint time the colour replaces the foreground of the matching cells, so the character image, copying and searching are not affected. Highlight filters come after the link filters, so a highlighted URL stays clickable.
+---
+ lib/Filter.cpp          | 22 ++++++++++++++
+ lib/Filter.h            | 30 +++++++++++++++++++
+ lib/TerminalDisplay.cpp | 66 +++++++++++++++++++++++++++++++++++++++--
+ lib/TerminalDisplay.h   | 15 ++++++++++
+ lib/qtermwidget.cpp     |  5 ++++
+ lib/qtermwidget.h       | 11 +++++++
+ 6 files changed, 146 insertions(+), 3 deletions(-)
+
+diff --git a/lib/Filter.cpp b/lib/Filter.cpp
+index 44373c4..df27b97 100644
+--- a/lib/Filter.cpp
++++ b/lib/Filter.cpp
+@@ -457,6 +457,28 @@ void RegExpFilter::newHotSpot(int startLine, int startColumn, int endLine, int e
+     addHotSpot(spot);
+ }
+ 
++HighlightFilter::HotSpot::HotSpot(int startLine, int startColumn, int endLine, int endColumn,
++                                  const QColor& color)
++    : RegExpFilter::HotSpot(startLine, startColumn, endLine, endColumn)
++    , _color(color)
++{
++    // Not a Marker (that draws a red box) nor a Link: only coloured text.
++    setType(NotSpecified);
++}
++
++HighlightFilter::HighlightFilter(const QColor& color)
++    : _color(color)
++{
++}
++
++void HighlightFilter::newHotSpot(int startLine, int startColumn, int endLine, int endColumn,
++                                 const QStringList& captureList)
++{
++    auto* spot = new HighlightFilter::HotSpot(startLine, startColumn, endLine, endColumn, _color);
++    spot->setCapturedTexts(captureList);
++    addHotSpot(spot);
++}
++
+ void UrlFilter::process()
+ {
+     RegExpFilter::process();
+diff --git a/lib/Filter.h b/lib/Filter.h
+index 1c329e2..d2fc2ea 100644
+--- a/lib/Filter.h
++++ b/lib/Filter.h
+@@ -21,6 +21,7 @@
+ 
+ // Qt
+ #include <QAction>
++#include <QColor>
+ #include <QList>
+ #include <QObject>
+ #include <QStringList>
+@@ -251,6 +252,35 @@ private:
+     QRegularExpression _searchText;
+ };
+ 
++/**
++ * Keyword highlighting: the text matching the regular expression is drawn in
++ * color() (see TerminalDisplay::setHighlightRules()). Its hotspots are not
++ * links: no underline, no click, no context menu action.
++ */
++class QTERMWIDGET_EXPORT HighlightFilter : public RegExpFilter
++{
++    Q_OBJECT
++public:
++    class HotSpot : public RegExpFilter::HotSpot
++    {
++    public:
++        HotSpot(int startLine, int startColumn, int endLine, int endColumn, const QColor& color);
++        QColor color() const { return _color; }
++    private:
++        QColor _color;
++    };
++
++    explicit HighlightFilter(const QColor& color);
++    QColor color() const { return _color; }
++
++protected:
++    void newHotSpot(int startLine, int startColumn, int endLine, int endColumn,
++                    const QStringList& captureList) override;
++
++private:
++    QColor _color;
++};
++
+ class FilterObject;
+ 
+ /** A filter which matches URLs in blocks of text */
+diff --git a/lib/TerminalDisplay.cpp b/lib/TerminalDisplay.cpp
+index 29e1269..9bac486 100644
+--- a/lib/TerminalDisplay.cpp
++++ b/lib/TerminalDisplay.cpp
+@@ -1604,6 +1604,7 @@ void TerminalDisplay::paintEvent( QPaintEvent* pe )
+   }
+ 
+   const QRegion regToDraw = pe->region() & cr;
++  computeHighlightColors();
+   for (auto rect = regToDraw.begin(); rect != regToDraw.end(); rect++)
+   {
+     drawBackground(paint,*rect,palette().window().color(),
+@@ -1659,6 +1660,55 @@ FilterChain* TerminalDisplay::filterChain() const
+     return _filterChain;
+ }
+ 
++void TerminalDisplay::setHighlightRules(const QList<QPair<QRegularExpression, QColor>>& rules)
++{
++    for (HighlightFilter* filter : std::as_const(_highlightFilters))
++    {
++        _filterChain->removeFilter(filter);
++        delete filter;
++    }
++    _highlightFilters.clear();
++    for (const auto& rule : rules)
++    {
++        if (!rule.first.isValid() || rule.first.pattern().isEmpty() || !rule.second.isValid())
++            continue;
++        auto* filter = new HighlightFilter(rule.second);
++        filter->setRegExp(rule.first);
++        // After the link filters: a highlighted URL stays clickable.
++        _filterChain->addFilter(filter);
++        _highlightFilters.append(filter);
++    }
++    processFilters();
++    update();
++}
++
++void TerminalDisplay::computeHighlightColors()
++{
++    _highlightColors.clear();
++    if (_highlightFilters.isEmpty() || !_image)
++        return;
++    _highlightColors.assign(_imageSize, 0);
++    for (HighlightFilter* filter : std::as_const(_highlightFilters))
++    {
++        const auto spots = filter->hotSpots();
++        for (Filter::HotSpot* spot : spots)
++        {
++            const QRgb rgb = static_cast<HighlightFilter::HotSpot*>(spot)->color().rgb();
++            for (int line = qMax(0, spot->startLine()); line <= spot->endLine() && line < _lines; line++)
++            {
++                const int from = line == spot->startLine() ? spot->startColumn() : 0;
++                const int to = line == spot->endLine() ? spot->endColumn() : _columns;
++                for (int column = qMax(0, from); column < qMin(to, _columns); column++)
++                {
++                    const int pos = loc(column, line);
++                    if (pos >= 0 && pos < _imageSize)
++                        _highlightColors[pos] = rgb;
++                }
++            }
++        }
++    }
++}
++
+ void TerminalDisplay::paintFilters(QPainter& painter)
+ {
+     // get color of character under mouse and use it to draw
+@@ -1826,6 +1876,14 @@ void TerminalDisplay::drawContents(QPainter &paint, const QRect &rect)
+   const int numberOfColumns = _usedColumns;
+   std::wstring unistr;
+   unistr.reserve(numberOfColumns);
++  // Keyword highlighting (setHighlightRules()): the colour of the matching
++  // cells replaces their foreground, so runs also break at its edges.
++  const auto foregroundAt = [this](int pos) -> CharacterColor {
++      if (pos >= 0 && pos < static_cast<int>(_highlightColors.size()) && _highlightColors[pos]
++          && !(_image[pos].rendition & RE_REVERSE))
++          return CharacterColor(COLOR_SPACE_RGB, static_cast<int>(_highlightColors[pos] & 0xFFFFFF));
++      return _image[pos].foregroundColor;
++  };
+   for (int y = luy; y <= rly; y++)
+   {
+     quint32 c = _image[loc(lux,y)].character;
+@@ -1877,7 +1935,7 @@ void TerminalDisplay::drawContents(QPainter &paint, const QRect &rect)
+       bool bigWidth = _fixedFont && !doubleWidth && charWidth > _fontWidth;
+       bool tooWide = bigWidth && charWidth >= 2 * _fontWidth;
+       bool smallWidth = _fixedFont && c && charWidth < _fontWidth;
+-      CharacterColor currentForeground = _image[loc(x,y)].foregroundColor;
++      CharacterColor currentForeground = foregroundAt(loc(x,y));
+       CharacterColor currentBackground = _image[loc(x,y)].backgroundColor;
+       quint8 currentRendition = _image[loc(x,y)].rendition;
+ 
+@@ -1885,7 +1943,7 @@ void TerminalDisplay::drawContents(QPainter &paint, const QRect &rect)
+       bool nxtDoubleWidth = false;
+       int nxtCharWidth = 0;
+       while (x+len <= rlx &&
+-             _image[loc(x+len,y)].foregroundColor == currentForeground &&
++             foregroundAt(loc(x+len,y)) == currentForeground &&
+              _image[loc(x+len,y)].backgroundColor == currentBackground &&
+              _image[loc(x+len,y)].rendition == currentRendition &&
+              (nxtDoubleWidth = (_image[qMin(loc(x+len,y)+1,_imageSize)].character == 0)) == doubleWidth &&
+@@ -1954,10 +2012,12 @@ void TerminalDisplay::drawContents(QPainter &paint, const QRect &rect)
+          QRect textArea = calculateTextArea(tLx, tLy, x, y, len, textScale);
+ 
+          //paint text fragment
++         Character style = _image[loc(x,y)];
++         style.foregroundColor = currentForeground;
+          drawTextFragment(paint,
+                           textArea,
+                           unistr,
+-                          &_image[loc(x,y)],
++                          &style,
+                           tooWide);
+ 
+          _fixedFont = save__fixedFont;
+diff --git a/lib/TerminalDisplay.h b/lib/TerminalDisplay.h
+index 0c881b8..4d425dd 100644
+--- a/lib/TerminalDisplay.h
++++ b/lib/TerminalDisplay.h
+@@ -23,10 +23,13 @@
+ 
+ // Qt
+ #include <QColor>
++#include <QPair>
+ #include <QPointer>
+ #include <QScrollBar>
+ #include <QString>
+ 
++#include <vector>
++
+ // Konsole
+ #include "Filter.h"
+ #include "Character.h"
+@@ -155,6 +158,13 @@ public:
+      */
+     FilterChain* filterChain() const;
+ 
++    /**
++     * Keyword highlighting: text matching each regular expression is drawn
++     * in its colour (characters in reverse video keep theirs). Replaces the
++     * previous rules; an empty list turns highlighting off.
++     */
++    void setHighlightRules(const QList<QPair<QRegularExpression, QColor>>& rules);
++
+     /**
+      * Updates the filters in the display's filter chain.  This will cause
+      * the hotspots to be updated to match the current image.
+@@ -873,6 +883,11 @@ private:
+     // list of filters currently applied to the display.  used for links and
+     // search highlight
+     TerminalImageFilterChain* _filterChain;
++    QList<HighlightFilter*> _highlightFilters;
++    // Per cell of _image: 0 or the highlight colour (0xffRRGGBB), rebuilt
++    // from the highlight hotspots at every paint.
++    std::vector<QRgb> _highlightColors;
++    void computeHighlightColors();
+     QRegion _mouseOverHotspotArea;
+ 
+     QTermWidget::KeyboardCursorShape _cursorShape;
+diff --git a/lib/qtermwidget.cpp b/lib/qtermwidget.cpp
+index 14ecdd4..d0c3aae 100644
+--- a/lib/qtermwidget.cpp
++++ b/lib/qtermwidget.cpp
+@@ -780,6 +780,11 @@ QUrl QTermWidget::reportedWorkingUrl() const
+     return m_impl->m_session->reportedWorkingUrl();
+ }
+ 
++void QTermWidget::setHighlightRules(const QList<QPair<QRegularExpression, QColor>>& rules)
++{
++    m_impl->m_terminalDisplay->setHighlightRules(rules);
++}
++
+ void QTermWidget::setMonitorActivity(bool enabled)
+ {
+     m_impl->m_session->setMonitorActivity(enabled);
+diff --git a/lib/qtermwidget.h b/lib/qtermwidget.h
+index 12055b1..6da869e 100644
+--- a/lib/qtermwidget.h
++++ b/lib/qtermwidget.h
+@@ -19,6 +19,9 @@
+ #ifndef _Q_TERM_WIDGET
+ #define _Q_TERM_WIDGET
+ 
++#include <QColor>
++#include <QPair>
++#include <QRegularExpression>
+ #include <QTranslator>
+ #include <QUrl>
+ #include <QWidget>
+@@ -211,6 +214,14 @@ public:
+      */
+     QUrl reportedWorkingUrl() const;
+ 
++    /**
++     * Keyword highlighting: the text matching each regular expression is
++     * drawn in its colour, on screen and in the scrollback. Replaces the
++     * previous rules; an empty list turns highlighting off. Copying and
++     * searching are not affected.
++     */
++    void setHighlightRules(const QList<QPair<QRegularExpression, QColor>>& rules);
++
+     void setMonitorActivity(bool) override;
+     void setMonitorSilence(bool) override;
+     void setSilenceTimeout(int seconds) override;
+-- 
+2.43.0
+

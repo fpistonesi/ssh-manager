@@ -5,6 +5,7 @@
 
 #include "askpass.h"
 #include "foreignimport.h"
+#include "highlight.h"
 #include "localshells.h"
 #include "monitor.h"
 #include "sessionend.h"
@@ -57,6 +58,7 @@ private slots:
     void sessionEndNetwork();
     void sessionRestoreRecord();
     void monitorSamples();
+    void highlightRules();
 
 private:
     QTemporaryDir settingsDir_;
@@ -942,6 +944,50 @@ void CoreTest::monitorSamples()
     QCOMPARE(bare.load1, -1.0);
     QCOMPARE(monitor::formatHtml(monitor::compute(monitor::Sample(), bare, 0), colors),
              QStringLiteral("Utenti 0"));
+}
+
+void CoreTest::highlightRules()
+{
+    // The defaults are valid and find what they promise, as whole words.
+    const QList<highlight::Rule> defaults = highlight::defaults();
+    QCOMPARE(defaults.size(), 3);
+    const auto compiled = highlight::compile(defaults);
+    QCOMPARE(compiled.size(), 3);
+    const auto matches = [&](int rule, const QString &text) {
+        return compiled.at(rule).first.match(text).hasMatch();
+    };
+    QVERIFY(matches(0, "ssh: connect to host web port 22: Connection refused"));
+    QVERIFY(matches(0, "E: Unable to fetch: ERROR 404"));       // case-insensitive
+    QVERIFY(!matches(0, "an errorless run"));                     // whole words only
+    QVERIFY(matches(1, "WARNING: the key changed"));
+    QVERIFY(matches(2, "   Active: active (running) since Mon"));
+    QVERIFY(!matches(2, "token"));
+
+    // Saved and read back; an empty list stays empty (a choice), broken JSON
+    // gives the defaults.
+    QList<highlight::Rule> mine = defaults;
+    mine[1].enabled = false;
+    mine.append({QStringLiteral(R"(\bORA-\d+\b)"), QColor(Qt::magenta), true, true});
+    QCOMPARE(highlight::decode(highlight::encode(mine)), mine);
+    QVERIFY(highlight::decode(highlight::encode({})).isEmpty());
+    QCOMPARE(highlight::decode(QStringLiteral("not json")), defaults);
+    highlight::save(mine);
+    QCOMPARE(highlight::load(), mine);
+    QSettings().remove("highlight/rules");
+    QCOMPARE(highlight::load(), defaults);
+
+    // Disabled rules are left out; case sensitivity is honoured.
+    const auto mineCompiled = highlight::compile(mine);
+    QCOMPARE(mineCompiled.size(), 3);
+    QVERIFY(mineCompiled.last().first.match("ORA-00942").hasMatch());
+    QVERIFY(!mineCompiled.last().first.match("ora-00942").hasMatch());
+
+    // Unusable patterns are refused (and skipped by compile()).
+    QVERIFY(highlight::patternError(QStringLiteral(R"(\berror\b)")).isEmpty());
+    QVERIFY(!highlight::patternError(QStringLiteral("(unclosed")).isEmpty());
+    QVERIFY(!highlight::patternError(QStringLiteral("x*")).isEmpty()); // matches empty text
+    QVERIFY(!highlight::patternError(QString()).isEmpty());
+    QVERIFY(highlight::compile({{QStringLiteral("(bad"), QColor(Qt::red)}}).isEmpty());
 }
 
 void CoreTest::sessionRestoreRecord()

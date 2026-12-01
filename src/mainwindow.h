@@ -8,8 +8,11 @@
 
 #include <QSystemTrayIcon>
 
+#include <QColor>
 #include <QHash>
 #include <QIcon>
+#include <QPair>
+#include <QRegularExpression>
 #include <QSet>
 #include <QList>
 #include <QMainWindow>
@@ -309,6 +312,10 @@ private:
     QAction *autoReconnectAction_ = nullptr;
     QAction *offerRestoreAction_ = nullptr;
     QAction *monitorAction_ = nullptr;
+    QAction *highlightAction_ = nullptr;
+    QAction *highlightRulesAction_ = nullptr;
+    QList<QPair<QRegularExpression, QColor>> highlightCompiled_; // empty: off
+    void refreshHighlightRules();
     QString monitorUnavailableReason(const Connection &connection,
                                      const QVector<Connection> &chain) const;
     void attachMonitor(SessionView *session);

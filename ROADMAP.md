@@ -470,13 +470,28 @@ quelle con credenziali salvate. Si ferma con la sessione. Test: parsing, calcolo
 ferma all'uscita. Corretto insieme: "Chiudi" nella barra di fine sessione ora chiude solo quella
 sessione anche in una finestra divisa e funziona nelle finestre staccate.
 
-### 27. Evidenziazione di parole chiave nel terminale
+### 27. Evidenziazione di parole chiave nel terminale — FATTO
 Regole espressione regolare → colore, con valori predefiniti per error/warning/ok; richiede
 una patch qtermwidget 0005 facoltativa.
 
 **Perché:** rende leggibili log e output lunghi; presente in MobaXterm.
 
 **Sforzo:** M.
+
+Stato: FATTO. Patch qtermwidget 0005 (`setHighlightRules()`, rilevata da CMake): un
+`HighlightFilter` trova le corrispondenze sullo schermo e nella cronologia, e il loro colore
+sostituisce quello del testo solo nel disegno, quindi copia, ricerca e log restano identici e i
+link evidenziati restano cliccabili. "Evidenzia parole chiave" (Sessioni › Evidenziazione, attivo
+per default, anche nella palette) vale per tutte le sessioni; "Regole di evidenziazione…" apre
+l'editor: espressione, colore, maiuscole sì/no, attiva sì/no, ordine (vale la regola più in
+basso), ritorno alle predefinite; le espressioni non valide o che corrispondono al testo vuoto
+vengono segnalate e rifiutate. Predefinite, a parole intere: errori in rosso (error, failed,
+refused, denied, fatal...), avvisi in ambra (warning, deprecated, timeout...), esiti positivi in
+verde (ok, success, passed, done, "active (running)"). Regole nelle impostazioni
+(`highlight/rules`). Test: regole, salvataggio e validazione in `test_core` (ha trovato che
+"active (running)" non veniva riconosciuto per via di `\b` dopo la parentesi); in `test_session` il
+terminale disegnato ha il colore della regola solo sulla parola, e lo perde togliendo le regole.
+Non fatte: regole per singola connessione.
 
 ### 15. Internazionalizzazione e accessibilità dell'app principale — IN CORSO
 Risorse IT/EN, navigazione completa da tastiera, nomi accessibili e contrasto adeguato.
@@ -600,7 +615,7 @@ condividere qualche host con un altro tecnico bisogna dargli tutto o ricopiare a
 
 ## Sequenza consigliata
 
-Completati: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 17, 19, 21, 22, 24, 26; PuTTY del 20. Prossimi
+Completati: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 17, 19, 21, 22, 24, 26, 27; PuTTY del 20. Prossimi
 passi, per milestone:
 
 1. **M1 — Migrazione:** fatta, tranne l'import da MobaXterm (20), in attesa di un file di
@@ -611,5 +626,5 @@ passi, per milestone:
    e sessioni persistenti (1: tmux, riconnessione automatica, riapertura all'avvio).
 4. **M4 — Layout:** fatta: schermo intero, finestre staccabili e terminale diviso (14).
 5. **M5 — Protocolli:** seriale e Telnet (25), RDP/VNC via tunnel (23).
-6. **M6 — Rifiniture** (anticipata rispetto a M5): barra di monitoraggio (26) fatta; poi
-   evidenziazione (27); registrazione avanzata (28) solo se serve per audit.
+6. **M6 — Rifiniture** (anticipata rispetto a M5): barra di monitoraggio (26) ed evidenziazione
+   (27) fatte; registrazione avanzata (28) solo se serve per audit.

@@ -827,6 +827,15 @@ void SessionView::setMonitorPlan(const SshPlan &plan, int intervalSeconds)
     });
 }
 
+void SessionView::setHighlightRules(const QList<QPair<QRegularExpression, QColor>> &rules)
+{
+#ifdef SSHMANAGER_QTW_HIGHLIGHT
+    terminal_->setHighlightRules(rules);
+#else
+    Q_UNUSED(rules)
+#endif
+}
+
 void SessionView::setMonitorUnavailable(const QString &reason)
 {
     removeMonitor();

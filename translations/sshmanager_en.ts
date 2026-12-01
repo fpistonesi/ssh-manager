@@ -4954,6 +4954,46 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <source>la password non è salvata: riapri la sessione</source>
             <translation>the password is not saved: reopen the session</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Evidenzia parole chiave</source>
+            <translation>Highlight keywords</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Evidenzia</source>
+            <translation>Highlight</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Colora nel terminale le parole che corrispondono alle regole (errori in rosso, avvisi in ambra, esiti positivi in verde), in tutte le sessioni</source>
+            <translation>Colours the words that match the rules in the terminal (errors in red, warnings in amber, success in green), in every session</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Regole di evidenziazione…</source>
+            <translation>Highlighting rules…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Regole</source>
+            <translation>Rules</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Espressioni regolari e colori dell'evidenziazione</source>
+            <translation>Regular expressions and colours of the highlighting</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Richiede la patch 0005 di qtermwidget</source>
+            <translation>Needs qtermwidget patch 0005</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Evidenziazione</source>
+            <translation>Highlighting</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -6160,6 +6200,102 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <location filename="../src/monitor.cpp" line="0" />
             <source>connessione interrotta, nuovo tentativo tra 30 s</source>
             <translation>connection lost, trying again in 30 s</translation>
+        </message>
+    </context>
+    <context>
+        <name>highlight</name>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Espressione vuota</source>
+            <translation>Empty expression</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>L'espressione corrisponde al testo vuoto, quindi a niente</source>
+            <translation>The expression matches empty text, so it matches nothing</translation>
+        </message>
+    </context>
+    <context>
+        <name>HighlightDialog</name>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Regole di evidenziazione</source>
+            <translation>Highlighting rules</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Il testo del terminale che corrisponde a un'espressione regolare viene mostrato nel suo colore, in tutte le sessioni. Dove due regole corrispondono vale quella più in basso. Esempio: \bORA-\d+\b per gli errori Oracle.</source>
+            <translation>Terminal text that matches a regular expression is shown in its colour, in every session. Where two rules match, the lower one wins. Example: \bORA-\d+\b for Oracle errors.</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Attiva</source>
+            <translation>On</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Espressione regolare</source>
+            <translation>Regular expression</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Colore</source>
+            <translation>Colour</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Maiuscole</source>
+            <translation>Case</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Aggiungi</source>
+            <translation>Add</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Rimuovi</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Su</source>
+            <translation>Up</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Giù</source>
+            <translation>Down</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Predefinite</source>
+            <translation>Defaults</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Torna alle regole per errori, avvisi ed esiti positivi</source>
+            <translation>Back to the rules for errors, warnings and success messages</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Scegli il colore</source>
+            <translation>Choose the colour</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Colore dell'evidenziazione</source>
+            <translation>Highlight colour</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Distingui maiuscole e minuscole</source>
+            <translation>Match case</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>L'espressione alla riga %1 non è valida: %2</source>
+            <translation>The expression on row %1 is not valid: %2</translation>
         </message>
     </context>
 </TS>

@@ -63,6 +63,9 @@ commands, snippets and host health checks.
 - Local terminal with a choice of shell: Command Prompt, Windows PowerShell, PowerShell 7, each
   WSL distribution and Git Bash on Windows; the shells of `/etc/shells` on Linux.
 - Session end bar showing the reason, exit code and duration, with one-click **Reconnect**.
+- Keyword highlighting (*Sessions › Highlighting*, on by default): errors in red, warnings in
+  amber, success messages in green, with editable regular-expression rules; only the drawing
+  changes, so copy, search and logs keep the plain text (needs qtermwidget patch 0005).
 - Optional monitoring bar under each SSH session (*Sessions › Terminal*, off by default): the
   server's CPU, load, memory, root disk, network and logged-in users every 5 seconds, from a
   second ssh connection per session (the server's logs show it as one more login). It never

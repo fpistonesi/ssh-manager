@@ -7,6 +7,7 @@
 #include "splithost.h"
 #include "filetransferdialog.h"
 #include "foreignimport.h"
+#include "highlight.h"
 #include "localshells.h"
 #include "vault.h"
 #include "vaultbackup.h"
@@ -683,6 +684,41 @@ void MainWindow::createActions()
         }
     });
 
+    highlightAction_ = new QAction(tr("Evidenzia parole chiave"), this);
+    highlightAction_->setIconText(tr("Evidenzia"));
+    highlightAction_->setCheckable(true);
+    highlightAction_->setChecked(highlight::enabled());
+    highlightAction_->setToolTip(
+        tr("Colora nel terminale le parole che corrispondono alle regole (errori in rosso, avvisi "
+           "in ambra, esiti positivi in verde), in tutte le sessioni"));
+    connect(highlightAction_, &QAction::toggled, this, [this](bool on) {
+        highlight::setEnabled(on);
+        refreshHighlightRules();
+    });
+    highlightRulesAction_ = new QAction(tr("Regole di evidenziazione…"), this);
+    highlightRulesAction_->setIconText(tr("Regole"));
+    highlightRulesAction_->setToolTip(tr("Espressioni regolari e colori dell'evidenziazione"));
+    connect(highlightRulesAction_, &QAction::triggered, this, [this] {
+        HighlightDialog dialog(highlight::load(), this);
+        if (dialog.exec() != QDialog::Accepted)
+            return;
+        QList<highlight::Rule> rules = dialog.rules();
+        rules.erase(std::remove_if(rules.begin(), rules.end(),
+                                   [](const highlight::Rule &rule) { return rule.pattern.isEmpty(); }),
+                    rules.end());
+        highlight::save(rules);
+        refreshHighlightRules();
+    });
+#ifndef SSHMANAGER_QTW_HIGHLIGHT
+    // qtermwidget without patch 0005: nothing to colour with.
+    for (QAction *action : {highlightAction_, highlightRulesAction_}) {
+        action->setEnabled(false);
+        action->setToolTip(tr("Richiede la patch 0005 di qtermwidget"));
+    }
+#endif
+    highlightCompiled_ = highlight::enabled() ? highlight::compile(highlight::load())
+                                              : QList<QPair<QRegularExpression, QColor>>();
+
     offerRestoreAction_ = new QAction(tr("Riapri le sessioni all'avvio"), this);
     offerRestoreAction_->setIconText(tr("Riapri all'avvio"));
     offerRestoreAction_->setCheckable(true);
@@ -1010,7 +1046,8 @@ void MainWindow::createActions()
         {copyKeyAction_, "key-send"},           {recordAction_, "record"},
         {importPuttyAction_, "file-import"},    {backupsAction_, "backup"},
         {autoReconnectAction_, "refresh"},      {offerRestoreAction_, "history"},
-        {monitorAction_, "health"},
+        {monitorAction_, "health"},             {highlightAction_, "filter"},
+        {highlightRulesAction_, "edit"},
         {saveOutputAction_, "save"},            {logSettingsAction_, "folder-log"},
     };
     for (const auto &entry : actionIcons) {
@@ -1246,6 +1283,8 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
             makeGroup(tr("Terminale"),
                       {makeButton(terminalAction_, tabs), makeStack({autoReconnectAction_, offerRestoreAction_, monitorAction_}, tabs)},
                       tabs),
+            makeGroup(tr("Evidenziazione"),
+                      {makeStack({highlightAction_, highlightRulesAction_}, tabs)}, tabs),
             makeGroup(tr("Registrazione"),
                       {makeButton(recordAction_, tabs),
                        makeStack({saveOutputAction_, logSettingsAction_}, tabs)},
@@ -5052,6 +5091,15 @@ void MainWindow::openConnection(const QString &id, const QString &tmuxSession)
     }
 }
 
+// The highlighting rules (or none, when it is off) for every open session.
+void MainWindow::refreshHighlightRules()
+{
+    highlightCompiled_ = highlightAction_->isChecked() ? highlight::compile(highlight::load())
+                                                       : QList<QPair<QRegularExpression, QColor>>();
+    for (SessionView *session : std::as_const(sessions_))
+        session->setHighlightRules(highlightCompiled_);
+}
+
 // Why a second, unattended connection to this host would have to ask
 // something (empty: it would not).
 QString MainWindow::monitorUnavailableReason(const Connection &connection,
@@ -5404,7 +5452,8 @@ QList<QPair<QAction *, QString>> MainWindow::allCommands() const
         batchAction_,            healthAction_,           reachabilityAction_,
         checkReachabilityAction_, externalToolsAction_,   broadcastAction_,
         includeAction_,          terminalAction_,         autoReconnectAction_,
-        offerRestoreAction_,     monitorAction_,          recordAction_,
+        offerRestoreAction_,     monitorAction_,          highlightAction_,
+        highlightRulesAction_,   recordAction_,
         saveOutputAction_,
         logSettingsAction_,      newSnippetAction_,       previousSessionAction_,
         nextSessionAction_,      closeSessionAction_,     closeAllAction_,
@@ -6094,6 +6143,8 @@ void MainWindow::startSession(const Connection &connection, const SshPlan &plan)
 
     addSessionSubWindow(session);
     lastDetached_ = nullptr; // the new session is the one in use
+    if (!highlightCompiled_.isEmpty())
+        session->setHighlightRules(highlightCompiled_);
 
     sessions_.append(session);
     session->setBroadcastActive(broadcastAction_->isChecked());

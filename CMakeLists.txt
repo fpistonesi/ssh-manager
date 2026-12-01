@@ -87,6 +87,8 @@ add_executable(sshmanager
   src/hosthealth.h
   src/monitor.cpp
   src/monitor.h
+  src/highlight.cpp
+  src/highlight.h
   src/apptheme.cpp
   src/apptheme.h
 )
@@ -141,6 +143,16 @@ else()
                  "terminal folder (see patches/qtermwidget)")
 endif()
 
+# 0005: keyword highlighting.
+string(FIND "${_qtw_header_text}" "setHighlightRules" _qtw_found)
+if(NOT _qtw_found EQUAL -1)
+  target_compile_definitions(sshmanager PRIVATE SSHMANAGER_QTW_HIGHLIGHT=1)
+  message(STATUS "qtermwidget: setHighlightRules() available, keyword highlighting enabled")
+else()
+  message(STATUS "qtermwidget: no setHighlightRules(), no keyword highlighting "
+                 "(see patches/qtermwidget)")
+endif()
+
 # Compile the translator catalogs and embed them under :/i18n.
 qt_add_lrelease(
   TS_FILES
@@ -178,6 +190,7 @@ if(SSHMANAGER_BUILD_TESTS)
     src/sessionend.cpp
     src/sessionrestore.cpp
     src/monitor.cpp
+    src/highlight.cpp
     src/model.cpp
     src/crypto.cpp
     src/paths.cpp
@@ -200,6 +213,7 @@ if(SSHMANAGER_BUILD_TESTS)
     src/localshells.cpp
     src/sessionview.cpp
     src/monitor.cpp
+    src/highlight.cpp
     src/sessionend.cpp
     src/sessionlog.cpp
     src/snippets.cpp

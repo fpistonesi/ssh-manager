@@ -33,7 +33,7 @@ Legenda: ✅ presente · 🟡 parziale · ❌ assente.
 | Macro | ✅ registrazione dei tasti | 🟡 snippet con variabili (anche nella palette), comando all'avvio | Niente registrazione dei tasti |
 | Registrazione delle sessioni | ✅ log automatico su file | ✅ log in testo con data e ora, regole per tag, conservazione, "Salva output" | Fatto (8); replay, cifratura e oscuramento nel punto 28 |
 | Barra di monitoraggio remoto | ✅ CPU, RAM, rete, disco sotto il terminale | ✅ barra facoltativa (CPU, carico, RAM, disco, rete, utenti) e finestra "Stato dell'host" | Fatto (26) |
-| Evidenziazione di parole chiave | ✅ error/warning/ok colorati | ❌ | **Da fare (27)**, bassa priorità |
+| Evidenziazione di parole chiave | ✅ error/warning/ok colorati | ✅ regole modificabili, predefinite per errori/avvisi/ok (patch 0005) | Fatto (27) |
 | Shell locali | ✅ bash (Cygwin), WSL, PowerShell, cmd | ✅ cmd, PowerShell, pwsh, WSL, Git Bash | Fatto (24) |
 | Telnet, Rlogin, Rsh | ✅ | ❌ | **Da fare (25)** solo Telnet |
 | Console seriale | ✅ | ❌ | **Da fare (25)** |

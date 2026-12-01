@@ -8,6 +8,7 @@
 #include "detachedwindow.h"
 #include "splithost.h"
 #include "filetransferdialog.h"
+#include "highlight.h"
 #include "localshells.h"
 #include "sessionlog.h"
 #include "sessionview.h"
@@ -56,6 +57,7 @@ private slots:
     void shortcutsInTerminal();
     void paletteUnavailableCommands();
     void monitorAgainstServer();
+    void highlightInTerminal();
     void reconnectCountdown();
     void networkDropAgainstServer();
 
@@ -1003,6 +1005,76 @@ void SessionTest::monitorAgainstServer()
     view.sendText(QStringLiteral("exit\r"));
     QVERIFY(waitFor([&] { return ended.count() > 0; }, 15000));
     QVERIFY2(bar->text().contains(QStringLiteral("fermo")), qPrintable(bar->text()));
+}
+
+// Keyword highlighting draws the matching text in the rule's colour (counted
+// on the rendered terminal), and stops when the rules are removed.
+void SessionTest::highlightInTerminal()
+{
+#ifndef SSHMANAGER_QTW_HIGHLIGHT
+    QSKIP("qtermwidget without patch 0005");
+#else
+    Connection connection;
+    connection.id = QStringLiteral("highlight");
+    connection.name = QStringLiteral("highlight");
+    connection.local = true;
+    SessionView view(connection, shellPlan(QStringLiteral(
+#ifdef _WIN32
+                                     "echo plain words && echo MARKED words MARKED && pause >nul"
+#else
+                                     "echo plain words; echo MARKED words MARKED; sleep 30"
+#endif
+                                     )));
+    view.resize(800, 300);
+    view.show();
+    view.start();
+    QWidget *display = view.terminal()->focusProxy();
+    QVERIFY(display);
+
+    const QColor magenta(255, 0, 255);
+    const auto magentaPixels = [&] {
+        const QImage image = display->grab().toImage();
+        int count = 0;
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                const QColor c = image.pixelColor(x, y);
+                if (c.red() > 200 && c.blue() > 200 && c.green() < 90)
+                    ++count;
+            }
+        }
+        return count;
+    };
+    QString ignored;
+    const QString screen = dir_.filePath(QStringLiteral("highlight.txt"));
+    QVERIFY(waitFor([&] {
+        return view.saveOutput(screen, &ignored) && readAll(screen).contains(QStringLiteral("MARKED words"));
+    }));
+    QTest::qWait(300);
+    QCOMPARE(magentaPixels(), 0); // nothing magenta without rules
+
+    view.setHighlightRules({{QRegularExpression(QStringLiteral("\\bMARKED\\b")), magenta}});
+    QVERIFY2(waitFor([&] { return magentaPixels() > 30; }, 3000), "the keyword is not coloured");
+    const int coloured = magentaPixels();
+    if (const QString snapshots = qEnvironmentVariable("SSHM_SNAPSHOT_DIR"); !snapshots.isEmpty())
+        display->grab().save(QDir(snapshots).filePath(QStringLiteral("highlight.png")));
+
+    // The text itself is unchanged (copy, search, logs).
+    QVERIFY(view.saveOutput(screen, &ignored));
+    QVERIFY(readAll(screen).contains(QStringLiteral("MARKED words MARKED")));
+
+    view.setHighlightRules({});
+    QVERIFY2(waitFor([&] { return magentaPixels() == 0; }, 3000), "the colour stayed after removing the rules");
+    qInfo("magenta pixels with the rule: %d", coloured);
+
+    // The rules editor gives back what it was given.
+    HighlightDialog dialog(highlight::defaults());
+    dialog.show();
+    QCOMPARE(dialog.rules(), highlight::defaults());
+    if (const QString snapshots = qEnvironmentVariable("SSHM_SNAPSHOT_DIR"); !snapshots.isEmpty()) {
+        QTest::qWait(200);
+        dialog.grab().save(QDir(snapshots).filePath(QStringLiteral("highlight-dialog.png")));
+    }
+#endif
 }
 
 // Commands that cannot run now stay in the palette: greyed, after the

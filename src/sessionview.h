@@ -4,7 +4,11 @@
 #include "sessionend.h"
 #include "sshcommand.h"
 
+#include <QColor>
 #include <QElapsedTimer>
+#include <QList>
+#include <QPair>
+#include <QRegularExpression>
 #include <QWidget>
 
 #include <memory>
@@ -77,6 +81,10 @@ public:
     // seconds later, once the session has logged in.
     void setMonitorPlan(const SshPlan &plan, int intervalSeconds = 5);
     void setMonitorUnavailable(const QString &reason);
+
+    // Keyword highlighting (highlight.h; needs qtermwidget patch 0005, does
+    // nothing without it). An empty list turns it off.
+    void setHighlightRules(const QList<QPair<QRegularExpression, QColor>> &rules);
     void removeMonitor();
     bool hasMonitor() const { return monitor_ != nullptr; }
 
