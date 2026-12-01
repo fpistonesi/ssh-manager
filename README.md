@@ -1,25 +1,103 @@
-# SSH Manager
+<p align="center">
+  <img src="docs/images/banner.svg" alt="SSH Manager: SSH sessions, tunnels and files, one encrypted vault" width="100%">
+</p>
 
-A desktop SSH session manager for **Linux** and **Windows**, written in C++17 with **Qt 6**
-and **QTermWidget**, built on top of the system **OpenSSH** client.
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue.svg" alt="License: GPL v3"></a>
+  <img src="https://img.shields.io/badge/version-1.1.0-2f81f7.svg" alt="Version 1.1.0">
+  <img src="https://img.shields.io/badge/Qt-6-41cd52.svg" alt="Qt 6">
+  <img src="https://img.shields.io/badge/C%2B%2B-17-00599c.svg" alt="C++17">
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey.svg" alt="Platforms: Windows, Linux">
+</p>
 
-Connections, passwords and private keys live in a single encrypted vault protected by a
-master password. Sessions open in tabs or MDI windows with a full terminal, and the app adds
-the tools you usually reach for around SSH: file transfer, tunnels, jump hosts, batch
-commands, snippets and host health checks.
+<p align="center">
+  <a href="#download"><b>Download</b></a> ·
+  <a href="#features"><b>Features</b></a> ·
+  <a href="#building-on-linux"><b>Build</b></a> ·
+  <a href="#getting-started"><b>Getting started</b></a> ·
+  <a href="ROADMAP.md"><b>Roadmap</b></a>
+</p>
 
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-![Qt 6](https://img.shields.io/badge/Qt-6-41cd52.svg)
-![Platforms](https://img.shields.io/badge/platform-Linux%20%7C%20Windows-lightgrey.svg)
+**SSH Manager** is a desktop SSH session manager for **Windows** and **Linux**, written in
+C++17 with **Qt 6** and **QTermWidget** on top of the system **OpenSSH** client.
+
+Connections, passwords, private keys and TOTP secrets live in one vault encrypted with
+AES-256-GCM and protected by a master password. Sessions open in tabs, MDI windows, split
+panes or separate windows with a full terminal. Around them, the app has the tools you
+usually reach for with SSH: a file panel that follows the shell, tunnels run as services,
+tmux sessions that survive disconnections, batch commands, snippets, a monitoring bar and
+keyword highlighting.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/main-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/main-light.png">
+  <img src="docs/images/main-dark.png" alt="Main window: connection tree, Files panel following the shell folder, a session with keyword highlighting and the monitoring bar">
+</picture>
+
+<p align="center"><sub>Connection tree, Files panel following the shell's folder, keyword highlighting and
+the server monitoring bar. Every screenshot shows the real app against a test server.</sub></p>
+
+## Highlights
+
+|  |  |
+|---|---|
+| 🔐 **One encrypted vault**: connections, passwords, keys and TOTP secrets in a single AES-256-GCM file, with auto-lock, rotated backups and a credential audit. | 🧭 **Command palette** (`Ctrl+K`): every connection, command, snippet and local shell, plus `user@host:port` for throwaway sessions. |
+| 🪟 **Your layout**: tabs or MDI, split panes, detachable windows for a second monitor, full screen with `F11`. | ♻️ **Sessions that survive**: tmux on the server, automatic reconnection after network drops, sessions reopened at the next start. |
+| 📁 **Files next to the terminal**: SFTP panel that follows `cd`, a two-pane transfer window with a parallel queue and resume. | 📊 **Server at a glance**: CPU, load, memory, disk and network under each session; errors, warnings and successes highlighted in the output. |
+
+### Split panes and monitoring
+
+<p align="center">
+  <img src="docs/images/split-dark.png" alt="Three split panes of the same server, each with its own monitoring bar" width="100%">
+</p>
+
+### Command palette
+
+<p align="center">
+  <img src="docs/images/palette-dark.png" alt="Ctrl+K command palette listing connections, snippets, local shells and commands" width="100%">
+</p>
+
+### Connections and security
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/connection-dark.png" alt="Connection editor: server, authentication and second factor"></td>
+    <td width="50%"><img src="docs/images/connection-terminal-dark.png" alt="Connection editor: startup command, Files panel follow, tmux and logging"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Password, key or agent authentication, with an optional second factor (OTP or built-in TOTP)</sub></td>
+    <td align="center"><sub>Per-connection startup command, folder following, tmux and logging</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/images/audit-dark.png" alt="Credential audit: weak, reused and old passwords, missing keys"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><sub>Credential audit: weak, reused or old passwords and risky keys, with SHA256 fingerprints. Nothing secret is shown.</sub></td>
+  </tr>
+</table>
+
+## Download
+
+| Platform | Package |
+|---|---|
+| **Windows 10 1809+ / 11 (x64)** | `SSHManager-1.1.0-win64.zip` from the [Releases](https://github.com/fpistonesi/ssh-manager/releases) page: portable, no installation, no administrator rights |
+| **Linux** | build from source, see [Building on Linux](#building-on-linux) |
+| **macOS** | untested, see [Building on macOS](#building-on-macos-untested) |
+
+On Windows, unzip the archive and run `SSH Manager\sshmanager.exe`. The only requirement is the
+OpenSSH client that ships with Windows (*Settings › Optional features › OpenSSH Client*). Put a
+`vault.db` next to the executable to carry everything on a USB stick (see
+[Portable mode](#portable-mode)).
 
 ## Features
 
-**Vault and security**
+### Vault and security
 - Single encrypted vault (`vault.db`) for connections, credentials and private keys:
   AES-256-GCM, with the key derived through PBKDF2-HMAC-SHA256 (600,000 iterations, random salt).
 - Master password, which can be changed (re-encrypted with a new key and salt).
-- Auto-lock after inactivity (1–60 minutes or never) and manual lock with `Ctrl+Shift+L` (`Ctrl+L` outside the terminal). On lock,
-  sessions are closed and decrypted data is wiped from memory.
+- Auto-lock after inactivity (1–60 minutes or never) and manual lock with `Ctrl+Shift+L`
+  (`Ctrl+L` outside the terminal). On lock, sessions are closed and decrypted data is wiped
+  from memory.
 - Private keys can be imported into the vault, so they never sit unencrypted on disk.
 - Automatic, rotated backups of the encrypted vault (daily, and before imports and password
   changes), optionally to a synced folder, with a restore that checks the backup first.
@@ -29,7 +107,7 @@ commands, snippets and host health checks.
 - Host key verification on first connection (SHA-256 fingerprint) and a known-hosts manager
   that shows the fingerprint, first-seen date and the connections that use each key.
 
-**Connections**
+### Connections
 - Tree of folders and connections with:
   - search and filters (favourites, tags);
   - drag-and-drop reordering, or natural alphabetical sorting;
@@ -57,7 +135,7 @@ commands, snippets and host health checks.
 - Import of PuTTY saved sessions, from this computer's registry or from a `.reg` export
   (port forwardings and SSH proxies included).
 
-**Sessions and terminal**
+### Sessions and terminal
 - Tabbed or MDI view, with dockable panels whose layout is saved; full screen for the active
   session (`F11`); any session can be detached into its own window (another monitor, say)
   and reattached without restarting it (`Ctrl+Shift+D`).
@@ -90,7 +168,7 @@ commands, snippets and host health checks.
 - Light, dark and system themes, switched live.
 - English and Italian user interface.
 
-**Tools**
+### Tools
 - **File transfer** (`Ctrl+Shift+U`) over SFTP: a two-pane browser with a parallel queue,
   resume and retry, rename, delete and chmod, drag and drop, editing remote files with a
   local editor, and bookmarks.
@@ -111,7 +189,9 @@ commands, snippets and host health checks.
 - **External tools** (ping, traceroute, port test, FTP, browser, …) launched on a connection
   with host/port/user variables.
 
-See [ROADMAP.md](ROADMAP.md) for what is planned (in Italian).
+See [ROADMAP.md](ROADMAP.md) for what is done and what is planned (in Italian), and
+[docs/confronto-mobaxterm.md](docs/confronto-mobaxterm.md) for a feature comparison with
+MobaXterm.
 
 ## Requirements
 
@@ -129,7 +209,7 @@ The app calls the OpenSSH client for every connection, so `ssh` must be installe
 
 ### QTermWidget patches
 
-[`patches/qtermwidget`](patches/qtermwidget/README.md) contains three patches for
+[`patches/qtermwidget`](patches/qtermwidget/README.md) contains five patches for
 [lxqt/qtermwidget](https://github.com/lxqt/qtermwidget):
 
 | Patch | Needed for | Without it |
@@ -137,8 +217,10 @@ The app calls the OpenSSH client for every connection, so `ssh` must be installe
 | `0001` ConPTY backend | **Windows** (required) | does not build on Windows |
 | `0002` `cursorLineText()` | automatic per-host command history | history is not recorded |
 | `0003` exit code access | exit code in the session end bar | the reason is still read from the ssh output |
+| `0004` `reportedWorkingUrl()` | Files panel following the terminal folder | the panel stays where you browse it |
+| `0005` `setHighlightRules()` | keyword highlighting | no highlighting |
 
-CMake detects whether `0002` and `0003` are present and disables only the matching features,
+CMake detects whether `0002`–`0005` are present and disables only the matching features,
 so a distribution's stock `qtermwidget6` package works on Linux.
 
 ## Building on Linux
@@ -172,7 +254,7 @@ available, build QTermWidget from source (next step).
 ### 2. QTermWidget from source (optional)
 
 Building QTermWidget from source is needed when your distribution has no Qt 6 package, or
-when you want the command history and exit code features:
+when you want the features of patches `0002`–`0005`:
 
 ```bash
 git clone https://github.com/lxqt/lxqt-build-tools.git
@@ -195,7 +277,7 @@ make sure the library is found at run time, for example with
 ### 3. Build and run
 
 ```bash
-git clone <repository-url> ssh-manager
+git clone https://github.com/fpistonesi/ssh-manager.git
 cd ssh-manager
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j"$(nproc)"
@@ -318,7 +400,7 @@ tunnel status relies only on the ssh output. Reports and patches are welcome.
 1. On first launch, create the master password. It cannot be recovered: without it the vault
    cannot be decrypted.
 2. Create a folder (*New folder*), then a connection (`Ctrl+Shift+N`). Alternatively, import
-   your existing hosts from *Vault › OpenSSH › Import from ~/.ssh/config*.
+   your existing hosts from *Vault › OpenSSH › Import from ~/.ssh/config* or from PuTTY.
 3. Double-click a connection (or press `Ctrl+Enter`) to open a session.
 4. Press `Ctrl+K` at any time to search connections and actions, or to type `user@host:port`.
 
@@ -397,25 +479,38 @@ removable drive. The folder must be writable.
 ## Tests
 
 When Qt Test is available, the build also produces two test programs:
-- `test_core`: TOTP against the RFC 6238 vectors, the askpass helper run the way OpenSSH runs
-  it, and the session log filter;
-- `test_session`: session logging and "Save output" through a real terminal running a local
-  shell. On Windows it is a GUI program: pass `-o result.txt,txt` to get the report.
+- `test_core`, without a GUI:
+  - TOTP against the RFC 6238 vectors, and the askpass helper run the way OpenSSH runs it;
+  - the session log filter, vault backups and rotation, the SSH command lines, tmux and
+    "follow the folder" setup;
+  - the reopen-at-startup record, the monitoring bar parser, highlighting rules;
+  - key parsing for the credential audit, against keys made by the real `ssh-keygen`;
+- `test_session`, through real terminals running local shells:
+  - session logging and "Save output";
+  - detach and reattach, split panes;
+  - which shortcut reaches the shell and which the app;
+  - palette entries, keyword highlighting as drawn, the credential audit dialog.
+
+  On Windows it is a GUI program: pass `-o result.txt,txt` to get the report.
 
 ```bash
 cmake --build build && ctest --test-dir build --output-on-failure
 ```
 
-`test_core` also has an optional check of the SSH options against a disposable `sshd` (for
-example a Docker container with `X11Forwarding yes` and `AcceptEnv SSHM_MARK`): set
-`SSHM_E2E_PORT`, `SSHM_E2E_USER` and `SSHM_E2E_PASSWORD` for a server on `127.0.0.1`.
-With the same variables `test_session` runs its server checks too (Files panel); add
-`SSHM_E2E_TMUX` for tmux, `SSHM_E2E_FOLLOW` for "follow the terminal folder" (the user's shell
-must be bash) and `SSHM_E2E_DROP`, a command that takes the server away (for example
-`wsl -e docker pause <container>`), for the network drop.
+Both programs have optional checks against a disposable `sshd` on `127.0.0.1` (for example a
+Docker container). Set `SSHM_E2E_PORT`, `SSHM_E2E_USER` and `SSHM_E2E_PASSWORD` to enable them:
+- `test_core` checks the SSH options (the server needs `X11Forwarding yes` and
+  `AcceptEnv SSHM_MARK`);
+- `test_session` checks the Files panel and the monitoring bar.
 
-On Windows, run it with Qt's `bin` folder on the `PATH`. Configure with
-`-DSSHMANAGER_BUILD_TESTS=OFF` to skip it.
+More variables add more server checks in `test_session`:
+- `SSHM_E2E_TMUX`: tmux;
+- `SSHM_E2E_FOLLOW`: "follow the terminal folder" (the user's shell must be bash);
+- `SSHM_E2E_DROP`: the network drop. Set it to a command that takes the server away, for
+  example `wsl -e docker pause <container>`.
+
+On Windows, run the tests with Qt's `bin` folder on the `PATH`. Configure with
+`-DSSHMANAGER_BUILD_TESTS=OFF` to skip them.
 
 ## Contributing
 

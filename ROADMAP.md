@@ -6,6 +6,18 @@ rapportati allo sforzo. Lo stato indica cosa è già stato iniziato.
 I punti 20–27 vengono dal confronto con MobaXterm: dettagli, motivazioni e piano di
 implementazione in [docs/confronto-mobaxterm.md](docs/confronto-mobaxterm.md).
 
+## Stato (1° dicembre 2026, versione 1.1.0)
+
+| | Punti |
+|---|---|
+| **Fatti** (21) | 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 17, 18, 19, 21, 22, 24, 26, 27 |
+| **In corso** | 15 (accessibilità), 16 (pacchetti Linux, CI), 20 (manca l'import da MobaXterm) |
+| **Da fare** | 25 seriale e Telnet, 23 RDP/VNC via tunnel (milestone M5); 13 sicurezza locale; 28 solo su richiesta |
+
+Milestone M1–M4 e M6 chiuse (M1 tranne MobaXterm). Ultimo rilascio: **1.1.0**, pacchetto Windows
+portabile `SSHManager-1.1.0-win64.zip`. Il [README](README.md) mostra le funzioni con schermate
+dell'app vera.
+
 ## Priorità alta
 
 ### 1. Sessioni persistenti e riconnessione (tmux/screen) — FATTO
@@ -517,9 +529,14 @@ in cui una regressione silenziosa costa cara.
 
 Stato: packaging Windows con `packaging/windows/package.ps1` (build Release, `windeployqt`,
 licenze, verifica delle DLL e dell'avvio dal pacchetto, zip portabile, installer Inno Setup
-facoltativo) e icona/versione nell'eseguibile. Primi test automatici con QtTest e ctest
-(`tests/test_core.cpp`: TOTP, helper askpass, filtro dei log), compilati quando Qt Test è
-disponibile. Restano i pacchetti Linux, la CI, i test del vault e del parser SFTP.
+facoltativo) e icona/versione nell'eseguibile; rilasci 1.0.0 e 1.1.0 (solo zip). Test automatici
+con QtTest e ctest, compilati quando Qt Test è disponibile: `test_core` (TOTP, helper askpass,
+filtro dei log, backup del vault, comandi ssh, tmux e OSC 7, riapertura delle sessioni, barra di
+monitoraggio, regole di evidenziazione, lettura delle chiavi per il controllo credenziali) e
+`test_session` su terminali veri (log, stacca/riaggancia, terminale diviso, scorciatoie, palette,
+evidenziazione disegnata, dialogo del controllo), con prove facoltative contro un container
+OpenSSH (pannello File, tmux, cartella seguita, monitoraggio, caduta di rete). Restano i pacchetti
+Linux, la CI e i test del parser SFTP.
 
 ### 17. Rifinitura del terminale — COMPLETATO
 Ricerca nello scrollback (da verificare rispetto a quanto già offre QTermWidget), link/IP
@@ -638,7 +655,8 @@ passi, per milestone:
 3. **Backup automatici e audit delle credenziali (18):** fatti.
 4. **M3 — Lavoro quotidiano:** fatta: pannello file che segue la cartella del terminale (22)
    e sessioni persistenti (1: tmux, riconnessione automatica, riapertura all'avvio).
-4. **M4 — Layout:** fatta: schermo intero, finestre staccabili e terminale diviso (14).
-5. **M5 — Protocolli:** seriale e Telnet (25), RDP/VNC via tunnel (23).
+5. **M4 — Layout:** fatta: schermo intero, finestre staccabili e terminale diviso (14).
 6. **M6 — Rifiniture** (anticipata rispetto a M5): barra di monitoraggio (26) ed evidenziazione
    (27) fatte; registrazione avanzata (28) solo se serve per audit.
+7. **Rilascio 1.1.0:** fatto (zip portabile per Windows), README con schermate.
+8. **M5 — Protocolli** (prossimo passo): seriale e Telnet (25), RDP/VNC via tunnel (23).
