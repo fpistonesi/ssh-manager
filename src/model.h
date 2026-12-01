@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QDateTime>
 #include <QHash>
 #include <QJsonObject>
 #include <QString>
@@ -8,6 +9,12 @@
 #include <QVector>
 
 enum class AuthType { Password = 0, KeyFile = 1, Agent = 2 };
+
+// Second authentication factor asked by the server (keyboard-interactive):
+//  - None:   no extra step expected (unknown prompts are still asked);
+//  - Prompt: the user types the code when the server asks for it;
+//  - Totp:   the code is generated from the secret stored in the vault.
+enum class OtpMode { None = 0, Prompt = 1, Totp = 2 };
 
 // Per-connection terminal appearance. Defaults match the classic look.
 struct TerminalProfile {
@@ -41,6 +48,24 @@ struct TunnelConfig {
     bool enabled = true;
 };
 
+// Per-connection ssh client options (see sshcommand.cpp for where each one
+// applies: terminal, tunnels, commands, file transfer).
+struct SshOptions {
+    enum class X11 { Off = 0, Untrusted = 1, Trusted = 2 }; // -X / -Y
+    bool compression = false;   // -C
+    bool forwardAgent = false;  // -A
+    X11 x11 = X11::Off;
+    int keepAliveSeconds = 30;  // ServerAliveInterval, 0 = off
+    // Extra "Key=value" options; checked by sshoptions::validate().
+    QStringList extra;
+
+    bool isDefault() const
+    {
+        return !compression && !forwardAgent && x11 == X11::Off && keepAliveSeconds == 30
+               && extra.isEmpty();
+    }
+};
+
 struct Connection {
     QString id;
     QString name;
@@ -50,10 +75,19 @@ struct Connection {
     AuthType auth = AuthType::Password;
 
     QByteArray password;    // wipeable, encrypted inside the vault
+    // When the stored password was last set (credential audit); invalid
+    // for passwords saved before this was recorded.
+    QDateTime passwordChanged;
     QByteArray passphrase;  // wipeable, encrypted inside the vault
     QByteArray privateKey;  // imported key material, encrypted inside the vault
     QString keyName;        // original file name, for display
     QString keyPath;        // external key file, used when no key is embedded
+
+    OtpMode otp = OtpMode::None;
+    QByteArray totpSecret;  // Base32 text, wipeable, encrypted inside the vault
+    int totpDigits = 6;
+    int totpPeriod = 30;
+    QString totpAlgorithm = QStringLiteral("SHA1");
 
     QString jumpId;
     QString notes;
@@ -61,10 +95,24 @@ struct Connection {
     // Offered in the "go through" list of the other connections.
     bool jumpHost = false;
     QStringList tags;
+    SshOptions ssh;
     QVector<TunnelConfig> tunnels;
+    // Start the enabled tunnels as a background service when the vault is
+    // first unlocked.
+    bool autoStartTunnels = false;
     TerminalProfile terminal;
     // Run on the server when the session opens, then an interactive shell.
     QString startupCommand;
+    // Write every session of this connection to a text log (see SessionLog).
+    bool logSession = false;
+    // Run the session inside tmux on the server, so it survives disconnections.
+    bool useTmux = false;
+    // Set PROMPT_COMMAND in the remote bash so that it reports its folder
+    // (OSC 7) and the Files panel can follow it.
+    bool followDirectory = false;
+    // Transient: the tmux session this terminal attaches to ("sshm-web"),
+    // kept by Reconnect; never saved.
+    QString tmuxSession;
     // Remote folders bookmarked in the file transfer window.
     QStringList remoteBookmarks;
     bool local = false;  // transient local shell, never saved in the vault

@@ -35,6 +35,8 @@
 #include <QPushButton>
 #include <QRegularExpressionValidator>
 #include <QSettings>
+#include <QFileDialog>
+#include <QStandardPaths>
 #include <QSpinBox>
 #include <QSplitter>
 #include <QStandardItemModel>
@@ -231,14 +233,18 @@ bool askPermissions(QWidget *parent, const QString &what, quint32 initial, quint
 } // namespace
 
 FileTransferDialog::FileTransferDialog(const Connection &connection, const SftpPlan &plan,
-                                       QWidget *parent)
-    : QDialog(parent), connection_(connection), plan_(plan)
+                                       QWidget *parent, Layout layout)
+    : QDialog(parent), connection_(connection), plan_(plan), layout_(layout)
 {
     qRegisterMetaType<QVector<RemoteEntry>>("QVector<RemoteEntry>");
 
     setWindowTitle(tr("Trasferimento file — %1").arg(connection_.displayName()));
-    setWindowFlag(Qt::WindowMaximizeButtonHint, true);
-    resize(1180, 760);
+    if (layout_ == Layout::Panel) {
+        setWindowFlags(Qt::Widget); // embedded in the Files dock
+    } else {
+        setWindowFlag(Qt::WindowMaximizeButtonHint, true);
+        resize(1180, 760);
+    }
 
     maxParallel_ = qBound(1, QSettings().value(QStringLiteral("transfer/parallel"), 2).toInt(), 4);
     editRoot_ = QDir::tempPath() + QStringLiteral("/sshmanager-edit-")
@@ -306,7 +312,9 @@ void FileTransferDialog::buildUi()
     };
     localBookmarks_ = bookmarkButton(localBox, tr("Segnalibri locali"));
     localBar->addWidget(localUp);
-    localBar->addWidget(localPathEdit_, 1);
+    // The panel shows the local folder as its "Receive in" row instead.
+    if (layout_ == Layout::Window)
+        localBar->addWidget(localPathEdit_, 1);
     localBar->addWidget(localBookmarks_);
 
     localModel_ = new QFileSystemModel(this);
@@ -380,6 +388,59 @@ void FileTransferDialog::buildUi()
     remoteLayout->addLayout(remoteBar);
     remoteLayout->addWidget(remoteView_, 1);
 
+    if (layout_ == Layout::Panel) {
+#ifdef SSHMANAGER_QTW_WORKING_URL
+        followButton_ = new QToolButton(remoteBox);
+        followButton_->setText(tr("Segui"));
+        followButton_->setCheckable(true);
+        followButton_->setAutoRaise(true);
+        followButton_->setChecked(
+            QSettings().value(QStringLiteral("transfer/followTerminal"), true).toBool());
+        followButton_->setToolTip(
+            tr("Segui la cartella del terminale: il pannello va dove ti sposti con cd. Serve "
+               "l'opzione \"Il pannello File segue la cartella del terminale\" della connessione "
+               "(scheda Terminale), o una shell che comunichi già la cartella (OSC 7)."));
+        remoteBar->insertWidget(remoteBar->indexOf(remoteRefresh), followButton_);
+        followHint_ = new QLabel(
+            tr("Questa sessione non comunica la sua cartella. Modifica la connessione, attiva "
+               "\"Il pannello File segue la cartella del terminale\" (scheda Terminale) e riapri "
+               "la sessione."),
+            remoteBox);
+        followHint_->setWordWrap(true);
+        followHint_->setEnabled(false);
+        followHint_->hide();
+        remoteLayout->insertWidget(remoteLayout->indexOf(remoteView_), followHint_);
+        connect(followButton_, &QToolButton::toggled, this, [this](bool on) {
+            QSettings().setValue(QStringLiteral("transfer/followTerminal"), on);
+            if (on)
+                followDirectory(followPath_);
+            updateFollowHint();
+        });
+#endif
+        remoteBox->setTitle(QString());
+        auto *receiveRow = new QHBoxLayout;
+        receiveRow->addWidget(new QLabel(tr("Ricevi in"), remoteBox));
+        localPathEdit_->setParent(remoteBox);
+        localPathEdit_->setToolTip(tr("Cartella di questo computer in cui arrivano i file ricevuti "
+                                      "(doppio clic su un file o \"Ricevi in\" dal menu)"));
+        receiveRow->addWidget(localPathEdit_, 1);
+        auto *chooseFolder = toolButton(remoteBox, QStringLiteral("folder-open"), QStyle::SP_DirOpenIcon,
+                                        tr("Scegli la cartella"));
+        receiveRow->addWidget(chooseFolder);
+        auto *send = toolButton(remoteBox, QStringLiteral("document-send"), QStyle::SP_ArrowUp,
+                                tr("Invia file nella cartella remota…"));
+        receiveRow->addWidget(send);
+        remoteLayout->addLayout(receiveRow);
+        connect(chooseFolder, &QToolButton::clicked, this, [this] {
+            const QString chosen = QFileDialog::getExistingDirectory(this, tr("Ricevi in"), localDir_);
+            if (!chosen.isEmpty()) {
+                navigateLocal(chosen);
+                QSettings().setValue(QStringLiteral("transfer/panelReceiveDir"), localDir_);
+            }
+        });
+        connect(send, &QToolButton::clicked, this, &FileTransferDialog::sendFilesHere);
+    }
+
     // --- Buttons between the panes -----------------------------------------
     auto *actions = new QWidget(splitter);
     auto *actionsLayout = new QVBoxLayout(actions);
@@ -416,7 +477,8 @@ void FileTransferDialog::buildUi()
     auto *queueBar = new QHBoxLayout;
     summaryLabel_ = new QLabel(queueBox);
     queueBar->addWidget(summaryLabel_, 1);
-    queueBar->addWidget(new QLabel(tr("Contemporanei:"), queueBox));
+    auto *parallelLabel = new QLabel(tr("Contemporanei:"), queueBox);
+    queueBar->addWidget(parallelLabel);
     parallel_ = new QSpinBox(queueBox);
     parallel_->setRange(1, 4);
     parallel_->setValue(maxParallel_);
@@ -458,6 +520,22 @@ void FileTransferDialog::buildUi()
     auto *closeButton = new QPushButton(tr("Chiudi"), this);
     bottom->addWidget(closeButton);
     layout->addLayout(bottom);
+
+    if (layout_ == Layout::Panel) {
+        // Remote side only, a compact queue, no Close button: the dock closes.
+        layout->setContentsMargins(2, 2, 2, 2);
+        localBox->hide();
+        actions->hide();
+        closeButton->hide();
+        parallelLabel->hide();
+        parallel_->hide();
+        queueBox->setTitle(QString());
+        queue_->hideColumn(DirectionColumn);
+        remoteView_->hideColumn(3); // permissions: still in the context menu
+        queue_->horizontalHeader()->resizeSection(ProgressColumn, 110);
+        queue_->horizontalHeader()->resizeSection(StateColumn, 120);
+        vertical->setStretchFactor(0, 4);
+    }
 
     // --- Keyboard shortcuts on the panes ------------------------------------
     const auto shortcut = [](QWidget *view, const QKeySequence &key, auto slot, QObject *context) {
@@ -570,9 +648,30 @@ void FileTransferDialog::buildUi()
     connect(editWatcher_, &QFileSystemWatcher::directoryChanged, this,
             &FileTransferDialog::onEditedFileTouched);
 
-    navigateLocal(QDir::homePath());
+    if (layout_ == Layout::Panel) {
+        const QString downloads = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+        const QString saved = QSettings().value(QStringLiteral("transfer/panelReceiveDir")).toString();
+        navigateLocal(!saved.isEmpty() && QFileInfo(saved).isDir()
+                          ? saved
+                          : (downloads.isEmpty() ? QDir::homePath() : downloads));
+        connect(localPathEdit_, &QLineEdit::returnPressed, this, [this] {
+            QSettings().setValue(QStringLiteral("transfer/panelReceiveDir"), localDir_);
+        });
+    } else {
+        navigateLocal(QDir::homePath());
+    }
     updateSummary();
     updateControls();
+}
+
+void FileTransferDialog::sendFilesHere()
+{
+    if (!connected_ || remoteDir_.isEmpty())
+        return;
+    const QStringList files = QFileDialog::getOpenFileNames(
+        this, tr("Invia in %1").arg(remoteDir_), localDir_.isEmpty() ? QDir::homePath() : localDir_);
+    if (!files.isEmpty())
+        enqueue(true, files, remoteDir_);
 }
 
 // ---------------------------------------------------------------------------
@@ -674,10 +773,38 @@ void FileTransferDialog::navigateLocal(const QString &path)
     updateControls();
 }
 
+void FileTransferDialog::setFollowConfigured(bool configured)
+{
+    followConfigured_ = configured;
+    updateFollowHint();
+}
+
+void FileTransferDialog::updateFollowHint()
+{
+    if (followHint_) {
+        followHint_->setVisible(followButton_->isChecked() && !followConfigured_
+                                && followPath_.isEmpty());
+    }
+}
+
+void FileTransferDialog::followDirectory(const QString &path)
+{
+    if (path.isEmpty())
+        return;
+    followPath_ = path;
+    updateFollowHint();
+    // Before the connection is up, onOpened() starts from followPath_.
+    if (!followButton_ || !followButton_->isChecked() || !connected_ || path == remoteDir_)
+        return;
+    navigateRemote(path);
+    quietFailure_ = true;
+}
+
 void FileTransferDialog::navigateRemote(const QString &path)
 {
     if (!browser_ || path.trimmed().isEmpty())
         return;
+    quietFailure_ = false;
     remoteDir_ = path.trimmed();
     remotePathEdit_->setText(remoteDir_);
     setStatus(tr("Lettura di %1…").arg(remoteDir_));
@@ -696,7 +823,12 @@ void FileTransferDialog::onOpened(const QString &home)
     connected_ = true;
     remoteHome_ = home;
     setStatus(tr("Connesso a %1").arg(connection_.target()));
-    navigateRemote(home);
+    if (followButton_ && followButton_->isChecked() && !followPath_.isEmpty()) {
+        navigateRemote(followPath_);
+        quietFailure_ = true;
+    } else {
+        navigateRemote(home);
+    }
     updateControls();
 }
 
@@ -705,6 +837,7 @@ void FileTransferDialog::onListed(const QString &path, const QVector<RemoteEntry
     if (path != remoteDir_)
         return;
     connected_ = true;
+    quietFailure_ = false;
     remoteEntries_ = entries;
     remoteModel_->removeRows(0, remoteModel_->rowCount());
     for (const RemoteEntry &entry : entries) {
@@ -738,6 +871,12 @@ void FileTransferDialog::onFailed(const QString &error)
     if (!connected_) {
         QMessageBox::critical(this, tr("Trasferimento file"), error);
         updateControls();
+        return;
+    }
+    // Following the terminal into a folder SFTP cannot list (no read
+    // permission, another user's home after su): no dialog at every prompt.
+    if (quietFailure_) {
+        quietFailure_ = false;
         return;
     }
     QMessageBox::warning(this, tr("Cartella remota"), error);
@@ -1066,9 +1205,13 @@ void FileTransferDialog::updateSummary()
             break;
         }
     }
+    const QString idle = layout_ == Layout::Panel
+                             ? tr("Doppio clic su un file per riceverlo; trascina qui i file da "
+                                  "inviare.")
+                             : tr("Nessun trasferimento. Trascina file tra i pannelli o usa "
+                                  "Invia/Ricevi.");
     summaryLabel_->setText(jobs_.isEmpty()
-                               ? tr("Nessun trasferimento. Trascina file tra i pannelli o usa "
-                                    "Invia/Ricevi.")
+                               ? idle
                                : tr("In corso: %1 · in coda: %2 · completati: %3 · errori: %4")
                                      .arg(running)
                                      .arg(queued)
@@ -1092,6 +1235,8 @@ void FileTransferDialog::remoteContextMenu(const QPoint &pos)
     download->setEnabled(!entries.isEmpty() && !localDir_.isEmpty());
     QAction *edit = menu.addAction(tr("Modifica con editor locale"));
     edit->setEnabled(singleFile);
+    QAction *send = menu.addAction(tr("Invia file qui…"));
+    send->setEnabled(!remoteDir_.isEmpty());
     menu.addSeparator();
     QAction *newFolder = menu.addAction(tr("Nuova cartella…"));
     QAction *rename = menu.addAction(tr("Rinomina…"));
@@ -1113,6 +1258,8 @@ void FileTransferDialog::remoteContextMenu(const QPoint &pos)
         enqueue(false, selectedRemotePaths(), localDir_);
     else if (chosen == edit)
         remoteEdit();
+    else if (chosen == send)
+        sendFilesHere();
     else if (chosen == newFolder)
         remoteNewFolder();
     else if (chosen == rename)
@@ -1590,6 +1737,9 @@ QString FileTransferDialog::localDropTarget(const QPoint &viewportPos) const
 
 void FileTransferDialog::reject()
 {
+    // Embedded in the dock: Esc must not hide the panel.
+    if (layout_ == Layout::Panel)
+        return;
     if (hasActiveJobs()
         && QMessageBox::question(this, tr("Trasferimento file"),
                                  tr("Ci sono trasferimenti in corso o in coda. Interromperli e "

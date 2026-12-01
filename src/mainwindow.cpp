@@ -2,10 +2,20 @@
 
 #include "commandpalette.h"
 #include "connectiondialog.h"
+#include "credaudit.h"
 #include "crypto.h"
+#include "detachedwindow.h"
+#include "splithost.h"
 #include "filetransferdialog.h"
+#include "foreignimport.h"
+#include "highlight.h"
+#include "localshells.h"
+#include "vault.h"
+#include "vaultbackup.h"
 #include "masterdialog.h"
 #include "paths.h"
+#include "sessionlog.h"
+#include "sessionrestore.h"
 #include "sessionview.h"
 #include "sshcommand.h"
 #include "terminaldialog.h"
@@ -30,6 +40,7 @@
 #include <QPlainTextEdit>
 #include <QProcess>
 #include <QSaveFile>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QStyleHints>
@@ -60,6 +71,8 @@
 #include <QIcon>
 #include <QScrollArea>
 #include <QSet>
+#include <QSpinBox>
+#include <QStackedWidget>
 #include <QStringList>
 #include <QTabBar>
 #include <QTabWidget>
@@ -69,6 +82,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMdiArea>
@@ -81,6 +95,7 @@
 #include <QStatusBar>
 #include <QStyle>
 #include <QSystemTrayIcon>
+#include <QTcpSocket>
 #include <QTimer>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
@@ -269,17 +284,13 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 
     qApp->installEventFilter(this);
 
-    connect(mdi_, &QMdiArea::subWindowActivated, this, [this](QMdiSubWindow *) {
-        const SessionView *current = activeSession();
-        for (SessionView *session : std::as_const(sessions_))
-            session->setActive(session == current);
-        updateSessionAction();
-        highlightActiveSession();
-        rebuildHistoryList();
-        if (!locked_) {
-            if (SessionView *session = activeSession())
-                session->terminal()->setFocus();
-        }
+    connect(mdi_, &QMdiArea::subWindowActivated, this,
+            [this](QMdiSubWindow *) { refreshActiveSession(true); });
+    // Between the main window and detached sessions: no focus change here,
+    // the user may have clicked the tree or a panel.
+    connect(qApp, &QGuiApplication::focusWindowChanged, this, [this](QWindow *window) {
+        if (window)
+            refreshActiveSession(false);
     });
 
     rebuildTree();
@@ -468,6 +479,18 @@ void MainWindow::setTheme(const QString &theme)
 MainWindow::~MainWindow()
 {
     qApp->removeEventFilter(this);
+    sessionRecordFrozen_ = true; // also when the system ends the app without closeEvent
+    // Sessions first, while the window is intact: their "destroyed" handlers
+    // update the lists and close the Files panels.
+    const QList<SessionView *> sessions = sessions_;
+    for (SessionView *session : sessions) {
+        if (DetachedWindow *window = detachedWindowOf(session))
+            delete window; // top-level: nothing else would delete it
+    }
+    const auto windows = mdi_->subWindowList();
+    for (QMdiSubWindow *sub : windows)
+        delete sub;
+    closeFilePanels(true);
 }
 
 void MainWindow::loadSettings()
@@ -489,7 +512,10 @@ void MainWindow::createActions()
     connect(unlockAction_, &QAction::triggered, this, &MainWindow::requestUnlock);
 
     lockAction_ = new QAction(tr("Blocca ora"), this);
-    lockAction_->setShortcut(QKeySequence(QStringLiteral("Ctrl+L")));
+    // Ctrl+Shift variants work in the terminal too, where Ctrl+letter goes to
+    // the shell (see SessionView::eventFilter).
+    lockAction_->setShortcuts({QKeySequence(QStringLiteral("Ctrl+L")),
+                               QKeySequence(QStringLiteral("Ctrl+Shift+L"))});
     connect(lockAction_, &QAction::triggered, this, [this] {
         lockVault();
         statusBar()->showMessage(tr("Archivio bloccato"), 5000);
@@ -517,10 +543,15 @@ void MainWindow::createActions()
     localTerminalAction_->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+T")));
     localTerminalAction_->setToolTip(tr("Apri una shell sul computer locale"));
     connect(localTerminalAction_, &QAction::triggered, this, &MainWindow::openLocalTerminal);
+    // Other shells (PowerShell, WSL, Git Bash...) from the button's arrow.
+    localShellMenu_ = new QMenu(this);
+    localTerminalAction_->setMenu(localShellMenu_);
+    connect(localShellMenu_, &QMenu::aboutToShow, this, &MainWindow::rebuildLocalShellMenu);
 
     quickAction_ = new QAction(tr("Comando rapido…"), this);
     quickAction_->setIconText(tr("Vai a…"));
-    quickAction_->setShortcut(QKeySequence(QStringLiteral("Ctrl+K")));
+    quickAction_->setShortcuts({QKeySequence(QStringLiteral("Ctrl+K")),
+                                QKeySequence(QStringLiteral("Ctrl+Shift+K"))});
     quickAction_->setToolTip(
         tr("Cerca connessioni e azioni, oppure apri una connessione rapida"));
     connect(quickAction_, &QAction::triggered, this, &MainWindow::showQuickPalette);
@@ -561,6 +592,12 @@ void MainWindow::createActions()
                                           "di OpenSSH (HostName, User, Port, IdentityFile, ProxyJump)"));
     connect(importSshConfigAction_, &QAction::triggered, this, &MainWindow::importSshConfig);
 
+    importPuttyAction_ = new QAction(tr("Importa da PuTTY…"), this);
+    importPuttyAction_->setIconText(tr("Da PuTTY"));
+    importPuttyAction_->setToolTip(tr("Crea connessioni dalle sessioni SSH salvate in PuTTY "
+                                      "(da questo computer o da un file .reg)"));
+    connect(importPuttyAction_, &QAction::triggered, this, &MainWindow::importPutty);
+
     exportSshConfigAction_ = new QAction(tr("Esporta per ~/.ssh/config…"), this);
     exportSshConfigAction_->setIconText(tr("Per OpenSSH"));
     exportSshConfigAction_->setToolTip(tr("Blocchi Host per il file di configurazione di OpenSSH, "
@@ -582,8 +619,16 @@ void MainWindow::createActions()
     backupAction_ = new QAction(tr("Backup archivio…"), this);
     connect(backupAction_, &QAction::triggered, this, &MainWindow::backupArchive);
 
+    backupsAction_ = new QAction(tr("Backup automatici e ripristino…"), this);
+    backupsAction_->setIconText(tr("Ripristina"));
+    backupsAction_->setToolTip(tr("Copie automatiche dell'archivio cifrato e ripristino di una "
+                                  "copia precedente"));
+    connect(backupsAction_, &QAction::triggered, this, &MainWindow::showBackups);
+
     quitAction_ = new QAction(tr("Esci"), this);
-    quitAction_->setShortcut(QKeySequence::Quit);
+    // QKeySequence::Quit is empty on Windows: explicit keys.
+    quitAction_->setShortcuts({QKeySequence(QStringLiteral("Ctrl+Q")),
+                               QKeySequence(QStringLiteral("Ctrl+Shift+Q"))});
     connect(quitAction_, &QAction::triggered, this, &MainWindow::quitApplication);
 
     broadcastAction_ = new QAction(tr("Trasmetti input"), this);
@@ -606,9 +651,123 @@ void MainWindow::createActions()
         tr("Colori, font, cursore e cronologia della connessione attiva"));
     connect(terminalAction_, &QAction::triggered, this, &MainWindow::customizeActiveTerminal);
 
+    autoReconnectAction_ = new QAction(tr("Riconnessione automatica"), this);
+    autoReconnectAction_->setIconText(tr("Riconnessione automatica"));
+    autoReconnectAction_->setCheckable(true);
+    autoReconnectAction_->setChecked(
+        QSettings().value(QStringLiteral("sessions/autoReconnect"), true).toBool());
+    autoReconnectAction_->setToolTip(
+        tr("Quando una sessione cade per un problema di rete, riconnettila da sola con attese "
+           "crescenti (con tmux riprende la stessa sessione). Mai dopo un logout o un errore di "
+           "autenticazione."));
+    connect(autoReconnectAction_, &QAction::toggled, this, [](bool on) {
+        QSettings().setValue(QStringLiteral("sessions/autoReconnect"), on);
+    });
+
+    monitorAction_ = new QAction(tr("Barra di monitoraggio"), this);
+    monitorAction_->setIconText(tr("Monitoraggio"));
+    monitorAction_->setCheckable(true);
+    monitorAction_->setChecked(
+        QSettings().value(QStringLiteral("sessions/monitorBar"), false).toBool());
+    monitorAction_->setToolTip(
+        tr("Sotto ogni sessione SSH: CPU, carico, RAM, disco, rete e utenti del server, ogni 5 "
+           "secondi. Usa una seconda connessione ssh per sessione, che nei log del server compare "
+           "come un accesso in più."));
+    connect(monitorAction_, &QAction::toggled, this, [this](bool on) {
+        QSettings().setValue(QStringLiteral("sessions/monitorBar"), on);
+        for (SessionView *session : std::as_const(sessions_)) {
+            if (session->connection().local)
+                continue;
+            if (on)
+                attachMonitor(session);
+            else
+                session->removeMonitor();
+        }
+    });
+
+    highlightAction_ = new QAction(tr("Evidenzia parole chiave"), this);
+    highlightAction_->setIconText(tr("Evidenzia"));
+    highlightAction_->setCheckable(true);
+    highlightAction_->setChecked(highlight::enabled());
+    highlightAction_->setToolTip(
+        tr("Colora nel terminale le parole che corrispondono alle regole (errori in rosso, avvisi "
+           "in ambra, esiti positivi in verde), in tutte le sessioni"));
+    connect(highlightAction_, &QAction::toggled, this, [this](bool on) {
+        highlight::setEnabled(on);
+        refreshHighlightRules();
+    });
+    highlightRulesAction_ = new QAction(tr("Regole di evidenziazione…"), this);
+    highlightRulesAction_->setIconText(tr("Regole"));
+    highlightRulesAction_->setToolTip(tr("Espressioni regolari e colori dell'evidenziazione"));
+    connect(highlightRulesAction_, &QAction::triggered, this, [this] {
+        HighlightDialog dialog(highlight::load(), this);
+        if (dialog.exec() != QDialog::Accepted)
+            return;
+        QList<highlight::Rule> rules = dialog.rules();
+        rules.erase(std::remove_if(rules.begin(), rules.end(),
+                                   [](const highlight::Rule &rule) { return rule.pattern.isEmpty(); }),
+                    rules.end());
+        highlight::save(rules);
+        refreshHighlightRules();
+    });
+#ifndef SSHMANAGER_QTW_HIGHLIGHT
+    // qtermwidget without patch 0005: nothing to colour with.
+    for (QAction *action : {highlightAction_, highlightRulesAction_}) {
+        action->setEnabled(false);
+        action->setToolTip(tr("Richiede la patch 0005 di qtermwidget"));
+    }
+#endif
+    highlightCompiled_ = highlight::enabled() ? highlight::compile(highlight::load())
+                                              : QList<QPair<QRegularExpression, QColor>>();
+
+    offerRestoreAction_ = new QAction(tr("Riapri le sessioni all'avvio"), this);
+    offerRestoreAction_->setIconText(tr("Riapri all'avvio"));
+    offerRestoreAction_->setCheckable(true);
+    offerRestoreAction_->setChecked(sessionrestore::offerEnabled());
+    offerRestoreAction_->setToolTip(
+        tr("Dopo la chiusura o un arresto imprevisto, allo sblocco successivo proponi di "
+           "riaprire le sessioni SSH che erano aperte (con tmux si riattacca alla stessa "
+           "sessione). Si ricordano solo quali connessioni erano aperte, mai le credenziali."));
+    connect(offerRestoreAction_, &QAction::toggled, this,
+            [](bool on) { sessionrestore::setOfferEnabled(on); });
+
+    recordAction_ = new QAction(tr("Registra su file"), this);
+    recordAction_->setIconText(tr("Registra"));
+    recordAction_->setCheckable(true);
+    recordAction_->setToolTip(
+        tr("Scrive l'output della sessione attiva in un file di testo, con data e ora per riga"));
+    connect(recordAction_, &QAction::triggered, this, [this](bool on) {
+        SessionView *session = locked_ ? nullptr : activeSession();
+        if (!session)
+            return;
+        if (!on) {
+            session->stopLog();
+            return;
+        }
+        QString error;
+        if (!session->startLog(&error))
+            QMessageBox::warning(this, tr("Registrazione"), error);
+        updateSessionAction();
+    });
+
+    saveOutputAction_ = new QAction(tr("Salva output…"), this);
+    saveOutputAction_->setIconText(tr("Salva output"));
+    saveOutputAction_->setToolTip(tr("Salva in un file di testo la cronologia e lo schermo della "
+                                     "sessione attiva"));
+    connect(saveOutputAction_, &QAction::triggered, this, [this] {
+        if (SessionView *session = locked_ ? nullptr : activeSession())
+            session->saveOutputAs();
+    });
+
+    logSettingsAction_ = new QAction(tr("Impostazioni dei log…"), this);
+    logSettingsAction_->setIconText(tr("Cartella log"));
+    logSettingsAction_->setToolTip(tr("Cartella dei log e registrazione di tutte le sessioni"));
+    connect(logSettingsAction_, &QAction::triggered, this, &MainWindow::showLogSettings);
+
     transferAction_ = new QAction(tr("Trasferisci file…"), this);
     transferAction_->setIconText(tr("Trasferisci file"));
-    transferAction_->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+F")));
+    // Not Ctrl+Shift+F: that is the terminal's search.
+    transferAction_->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+U")));
     transferAction_->setToolTip(tr("Invia o ricevi file dalla connessione attiva"));
     connect(transferAction_, &QAction::triggered, this, &MainWindow::transferFiles);
 
@@ -631,17 +790,49 @@ void MainWindow::createActions()
     });
 
     closeSessionAction_ = new QAction(tr("Chiudi sessione"), this);
-    closeSessionAction_->setShortcut(QKeySequence(QStringLiteral("Ctrl+W")));
+    closeSessionAction_->setShortcuts({QKeySequence(QStringLiteral("Ctrl+W")),
+                                       QKeySequence(QStringLiteral("Ctrl+Shift+W"))});
     connect(closeSessionAction_, &QAction::triggered, this, [this] {
-        if (QMdiSubWindow *sub = mdi_->activeSubWindow())
+        if (SessionView *session = activeSession())
+            closeSessionWindow(session);
+        else if (QMdiSubWindow *sub = mdi_->activeSubWindow())
             sub->close();
     });
 
     closeAllAction_ = new QAction(tr("Chiudi tutte le sessioni"), this);
-    connect(closeAllAction_, &QAction::triggered, this, [this] {
-        const auto windows = mdi_->subWindowList();
-        for (QMdiSubWindow *sub : windows)
-            sub->close();
+    connect(closeAllAction_, &QAction::triggered, this, &MainWindow::closeAllSessionWindows);
+
+    splitRightAction_ = new QAction(tr("Dividi affiancando"), this);
+    splitRightAction_->setIconText(tr("Affianca"));
+    splitRightAction_->setShortcut(QKeySequence(QStringLiteral("Alt+Shift+Right")));
+    splitRightAction_->setToolTip(
+        tr("Apri un'altra sessione della stessa connessione a destra di quella attiva, nella "
+           "stessa finestra (Alt+Shift+Destra)"));
+    connect(splitRightAction_, &QAction::triggered, this,
+            [this] { splitSession(activeSession(), Qt::Horizontal); });
+
+    splitDownAction_ = new QAction(tr("Dividi sotto"), this);
+    splitDownAction_->setIconText(tr("Sotto"));
+    splitDownAction_->setShortcut(QKeySequence(QStringLiteral("Alt+Shift+Down")));
+    splitDownAction_->setToolTip(
+        tr("Apri un'altra sessione della stessa connessione sotto quella attiva, nella stessa "
+           "finestra (Alt+Shift+Giù)"));
+    connect(splitDownAction_, &QAction::triggered, this,
+            [this] { splitSession(activeSession(), Qt::Vertical); });
+
+    detachAction_ = new QAction(tr("Stacca in una finestra separata"), this);
+    detachAction_->setIconText(tr("Stacca"));
+    detachAction_->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+D")));
+    detachAction_->setToolTip(
+        tr("Sposta la sessione attiva in una finestra a sé, ad esempio su un altro monitor, senza "
+           "riavviarla; di nuovo per riagganciarla (Ctrl+Shift+D)"));
+    connect(detachAction_, &QAction::triggered, this, [this] {
+        if (SessionView *session = activeSession()) {
+            if (session->isDetached())
+                reattachSession(session);
+            else
+                detachSession(session);
+        }
     });
 
     tileAction_ = new QAction(tr("Disposizione automatica"), this);
@@ -775,6 +966,22 @@ void MainWindow::createActions()
     newSnippetAction_->setToolTip(tr("Salva un comando da riusare, con variabili"));
     connect(newSnippetAction_, &QAction::triggered, this, [this] { newSnippet(Snippet()); });
 
+    credentialAuditAction_ = new QAction(tr("Controllo credenziali…"), this);
+    credentialAuditAction_->setIconText(tr("Controllo credenziali"));
+    credentialAuditAction_->setToolTip(
+        tr("Password riusate, deboli o vecchie; chiavi mancanti, obsolete, senza passphrase o "
+           "condivise, con le impronte. Non mostra nessun segreto."));
+    connect(credentialAuditAction_, &QAction::triggered, this, [this] {
+        if (locked_)
+            return;
+        CredentialAuditDialog dialog(store_, this);
+        connect(&dialog, &CredentialAuditDialog::editRequested, this, [this, &dialog](const QString &id) {
+            editConnection(id);
+            dialog.refresh();
+        });
+        dialog.exec();
+    });
+
     knownHostsAction_ = new QAction(tr("Chiavi host…"), this);
     knownHostsAction_->setIconText(tr("Chiavi host"));
     knownHostsAction_->setToolTip(
@@ -803,6 +1010,14 @@ void MainWindow::createActions()
         if (QMdiSubWindow *sub = mdi_->activeSubWindow())
             sub->showNormal();
     });
+
+    fullScreenAction_ = new QAction(tr("Schermo intero"), this);
+    fullScreenAction_->setIconText(tr("Schermo intero"));
+    fullScreenAction_->setCheckable(true);
+    fullScreenAction_->setShortcut(QKeySequence(Qt::Key_F11));
+    fullScreenAction_->setToolTip(
+        tr("Solo la sessione attiva, a tutto schermo, senza ribbon né pannelli (F11 per uscire)"));
+    connect(fullScreenAction_, &QAction::toggled, this, &MainWindow::setFullScreenSession);
 
     previousSessionAction_ = new QAction(style()->standardIcon(QStyle::SP_ArrowBack),
                                          tr("Finestra precedente"), this);
@@ -840,10 +1055,17 @@ void MainWindow::createActions()
         {favoriteAction_, "star"},              {favoritesOnlyAction_, "star"},
         {closeSessionAction_, "close"},         {closeAllAction_, "close-all"},
         {maximizeSessionAction_, "maximize"},   {restoreSessionAction_, "restore"},
+        {fullScreenAction_, "fullscreen"},      {detachAction_, "detach"},
+        {splitRightAction_, "split-right"},     {splitDownAction_, "split-down"},
         {previousSessionAction_, "previous"},   {nextSessionAction_, "next"},
         {externalToolsAction_, "tools"},        {importSshConfigAction_, "file-import"},
         {exportSshConfigAction_, "file-export"}, {generateKeyAction_, "key-add"},
-        {copyKeyAction_, "key-send"},
+        {copyKeyAction_, "key-send"},           {recordAction_, "record"},
+        {importPuttyAction_, "file-import"},    {backupsAction_, "backup"},
+        {autoReconnectAction_, "refresh"},      {offerRestoreAction_, "history"},
+        {monitorAction_, "health"},             {highlightAction_, "filter"},
+        {highlightRulesAction_, "edit"},        {credentialAuditAction_, "password"},
+        {saveOutputAction_, "save"},            {logSettingsAction_, "folder-log"},
     };
     for (const auto &entry : actionIcons) {
         if (entry.first)
@@ -856,11 +1078,12 @@ void MainWindow::createActions()
     const QList<QAction *> globalActions = {
         unlockAction_,           lockAction_,           changePasswordAction_,
         newConnectionAction_,    newFolderAction_,      connectAction_,
-        localTerminalAction_,    quickAction_,          editAction_,             deleteAction_,
+        localTerminalAction_,    quickAction_,          editAction_,
         duplicateAction_,
         renameAction_,           saveAction_,           exportAction_,
         importAction_,           backupAction_,         quitAction_,
         broadcastAction_,        includeAction_,        terminalAction_,
+        recordAction_,           saveOutputAction_,     logSettingsAction_,
         transferAction_,         favoriteAction_,       favoritesOnlyAction_,
         startTunnelsAction_,     knownHostsAction_,     newSnippetAction_,
         batchAction_,            healthAction_,
@@ -868,7 +1091,8 @@ void MainWindow::createActions()
         tileAction_,             tileVerticalAction_,
         tileHorizontalAction_,   gridAction_,           cascadeAction_,
         tabbedViewAction_,       maximizeSessionAction_,  restoreSessionAction_, previousSessionAction_,
-        nextSessionAction_,
+        nextSessionAction_,      fullScreenAction_,     detachAction_,
+        splitRightAction_,       splitDownAction_,
     };
     for (QAction *action : globalActions)
         addAction(action);
@@ -895,6 +1119,8 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
         button->setIconSize(QSize(20, 20));
         button->setAutoRaise(true);
         // Keep the whole label: narrow ribbons scroll instead of eliding.
+        if (action->menu())
+            button->setPopupMode(QToolButton::MenuButtonPopup);
         button->setMinimumWidth(qMax(64, button->sizeHint().width()));
         button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
         return button;
@@ -909,6 +1135,9 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
         button->setIconSize(QSize(16, 16));
         button->setAutoRaise(true);
         button->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+        // Actions with a menu: click runs the action, the arrow shows the menu.
+        if (action->menu())
+            button->setPopupMode(QToolButton::MenuButtonPopup);
         return button;
     };
 
@@ -1068,7 +1297,15 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
            {makeGroup(tr("Input"),
                       {makeButton(broadcastAction_, tabs), makeStack({includeAction_}, tabs)},
                       tabs),
-            makeGroup(tr("Terminale"), {makeButton(terminalAction_, tabs)}, tabs),
+            makeGroup(tr("Terminale"),
+                      {makeButton(terminalAction_, tabs), makeStack({autoReconnectAction_, offerRestoreAction_, monitorAction_}, tabs)},
+                      tabs),
+            makeGroup(tr("Evidenziazione"),
+                      {makeStack({highlightAction_, highlightRulesAction_}, tabs)}, tabs),
+            makeGroup(tr("Registrazione"),
+                      {makeButton(recordAction_, tabs),
+                       makeStack({saveOutputAction_, logSettingsAction_}, tabs)},
+                      tabs),
             makeGroup(tr("Comandi"),
                       {makeButton(newSnippetAction_, tabs),
                        makeStack({snippetDock_->toggleViewAction(),
@@ -1090,28 +1327,36 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
                       tabs),
             makeGroup(tr("Aspetto"), {themeButton_, languageButton_}, tabs),
             makeGroup(tr("Finestra attiva"),
-                      {makeStack({maximizeSessionAction_, restoreSessionAction_}, tabs)}, tabs),
+                      {makeButton(fullScreenAction_, tabs),
+                       makeStack({detachAction_, maximizeSessionAction_, restoreSessionAction_},
+                                 tabs)},
+                      tabs),
+            makeGroup(tr("Dividi"), {makeStack({splitRightAction_, splitDownAction_}, tabs)},
+                      tabs),
             makeGroup(tr("Pannelli"),
                       {makeStack({connectionsDock_->toggleViewAction(),
                                   sessionDock_->toggleViewAction(),
                                   tunnelDock_->toggleViewAction(),
                                   snippetDock_->toggleViewAction(),
-                                  historyDock_->toggleViewAction(), resetLayoutAction_},
+                                  historyDock_->toggleViewAction(),
+                                  filesDock_->toggleViewAction(), resetLayoutAction_},
                                  tabs)},
                       tabs)});
 
     addTab(tr("Archivio"),
            {makeGroup(tr("Dati"),
                       {makeButton(saveAction_, tabs),
-                       makeStack({exportAction_, importAction_, backupAction_}, tabs)},
+                       makeStack({exportAction_, importAction_, backupAction_, backupsAction_},
+                                 tabs)},
                       tabs),
             makeGroup(tr("OpenSSH"),
                       {makeStack({importSshConfigAction_, exportSshConfigAction_,
                                   generateKeyAction_, copyKeyAction_},
                                  tabs)},
                       tabs),
+            makeGroup(tr("Altri client"), {makeStack({importPuttyAction_}, tabs)}, tabs),
             makeGroup(tr("Sicurezza"),
-                      {makeButton(lockAction_, tabs),
+                      {makeButton(lockAction_, tabs), makeButton(credentialAuditAction_, tabs),
                        makeStackOf({makeSmallButton(unlockAction_, tabs),
                                     makeSmallButton(changePasswordAction_, tabs),
                                     makeAutoLockButton(tabs),
@@ -1164,6 +1409,101 @@ void MainWindow::arrangeSessions(SessionLayout layout)
         const int height = area.height() * (row + 1) / rows - y;
         sub->setGeometry(QRect(area.x() + x, area.y() + y, width, height));
     }
+}
+
+void MainWindow::setFullScreenSession(bool on)
+{
+    const auto syncAction = [this] {
+        const QSignalBlocker blocker(fullScreenAction_);
+        fullScreenAction_->setChecked(fullScreen_);
+    };
+    if (on == fullScreen_ || (on && (locked_ || !activeSession()))) {
+        syncAction();
+        return;
+    }
+    QTabBar *tabBar = mdi_->findChild<QTabBar *>();
+    fullScreen_ = on;
+    if (on) {
+        fullScreenDocks_ = saveState(kLayoutVersion);
+        fullScreenWindowState_ = windowState() & ~Qt::WindowFullScreen;
+        fullScreenStatusBar_ = statusBar()->isVisible();
+        for (QDockWidget *dock : findChildren<QDockWidget *>(Qt::FindDirectChildrenOnly))
+            dock->hide();
+        statusBar()->hide();
+        if (tabbedView_) {
+            if (tabBar)
+                tabBar->hide();
+        } else {
+            // Windows: the active one fills the area without its title bar,
+            // and so does the one Ctrl+PgUp/PgDown moves to.
+            QMdiSubWindow *active = mdi_->activeSubWindow();
+            fullScreenWindows_.clear();
+            for (QMdiSubWindow *sub : mdi_->subWindowList()) {
+                fullScreenWindows_.append({sub, sub->windowFlags(), sub->windowState()});
+                sub->setWindowFlags(sub->windowFlags() | Qt::FramelessWindowHint);
+                sub->show(); // setWindowFlags() hides it
+            }
+            mdi_->setOption(QMdiArea::DontMaximizeSubWindowOnActivation, false);
+            if (active) {
+                mdi_->setActiveSubWindow(active);
+                active->showMaximized();
+            }
+        }
+        showFullScreen();
+
+        // How to get out: the ribbon button is gone. Esc stays with the
+        // terminal (vim, less...).
+        auto *hint = new QLabel(tr("Schermo intero: premi F11 per uscire"), this);
+        hint->setObjectName(QStringLiteral("fullScreenHint"));
+        hint->setStyleSheet(QStringLiteral(
+            "QLabel { background: rgba(32, 32, 32, 215); color: white; padding: 8px 16px; "
+            "border-radius: 6px; }"));
+        hint->setAttribute(Qt::WA_TransparentForMouseEvents);
+        hint->adjustSize();
+        hint->hide();
+        QTimer::singleShot(150, hint, [this, hint] {
+            hint->move((width() - hint->width()) / 2, 24);
+            hint->show();
+            hint->raise();
+        });
+        QTimer::singleShot(2800, hint, &QObject::deleteLater);
+    } else {
+        if (!tabbedView_) {
+            mdi_->setOption(QMdiArea::DontMaximizeSubWindowOnActivation, true);
+            QMdiSubWindow *active = mdi_->activeSubWindow();
+            for (const SubWindowState &saved : std::as_const(fullScreenWindows_)) {
+                QMdiSubWindow *sub = saved.window;
+                if (!sub)
+                    continue;
+                sub->setWindowFlags(saved.flags);
+                if (saved.states & Qt::WindowMinimized)
+                    sub->showMinimized();
+                else if (saved.states & Qt::WindowMaximized)
+                    sub->showMaximized();
+                else
+                    sub->showNormal();
+            }
+            // Windows opened meanwhile keep their frame and are no longer
+            // maximized by activation.
+            if (active)
+                mdi_->setActiveSubWindow(active);
+        }
+        fullScreenWindows_.clear();
+        if (tabBar && tabbedView_)
+            tabBar->show();
+        statusBar()->setVisible(fullScreenStatusBar_);
+        if (fullScreenWindowState_ & Qt::WindowMaximized)
+            showMaximized();
+        else
+            showNormal();
+        restoreState(fullScreenDocks_, kLayoutVersion);
+        for (QLabel *hint : findChildren<QLabel *>(QStringLiteral("fullScreenHint")))
+            hint->deleteLater();
+    }
+    syncAction();
+    updateSessionAction();
+    if (SessionView *session = activeSession())
+        session->setFocus();
 }
 
 void MainWindow::setTabbedView(bool tabbed)
@@ -1225,6 +1565,7 @@ void MainWindow::cycleSession(int direction)
         index = direction > 0 ? -1 : 0;
     const int next = ((index + direction) % count + count) % count;
 
+    lastDetached_ = nullptr;
     mdi_->setActiveSubWindow(windows.at(next));
     windows.at(next)->raise();
 }
@@ -1329,8 +1670,8 @@ void MainWindow::createDocks()
     // which drag and drop changes.
     QMenu *sortMenu = filterMenu->addMenu(tr("Ordinamento"));
     auto *sortGroup = new QActionGroup(sortMenu);
-    QAction *sortManual = sortMenu->addAction(tr("Manuale (trascina per spostare)"));
-    QAction *sortName = sortMenu->addAction(tr("Alfabetico"));
+    QAction *sortManual = sortManualAction_ = sortMenu->addAction(tr("Manuale (trascina per spostare)"));
+    QAction *sortName = sortNameAction_ = sortMenu->addAction(tr("Alfabetico"));
     for (QAction *action : {sortManual, sortName}) {
         action->setCheckable(true);
         sortGroup->addAction(action);
@@ -1339,7 +1680,7 @@ void MainWindow::createDocks()
     connect(sortManual, &QAction::triggered, this, [this] { setSortByName(false); });
     connect(sortName, &QAction::triggered, this, [this] { setSortByName(true); });
     sortMenu->addSeparator();
-    QAction *sortStore = sortMenu->addAction(tr("Riordina alfabeticamente l'archivio"));
+    QAction *sortStore = sortStoreAction_ = sortMenu->addAction(tr("Riordina alfabeticamente l'archivio"));
     sortStore->setToolTip(tr("Salva l'ordine alfabetico come ordine manuale, da ritoccare poi a mano"));
     connect(sortStore, &QAction::triggered, this, &MainWindow::sortStoreByName);
     filterButton->setMenu(filterMenu);
@@ -1356,6 +1697,10 @@ void MainWindow::createDocks()
     tree_->headerItem()->setToolTip(TreeFavoriteColumn, tr("Preferito"));
     tree_->headerItem()->setTextAlignment(TreeFavoriteColumn, Qt::AlignCenter);
     tree_->setContextMenuPolicy(Qt::CustomContextMenu);
+    // Delete removes a connection only from the tree: in the Files panel it
+    // deletes remote files, elsewhere it must do nothing.
+    deleteAction_->setShortcutContext(Qt::WidgetShortcut);
+    tree_->addAction(deleteAction_);
     // Several hosts (Ctrl/Shift+click) for "run on several hosts"; the other
     // actions keep working on the current item.
     tree_->setSelectionMode(QAbstractItemView::ExtendedSelection);
@@ -1537,13 +1882,7 @@ void MainWindow::createDocks()
         if (chosen == activate) {
             activateSession(session);
         } else if (chosen == close) {
-            const auto windows = mdi_->subWindowList();
-            for (QMdiSubWindow *sub : windows) {
-                if (sub->widget() == session) {
-                    sub->close();
-                    break;
-                }
-            }
+            closeSessionWindow(session);
         }
     });
 
@@ -1834,6 +2173,31 @@ void MainWindow::createCommandDocks()
             historySaveTimer_->start();
             rebuildHistoryList();
         }
+    });
+
+    // --- Files of the active session's server (SFTP) -----------------------
+    // Panels are created only while the dock is visible: each one opens an
+    // SFTP connection (and may ask for a password or a code).
+    filesDock_ = new QDockWidget(tr("File"), this);
+    filesDock_->setObjectName(QStringLiteral("filesDock"));
+    filesDock_->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea
+                                | Qt::BottomDockWidgetArea);
+    filesStack_ = new QStackedWidget(filesDock_);
+    filesPlaceholder_ = new QLabel(filesStack_);
+    filesPlaceholder_->setAlignment(Qt::AlignCenter);
+    filesPlaceholder_->setWordWrap(true);
+    filesPlaceholder_->setEnabled(false);
+    filesPlaceholder_->setMargin(16);
+    filesStack_->addWidget(filesPlaceholder_);
+    filesDock_->setWidget(filesStack_);
+    filesDock_->toggleViewAction()->setIcon(icons::get(QStringLiteral("transfer")));
+    filesDock_->toggleViewAction()->setToolTip(
+        tr("File del server della sessione attiva, accanto al terminale"));
+    addDockWidget(Qt::RightDockWidgetArea, filesDock_);
+    filesDock_->hide();
+    connect(filesDock_, &QDockWidget::visibilityChanged, this, [this](bool visible) {
+        if (visible)
+            updateFilesPanel();
     });
 
     // History changes often: save it shortly after the last command instead
@@ -2186,7 +2550,7 @@ TunnelService *MainWindow::tunnelServiceFor(const QString &connectionId) const
     return nullptr;
 }
 
-void MainWindow::startTunnelService(const QString &id)
+void MainWindow::startTunnelService(const QString &id, bool interactive)
 {
     if (locked_ || id.isEmpty())
         return;
@@ -2195,14 +2559,17 @@ void MainWindow::startTunnelService(const QString &id)
     if (TunnelService *existing = tunnelServiceFor(id)) {
         if (existing->state() == TunnelService::State::Starting
             || existing->state() == TunnelService::State::Running) {
-            statusBar()->showMessage(tr("I tunnel di %1 sono già attivi")
-                                         .arg(existing->connection().displayName()),
-                                     5000);
+            if (interactive)
+                statusBar()->showMessage(tr("I tunnel di %1 sono già attivi")
+                                             .arg(existing->connection().displayName()),
+                                         5000);
         } else {
             existing->restart();
         }
-        tunnelDock_->show();
-        tunnelDock_->raise();
+        if (interactive) {
+            tunnelDock_->show();
+            tunnelDock_->raise();
+        }
         return;
     }
 
@@ -2219,7 +2586,13 @@ void MainWindow::startTunnelService(const QString &id)
     if (!plan.valid) {
         for (const QString &path : plan.temporaryFiles)
             QFile::remove(path);
-        QMessageBox::warning(this, tr("Impossibile avviare i tunnel"), plan.error);
+        if (interactive) {
+            QMessageBox::warning(this, tr("Impossibile avviare i tunnel"), plan.error);
+        } else {
+            const QString title = tr("Tunnel di %1 non avviati").arg(effective.displayName());
+            statusBar()->showMessage(title + QStringLiteral(": ") + plan.error, 10000);
+            notify(title, plan.error, QSystemTrayIcon::Warning);
+        }
         return;
     }
 
@@ -2232,10 +2605,40 @@ void MainWindow::startTunnelService(const QString &id)
     service->start();
 
     rebuildTunnelList();
-    tunnelDock_->show();
-    tunnelDock_->raise();
+    if (interactive) {
+        tunnelDock_->show();
+        tunnelDock_->raise();
+    }
     statusBar()->showMessage(
         tr("Tunnel di %1 avviati in background").arg(effective.displayName()), 5000);
+}
+
+void MainWindow::startAutomaticTunnels()
+{
+    if (automaticTunnelsStarted_ || locked_)
+        return;
+    automaticTunnelsStarted_ = true;
+
+    QVector<const Connection *> connections;
+    store_.collectConnections(connections);
+    QStringList ids;
+    for (const Connection *connection : std::as_const(connections)) {
+        if (!connection->autoStartTunnels)
+            continue;
+        for (const TunnelConfig &tunnel : connection->tunnels) {
+            if (tunnel.enabled) {
+                ids << connection->id;
+                break;
+            }
+        }
+    }
+    // Ids, not pointers: starting a service may rebuild the tree.
+    for (const QString &id : std::as_const(ids))
+        startTunnelService(id, false);
+    if (!ids.isEmpty())
+        statusBar()->showMessage(tr("Tunnel avviati all'apertura: %n connessione/i", "",
+                                    int(ids.size())),
+                                 6000);
 }
 
 void MainWindow::stopTunnelService(TunnelService *service)
@@ -2355,15 +2758,8 @@ void MainWindow::handleHostKeyChanged(const QString &hostName, const QString &ne
         return;
     }
     // Replace the dead session window with a fresh connection.
-    if (guardedSession) {
-        const auto windows = mdi_->subWindowList();
-        for (QMdiSubWindow *sub : windows) {
-            if (sub->widget() == guardedSession.data()) {
-                sub->close();
-                break;
-            }
-        }
-    }
+    if (guardedSession)
+        closeSessionWindow(guardedSession.data());
     if (!locked_ && store_.findConnection(connectionId))
         openConnection(connectionId);
 }
@@ -2643,14 +3039,23 @@ void MainWindow::activateSession(SessionView *session)
 {
     if (!session)
         return;
-    const auto windows = mdi_->subWindowList();
-    for (QMdiSubWindow *sub : windows) {
-        if (sub->widget() == session) {
-            mdi_->setActiveSubWindow(sub);
-            sub->raise();
-            session->terminal()->setFocus();
-            return;
-        }
+    if (DetachedWindow *window = detachedWindowOf(session)) {
+        if (window->isMinimized())
+            window->showNormal();
+        window->raise();
+        window->activateWindow();
+        session->terminal()->setFocus();
+        return;
+    }
+    if (QMdiSubWindow *sub = subWindowOf(session)) {
+        lastDetached_ = nullptr;
+        activateWindow();
+        if (auto *host = qobject_cast<SplitHost *>(sub->widget()))
+            host->setCurrent(session);
+        mdi_->setActiveSubWindow(sub);
+        sub->raise();
+        session->terminal()->setFocus();
+        refreshActiveSession(false);
     }
 }
 
@@ -2848,15 +3253,13 @@ void MainWindow::updateSessionAttention(SessionView *session)
 {
     // The window or tab title carries a marker too: visible in tabbed view
     // and on the MDI title bars.
-    for (QMdiSubWindow *sub : mdi_->subWindowList()) {
-        if (sub->widget() != session)
-            continue;
-        QString prefix;
-        if (session->attention() == SessionView::Attention::Bell)
-            prefix = QStringLiteral("🔔 ");
-        else if (session->attention() == SessionView::Attention::Activity)
-            prefix = QStringLiteral("● ");
-        sub->setWindowTitle(prefix + session->title());
+    if (QMdiSubWindow *sub = subWindowOf(session)) {
+        if (qobject_cast<SplitHost *>(sub->widget()))
+            updateSplitWindow(sub); // the current pane's title
+        else
+            sub->setWindowTitle(sessionWindowTitle(session));
+    } else if (DetachedWindow *window = detachedWindowOf(session)) {
+        window->setTitle(sessionWindowTitle(session));
     }
     rebuildSessionList();
 }
@@ -2868,24 +3271,131 @@ void MainWindow::handleSessionEnded(SessionView *session, const QString &reason,
     // Only a drop the user may not have seen is worth a desktop notification.
     if (unexpected && (!isActiveWindow() || activeSession() != session))
         notify(tr("Sessione %1 terminata").arg(name), reason, QSystemTrayIcon::Warning);
+    scheduleAutomaticReconnect(session);
+    rememberOpenSessions();
+}
+
+// Live sessions and those waiting to reconnect after a network drop; a
+// window left open after a logout is not worth reopening.
+void MainWindow::rememberOpenSessions()
+{
+    if (locked_ || sessionRecordFrozen_)
+        return;
+    QList<sessionrestore::Entry> entries;
+    for (SessionView *session : std::as_const(sessions_)) {
+        const Connection &connection = session->connection();
+        if (connection.local || connection.id.isEmpty() || !store_.findConnection(connection.id))
+            continue;
+        if (session->isFinished() && !session->endedByNetwork())
+            continue;
+        entries.append({connection.id, connection.useTmux ? connection.tmuxSession : QString()});
+    }
+    const QString encoded = entries.isEmpty() ? QString() : sessionrestore::encode(entries);
+    if (encoded == sessionRecord_)
+        return;
+    sessionRecord_ = encoded;
+    sessionrestore::save(entries);
+}
+
+void MainWindow::offerSessionRestore()
+{
+    if (locked_)
+        return;
+    const QList<sessionrestore::Entry> recorded = sessionrestore::load();
+    // From here on the record follows the windows of this run.
+    sessionRecordFrozen_ = false;
+    sessionRecord_ = recorded.isEmpty() ? QString() : sessionrestore::encode(recorded);
+    if (recorded.isEmpty() || !sessions_.isEmpty() || !offerRestoreAction_->isChecked()) {
+        rememberOpenSessions();
+        return;
+    }
+
+    QList<sessionrestore::Entry> available;
+    for (const sessionrestore::Entry &entry : recorded) {
+        if (store_.findConnection(entry.connectionId))
+            available.append(entry);
+    }
+    if (available.isEmpty()) {
+        rememberOpenSessions();
+        return;
+    }
+
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Riapri le sessioni"));
+    auto *layout = new QVBoxLayout(&dialog);
+    auto *intro = new QLabel(
+        tr("All'ultima chiusura erano aperte queste sessioni. Scegli quelle da riaprire:"),
+        &dialog);
+    intro->setWordWrap(true);
+    layout->addWidget(intro);
+    auto *list = new QListWidget(&dialog);
+    for (const sessionrestore::Entry &entry : std::as_const(available)) {
+        const Connection *connection = store_.findConnection(entry.connectionId);
+        QString text = connection->displayName();
+        if (!entry.tmuxSession.isEmpty() && connection->useTmux)
+            text += tr(" · tmux %1").arg(entry.tmuxSession);
+        auto *item = new QListWidgetItem(text, list);
+        item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
+        item->setCheckState(Qt::Checked);
+    }
+    layout->addWidget(list);
+    auto *dontAsk = new QCheckBox(tr("Non proporlo più (si riattiva da Sessioni › Terminale)"),
+                                  &dialog);
+    layout->addWidget(dontAsk);
+    auto *buttons = new QDialogButtonBox(&dialog);
+    buttons->addButton(tr("Riapri"), QDialogButtonBox::AcceptRole);
+    buttons->addButton(tr("Non ora"), QDialogButtonBox::RejectRole);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+    dialog.resize(440, 320);
+
+    const bool reopen = dialog.exec() == QDialog::Accepted;
+    if (dontAsk->isChecked())
+        offerRestoreAction_->setChecked(false);
+    if (reopen && !locked_) {
+        for (int row = 0; row < list->count(); ++row) {
+            if (list->item(row)->checkState() == Qt::Checked)
+                openConnection(available.at(row).connectionId, available.at(row).tmuxSession);
+        }
+    }
+    rememberOpenSessions();
+}
+
+// After a network failure: reconnect by itself, waiting 5, 10, 20, 40 and
+// then 60 s, up to kReconnectAttempts times. A session that stayed up for a
+// minute starts counting again.
+void MainWindow::scheduleAutomaticReconnect(SessionView *session)
+{
+    constexpr int kReconnectAttempts = 10;
+    if (!autoReconnectAction_->isChecked() || locked_ || !sessions_.contains(session)
+        || session->connection().local || !session->endedByNetwork())
+        return;
+    const int done = session->uptimeSeconds() >= 60 ? 0 : session->reconnectAttempt();
+    if (done >= kReconnectAttempts) {
+        statusBar()->showMessage(tr("Riconnessione automatica di %1 sospesa dopo %2 tentativi")
+                                     .arg(session->connection().displayName())
+                                     .arg(kReconnectAttempts),
+                                 10000);
+        return;
+    }
+    const int delay = qMin(60, 5 << qMin(done, 4));
+    session->scheduleReconnect(delay, done + 1, kReconnectAttempts);
 }
 
 void MainWindow::reconnectSession(SessionView *old)
 {
     if (!sessions_.contains(old))
         return;
-    QMdiSubWindow *oldSub = nullptr;
-    for (QMdiSubWindow *sub : mdi_->subWindowList()) {
-        if (sub->widget() == old)
-            oldSub = sub;
-    }
+    QMdiSubWindow *oldSub = subWindowOf(old);
     const Connection connection = old->connection();
     const QList<SessionView *> before = sessions_;
 
     if (connection.local) {
         startSession(connection, old->plan()); // local shell or external tool: same command
     } else if (!locked_ && store_.findConnection(connection.id)) {
-        openConnection(connection.id); // fresh credentials and key files
+        // Fresh credentials and key files; back into the same tmux session.
+        openConnection(connection.id, connection.tmuxSession);
     } else if (old->plan().temporaryFiles.isEmpty()) {
         startSession(connection, old->plan()); // quick connection: nothing stored
     } else {
@@ -2900,16 +3410,54 @@ void MainWindow::reconnectSession(SessionView *old)
         if (!before.contains(session))
             fresh = session;
     }
-    if (!fresh)
-        return; // cancelled, e.g. at the password prompt
-    // Same place and size as the window it replaces.
-    for (QMdiSubWindow *sub : mdi_->subWindowList()) {
-        if (sub->widget() == fresh && oldSub && !tabbedView_) {
-            if (oldSub->isMaximized())
-                sub->showMaximized();
-            else
-                sub->setGeometry(oldSub->geometry());
+    if (!fresh) {
+        // Not started (cancelled at a prompt, plan error): an automatic
+        // attempt counts and the next one is scheduled.
+        if (old->isAutoReconnecting())
+            scheduleAutomaticReconnect(old);
+        return;
+    }
+    // Automatic attempts keep counting; a click on Reconnect starts over.
+    fresh->setReconnectAttempt(old->isAutoReconnecting() ? old->reconnectAttempt() : 0);
+    // A detached session comes back in the same window.
+    if (DetachedWindow *window = detachedWindowOf(old)) {
+        if (QMdiSubWindow *freshSub = subWindowOf(fresh)) {
+            freshSub->setWidget(nullptr);
+            freshSub->close();
         }
+        window->takeSession();
+        old->close(); // ends ssh and deletes the temporary files
+        old->deleteLater();
+        window->setSession(fresh);
+        updateSessionAttention(fresh);
+        if (window->isActiveWindow())
+            fresh->terminal()->setFocus();
+        rebuildSessionList();
+        updateSessionAction();
+        return;
+    }
+    // A pane of a split: the new session takes the same pane.
+    if (auto *host = oldSub ? qobject_cast<SplitHost *>(oldSub->widget()) : nullptr) {
+        if (QMdiSubWindow *freshSub = subWindowOf(fresh)) {
+            freshSub->setWidget(nullptr);
+            freshSub->close();
+        }
+        host->replace(old, fresh);
+        old->close();
+        old->deleteLater();
+        lastDetached_ = nullptr;
+        mdi_->setActiveSubWindow(oldSub);
+        updateSplitWindow(oldSub);
+        fresh->terminal()->setFocus();
+        refreshActiveSession(false);
+        return;
+    }
+    // Same place and size as the window it replaces.
+    if (QMdiSubWindow *sub = subWindowOf(fresh); sub && oldSub && !tabbedView_) {
+        if (oldSub->isMaximized())
+            sub->showMaximized();
+        else
+            sub->setGeometry(oldSub->geometry());
     }
     if (oldSub)
         oldSub->close();
@@ -3151,6 +3699,8 @@ bool MainWindow::persist()
     if (locked_ || !vault_.isUnlocked())
         return false;
 
+    // The version about to be replaced, at most once a day.
+    backupVault(false);
     QByteArray payload = QJsonDocument(store_.toJson()).toJson(QJsonDocument::Compact);
     QString error;
     const bool ok = vault_.save(payload, &error);
@@ -3158,6 +3708,19 @@ bool MainWindow::persist()
     if (!ok)
         QMessageBox::warning(this, tr("Salvataggio non riuscito"), error);
     return ok;
+}
+
+void MainWindow::backupVault(bool force)
+{
+    if (!vaultbackup::enabled())
+        return;
+    QString error;
+    const QString made = vaultbackup::makeIfDue(vault_.path(), vaultbackup::folder(),
+                                                vaultbackup::keep(), 24 * 3600, force, &error);
+    if (!error.isEmpty())
+        statusBar()->showMessage(tr("Backup automatico non riuscito: %1").arg(error), 10000);
+    else if (!made.isEmpty() && force)
+        statusBar()->showMessage(tr("Backup dell'archivio salvato"), 4000);
 }
 
 void MainWindow::initializeVault()
@@ -3287,12 +3850,17 @@ void MainWindow::finishUnlock(QByteArray payload)
     updateStatus();
     armAutoLock();
     statusBar()->showMessage(tr("Archivio sbloccato"), 3000);
+    // After the event loop has painted the unlocked window.
+    QTimer::singleShot(0, this, &MainWindow::startAutomaticTunnels);
+    QTimer::singleShot(0, this, &MainWindow::offerSessionRestore);
 }
 
 void MainWindow::lockVault()
 {
     if (locked_)
         return;
+    // The lock screen needs the ribbon (Unlock).
+    setFullScreenSession(false);
 
     // Save the command history still waiting for its delayed save.
     if (historySaveTimer_ && historySaveTimer_->isActive()) {
@@ -3300,9 +3868,10 @@ void MainWindow::lockVault()
         persist();
     }
 
-    const auto windows = mdi_->subWindowList();
-    for (QMdiSubWindow *sub : windows)
-        sub->close();
+    // The sessions closed by the lock are offered again after the unlock.
+    sessionRecordFrozen_ = true;
+    closeAllSessionWindows();
+    closeFilePanels(true);
 
     store_.clearSensitive();
     store_.reset();
@@ -3345,6 +3914,7 @@ void MainWindow::applyLockedState()
     unlockAction_->setEnabled(locked_);
     lockAction_->setEnabled(unlocked);
     changePasswordAction_->setEnabled(unlocked);
+    credentialAuditAction_->setEnabled(unlocked);
     updateSessionAction();
     updateNodeActions();
 }
@@ -3432,6 +4002,7 @@ void MainWindow::changeMasterPassword()
         QByteArray next = dialog.password();
         QByteArray payload = QJsonDocument(store_.toJson()).toJson(QJsonDocument::Compact);
         QString error;
+        backupVault(true); // still opens with the old password
         const bool ok = vault_.changePassword(current, next, payload, &error);
         crypto::cleanse(current);
         crypto::cleanse(next);
@@ -3578,6 +4149,7 @@ void MainWindow::importArchive()
         imported.clearSensitive();
         return;
     }
+    backupVault(true);
 
     if (selection.replaceAll()) {
         QVector<const Connection *> connections;
@@ -3659,10 +4231,73 @@ void MainWindow::importSshConfig()
         return;
     }
 
+    importConnections(tr("Importa da OpenSSH"), imported, warnings);
+}
+
+void MainWindow::importPutty()
+{
+    if (locked_ || !vault_.isUnlocked())
+        return;
+    const QString title = tr("Importa da PuTTY");
+    QVector<foreignimport::PuttySession> sessions;
+    QString error;
+
+    bool fromFile = true;
+#ifdef _WIN32
+    QMessageBox source(QMessageBox::Question, title,
+                       tr("Da dove vuoi importare le sessioni salvate di PuTTY?"),
+                       QMessageBox::Cancel, this);
+    QPushButton *registry = source.addButton(tr("Da questo computer"), QMessageBox::AcceptRole);
+    QPushButton *file = source.addButton(tr("Da un file .reg…"), QMessageBox::ActionRole);
+    source.setInformativeText(tr("Il file .reg si ottiene esportando con regedit la chiave "
+                                 "HKEY_CURRENT_USER\\Software\\SimonTatham\\PuTTY\\Sessions su "
+                                 "un altro computer."));
+    source.exec();
+    if (source.clickedButton() == registry) {
+        fromFile = false;
+        sessions = foreignimport::readPuttyRegistry(&error);
+    } else if (source.clickedButton() != file) {
+        return;
+    }
+#endif
+    if (fromFile) {
+        const QString path = QFileDialog::getOpenFileName(
+            this, title, QDir::homePath(), tr("File di registro (*.reg);;Tutti i file (*)"));
+        if (path.isEmpty())
+            return;
+        QFile in(path);
+        if (!in.open(QIODevice::ReadOnly) || in.size() > 16 * 1024 * 1024) {
+            QMessageBox::warning(this, title, tr("Impossibile leggere %1.")
+                                                  .arg(QDir::toNativeSeparators(path)));
+            return;
+        }
+        sessions = foreignimport::parsePuttyRegFile(in.readAll(), &error);
+    }
+    if (sessions.isEmpty()) {
+        QMessageBox::information(this, title, error);
+        return;
+    }
+
+    QStringList warnings;
+    ConnectionStore imported = foreignimport::fromPutty(sessions, store_, &warnings);
+    if (imported.root.children.isEmpty()) {
+        QString message = tr("Nessuna sessione SSH da importare.");
+        if (!warnings.isEmpty())
+            message += QStringLiteral("\n\n• ") + warnings.join(QStringLiteral("\n• "));
+        QMessageBox::information(this, title, message);
+        return;
+    }
+    importConnections(title, imported, warnings);
+}
+
+void MainWindow::importConnections(const QString &title, const ConnectionStore &imported,
+                                   const QStringList &warnings)
+{
     ImportSelectionDialog selection(store_, imported, false, this);
-    selection.setWindowTitle(tr("Importa da OpenSSH"));
+    selection.setWindowTitle(title);
     if (selection.exec() != QDialog::Accepted)
         return;
+    backupVault(true);
     const archivetransfer::MergeResult result =
         archivetransfer::merge(store_, selection.destinationId(), imported.root,
                                selection.hostIds(), selection.conflict());
@@ -3686,7 +4321,7 @@ void MainWindow::importSshConfig()
     if (!warnings.isEmpty())
         message += QStringLiteral("\n\n") + tr("Da controllare:") + QStringLiteral("\n• ")
                    + warnings.join(QStringLiteral("\n• "));
-    QMessageBox::information(this, tr("Importa da OpenSSH"), message);
+    QMessageBox::information(this, title, message);
 }
 
 void MainWindow::exportSshConfig()
@@ -3932,6 +4567,210 @@ void MainWindow::backupArchive()
     statusBar()->showMessage(tr("Backup salvato in %1").arg(path), 8000);
 }
 
+void MainWindow::showBackups()
+{
+    if (locked_ || !vault_.isUnlocked())
+        return;
+
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Backup dell'archivio"));
+    dialog.resize(640, 480);
+    auto *layout = new QVBoxLayout(&dialog);
+
+    auto *enabled = new QCheckBox(tr("Backup automatici"), &dialog);
+    enabled->setChecked(vaultbackup::enabled());
+    enabled->setToolTip(tr("Una copia dell'archivio cifrato al primo salvataggio di ogni giorno, "
+                           "prima di ogni importazione e prima di cambiare la master password"));
+    layout->addWidget(enabled);
+
+    auto *form = new QFormLayout();
+    auto *folderRow = new QHBoxLayout();
+    auto *folder = new QLineEdit(QDir::toNativeSeparators(vaultbackup::folder()), &dialog);
+    auto *browse = new QPushButton(tr("Sfoglia…"), &dialog);
+    auto *open = new QPushButton(tr("Apri"), &dialog);
+    folderRow->addWidget(folder, 1);
+    folderRow->addWidget(browse);
+    folderRow->addWidget(open);
+    form->addRow(tr("Cartella"), folderRow);
+    auto *keep = new QSpinBox(&dialog);
+    keep->setRange(1, 365);
+    keep->setValue(vaultbackup::keep());
+    keep->setSuffix(tr(" backup"));
+    form->addRow(tr("Conserva gli ultimi"), keep);
+    layout->addLayout(form);
+
+    auto *hint = new QLabel(tr("I backup sono copie dell'archivio già cifrato e si aprono con la "
+                               "master password valida quando sono stati fatti. Per proteggerti anche "
+                               "dalla perdita del disco scegli una cartella su un altro disco o "
+                               "sincronizzata (OneDrive, Nextcloud…)."),
+                            &dialog);
+    hint->setWordWrap(true);
+    hint->setEnabled(false);
+    layout->addWidget(hint);
+
+    auto *list = new QTreeWidget(&dialog);
+    list->setHeaderLabels({tr("Data"), tr("Dimensione"), tr("File")});
+    list->setRootIsDecorated(false);
+    list->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    list->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    layout->addWidget(list, 1);
+
+    const auto currentFolder = [folder] {
+        const QString text = QDir::fromNativeSeparators(folder->text().trimmed());
+        return text.isEmpty() ? vaultbackup::defaultFolder() : text;
+    };
+    const auto refresh = [list, currentFolder] {
+        list->clear();
+        const QLocale locale;
+        for (const vaultbackup::Entry &entry : vaultbackup::list(currentFolder())) {
+            auto *item = new QTreeWidgetItem(list);
+            item->setText(0, locale.toString(entry.time, QLocale::ShortFormat));
+            item->setText(1, locale.formattedDataSize(entry.size));
+            item->setText(2, QFileInfo(entry.path).fileName());
+            item->setData(0, Qt::UserRole, entry.path);
+        }
+        if (list->topLevelItemCount() > 0)
+            list->setCurrentItem(list->topLevelItem(0));
+    };
+    refresh();
+
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
+    QPushButton *backupNow = buttons->addButton(tr("Backup ora"), QDialogButtonBox::ActionRole);
+    QPushButton *restore = buttons->addButton(tr("Ripristina…"), QDialogButtonBox::ActionRole);
+    layout->addWidget(buttons);
+
+    const auto saveSettings = [=] {
+        const QString chosen = currentFolder();
+        vaultbackup::setFolder(chosen == vaultbackup::defaultFolder() ? QString() : chosen);
+        vaultbackup::setKeep(keep->value());
+        vaultbackup::setEnabled(enabled->isChecked());
+    };
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    connect(folder, &QLineEdit::editingFinished, &dialog, refresh);
+    connect(browse, &QPushButton::clicked, &dialog, [&dialog, folder, refresh] {
+        const QString chosen = QFileDialog::getExistingDirectory(&dialog, tr("Cartella dei backup"),
+                                                                 folder->text());
+        if (!chosen.isEmpty()) {
+            folder->setText(QDir::toNativeSeparators(chosen));
+            refresh();
+        }
+    });
+    connect(open, &QPushButton::clicked, &dialog, [currentFolder] {
+        QDir().mkpath(currentFolder());
+        QDesktopServices::openUrl(QUrl::fromLocalFile(currentFolder()));
+    });
+    connect(backupNow, &QPushButton::clicked, &dialog, [this, &dialog, currentFolder, keep, refresh] {
+        if (!persist())
+            return;
+        QString error;
+        const QString made = vaultbackup::makeIfDue(vault_.path(), currentFolder(), keep->value(), 0,
+                                                    true, &error);
+        if (!error.isEmpty())
+            QMessageBox::warning(&dialog, tr("Backup non riuscito"), error);
+        else if (made.isEmpty())
+            QMessageBox::information(&dialog, tr("Backup dell'archivio"),
+                                     tr("L'ultimo backup è già identico all'archivio attuale."));
+        refresh();
+    });
+    QString chosenBackup;
+    connect(restore, &QPushButton::clicked, &dialog, [&dialog, list, &chosenBackup] {
+        if (QTreeWidgetItem *item = list->currentItem()) {
+            chosenBackup = item->data(0, Qt::UserRole).toString();
+            dialog.accept();
+        }
+    });
+    connect(list, &QTreeWidget::itemSelectionChanged, &dialog,
+            [list, restore] { restore->setEnabled(list->currentItem() != nullptr); });
+    restore->setEnabled(list->currentItem() != nullptr);
+
+    const bool restoreRequested = dialog.exec() == QDialog::Accepted;
+    saveSettings();
+    if (restoreRequested && !chosenBackup.isEmpty())
+        restoreBackup(chosenBackup);
+}
+
+void MainWindow::restoreBackup(const QString &path)
+{
+    if (locked_ || !vault_.isUnlocked())
+        return;
+
+    // The backup's own password: it may predate a change of master password.
+    MasterPasswordDialog dialog(MasterPasswordDialog::Mode::Unlock, this);
+    dialog.setWindowTitle(tr("Password del backup"));
+    QByteArray password;
+    while (true) {
+        if (dialog.exec() != QDialog::Accepted)
+            return;
+        password = dialog.password();
+        Vault candidate(path);
+        QByteArray payload;
+        QString error;
+        bool ok = candidate.unlock(password, &payload, &error);
+        if (ok) {
+            ConnectionStore check;
+            const QJsonDocument document = QJsonDocument::fromJson(payload);
+            ok = !document.isNull() && check.fromJson(document.object(), &error);
+            check.clearSensitive();
+            if (!ok && error.isEmpty())
+                error = tr("Il contenuto del backup non è valido.");
+        }
+        crypto::cleanse(payload);
+        candidate.lock();
+        if (ok)
+            break;
+        crypto::cleanse(password);
+        dialog.setError(error);
+        dialog.clearFields();
+    }
+
+    const QFileInfo info(path);
+    if (QMessageBox::question(this, tr("Ripristina backup"),
+                              tr("Sostituire l'archivio attuale con il backup %1?\n\nLe sessioni "
+                                 "aperte verranno chiuse. Prima viene salvata una copia "
+                                 "dell'archivio attuale, ripristinabile allo stesso modo. Dopo il "
+                                 "ripristino la master password è quella del backup.")
+                                  .arg(info.fileName()),
+                              QMessageBox::Yes | QMessageBox::No, QMessageBox::No)
+        != QMessageBox::Yes) {
+        crypto::cleanse(password);
+        return;
+    }
+
+    // A copy of the current state first, even with automatic backups off.
+    if (!persist()) {
+        crypto::cleanse(password);
+        return;
+    }
+    QString error;
+    vaultbackup::makeIfDue(vault_.path(), vaultbackup::folder(), vaultbackup::keep(), 0, true, &error);
+    if (!error.isEmpty()) {
+        crypto::cleanse(password);
+        QMessageBox::critical(this, tr("Ripristino annullato"),
+                              tr("Impossibile salvare una copia dell'archivio attuale: %1").arg(error));
+        return;
+    }
+
+    lockVault();
+    if (!vaultbackup::restore(path, vault_.path(), &error)) {
+        crypto::cleanse(password);
+        QMessageBox::critical(this, tr("Ripristino non riuscito"), error);
+        requestUnlock();
+        return;
+    }
+    QByteArray payload;
+    const bool ok = vault_.unlock(password, &payload, &error);
+    crypto::cleanse(password);
+    if (!ok) {
+        crypto::cleanse(payload);
+        QMessageBox::critical(this, tr("Ripristino non riuscito"), error);
+        requestUnlock();
+        return;
+    }
+    finishUnlock(payload);
+    crypto::cleanse(payload);
+    statusBar()->showMessage(tr("Archivio ripristinato dal backup %1").arg(info.fileName()), 8000);
+}
+
 void MainWindow::customizeActiveTerminal()
 {
     if (locked_ || !vault_.isUnlocked())
@@ -3959,15 +4798,110 @@ void MainWindow::customizeActiveTerminal()
     statusBar()->showMessage(tr("Impostazioni terminale aggiornate"), 4000);
 }
 
+void MainWindow::showLogSettings()
+{
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Impostazioni dei log"));
+    dialog.setMinimumWidth(520);
+    auto *layout = new QVBoxLayout(&dialog);
+    auto *form = new QFormLayout();
+
+    auto *folderRow = new QHBoxLayout();
+    auto *folder = new QLineEdit(QDir::toNativeSeparators(SessionLog::folder()), &dialog);
+    auto *browse = new QPushButton(tr("Sfoglia…"), &dialog);
+    auto *open = new QPushButton(tr("Apri"), &dialog);
+    folderRow->addWidget(folder, 1);
+    folderRow->addWidget(browse);
+    folderRow->addWidget(open);
+    form->addRow(tr("Cartella"), folderRow);
+    layout->addLayout(form);
+
+    auto *all = new QCheckBox(tr("Registra tutte le sessioni"), &dialog);
+    all->setChecked(SessionLog::logAllSessions());
+    all->setToolTip(tr("Altrimenti solo le connessioni con \"Registra le sessioni su file\" e quelle "
+                       "avviate a mano"));
+    layout->addWidget(all);
+
+    auto *rules = new QFormLayout();
+    auto *tags = new QLineEdit(SessionLog::logTags().join(QStringLiteral(", ")), &dialog);
+    tags->setPlaceholderText(tr("es. produzione, clienti"));
+    tags->setToolTip(tr("Le connessioni con almeno uno di questi tag vengono sempre registrate"));
+    rules->addRow(tr("Registra sempre i tag"), tags);
+    auto *retention = new QSpinBox(&dialog);
+    retention->setRange(0, 3650);
+    retention->setValue(SessionLog::retentionDays());
+    retention->setSuffix(tr(" giorni"));
+    retention->setSpecialValueText(tr("per sempre"));
+    retention->setToolTip(tr("All'avvio vengono eliminati i log di SSH Manager più vecchi; gli altri "
+                             "file della cartella non vengono toccati"));
+    rules->addRow(tr("Conserva i log"), retention);
+    layout->addLayout(rules);
+
+    auto *hint = new QLabel(tr("Un file per sessione, con data e ora all'inizio di ogni riga. Le "
+                               "password digitate non compaiono perché il terminale non le mostra, "
+                               "ma tutto ciò che viene stampato sullo schermo finisce nel log."),
+                            &dialog);
+    hint->setWordWrap(true);
+    hint->setEnabled(false);
+    layout->addWidget(hint);
+
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    layout->addWidget(buttons);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    connect(browse, &QPushButton::clicked, &dialog, [&dialog, folder] {
+        const QString chosen = QFileDialog::getExistingDirectory(&dialog, tr("Cartella dei log"),
+                                                                 folder->text());
+        if (!chosen.isEmpty())
+            folder->setText(QDir::toNativeSeparators(chosen));
+    });
+    connect(open, &QPushButton::clicked, &dialog, [folder] {
+        const QString path = QDir::fromNativeSeparators(folder->text().trimmed());
+        QDir().mkpath(path);
+        QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+    });
+
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    const QString chosen = QDir::fromNativeSeparators(folder->text().trimmed());
+    if (!chosen.isEmpty() && !QDir().mkpath(chosen)) {
+        QMessageBox::warning(this, tr("Impostazioni dei log"),
+                             tr("Impossibile creare la cartella %1.").arg(folder->text()));
+        return;
+    }
+    SessionLog::setFolder(chosen);
+    SessionLog::setLogAllSessions(all->isChecked());
+    SessionLog::setLogTags(tags->text().split(QLatin1Char(','), Qt::SkipEmptyParts));
+    SessionLog::setRetentionDays(retention->value());
+    const int removed = SessionLog::purgeOld(SessionLog::folder(), SessionLog::retentionDays());
+    if (removed > 0)
+        statusBar()->showMessage(tr("Eliminati %n log scaduti", "", removed), 6000);
+}
+
 void MainWindow::updateSessionAction()
 {
     SessionView *session = locked_ ? nullptr : activeSession();
     includeAction_->setEnabled(session != nullptr);
     terminalAction_->setEnabled(session != nullptr);
+    recordAction_->setEnabled(session != nullptr && (!session->isFinished() || session->isLogging()));
+    {
+        const QSignalBlocker blocker(recordAction_);
+        recordAction_->setChecked(session != nullptr && session->isLogging());
+    }
+    saveOutputAction_->setEnabled(session != nullptr);
     closeSessionAction_->setEnabled(session != nullptr);
     // Window geometry commands make no sense when every session is a tab.
-    maximizeSessionAction_->setEnabled(session != nullptr && !tabbedView_);
-    restoreSessionAction_->setEnabled(session != nullptr && !tabbedView_);
+    const bool inArea = session != nullptr && !session->isDetached();
+    maximizeSessionAction_->setEnabled(inArea && !tabbedView_ && !fullScreen_);
+    restoreSessionAction_->setEnabled(inArea && !tabbedView_ && !fullScreen_);
+    detachAction_->setEnabled(session != nullptr);
+    splitRightAction_->setEnabled(inArea);
+    splitDownAction_->setEnabled(inArea);
+    detachAction_->setText(session && session->isDetached() ? tr("Riaggancia alla finestra principale")
+                                                            : tr("Stacca in una finestra separata"));
+    detachAction_->setIconText(session && session->isDetached() ? tr("Riaggancia") : tr("Stacca"));
+    // Always possible to leave; entering needs a session.
+    fullScreenAction_->setEnabled(fullScreen_ || session != nullptr);
     nextSessionAction_->setEnabled(sessions_.size() > 1);
     previousSessionAction_->setEnabled(sessions_.size() > 1);
     const bool hasSessions = !locked_ && !sessions_.isEmpty();
@@ -3995,8 +4929,20 @@ SessionView *MainWindow::activeSession() const
 {
     if (!mdi_)
         return nullptr;
+    // A detached session is the active one while its window is, and stays
+    // so for the ribbon until a session of the main area is used again.
+    if (auto *window = qobject_cast<DetachedWindow *>(QApplication::activeWindow())) {
+        if (SessionView *session = window->session(); session && sessions_.contains(session))
+            return session;
+    }
+    if (lastDetached_ && lastDetached_->isDetached() && sessions_.contains(lastDetached_.data()))
+        return lastDetached_.data();
     QMdiSubWindow *sub = mdi_->activeSubWindow();
-    return sub ? qobject_cast<SessionView *>(sub->widget()) : nullptr;
+    if (!sub)
+        return nullptr;
+    if (auto *host = qobject_cast<SplitHost *>(sub->widget()))
+        return host->current();
+    return qobject_cast<SessionView *>(sub->widget());
 }
 
 bool MainWindow::resolveConnection(const QString &id, Connection *effective,
@@ -4038,7 +4984,68 @@ bool MainWindow::resolveConnection(const QString &id, Connection *effective,
     return true;
 }
 
-void MainWindow::openConnection(const QString &id)
+QString MainWindow::freeTmuxName(const Connection &connection) const
+{
+    // A second window of the same connection gets its own tmux session, so
+    // the two do not mirror each other.
+    const QString base = tmux::baseName(connection.displayName());
+    QSet<QString> used;
+    for (const SessionView *session : sessions_)
+        used.insert(session->connection().tmuxSession);
+    QString name = base;
+    for (int i = 2; used.contains(name); ++i)
+        name = base + QLatin1Char('-') + QString::number(i);
+    return name;
+}
+
+void MainWindow::killTmuxSession(SessionView *session)
+{
+    if (!sessions_.contains(session) || locked_)
+        return;
+    const Connection connection = session->connection();
+    if (connection.tmuxSession.isEmpty())
+        return;
+    if (QMessageBox::question(this, tr("Termina la sessione tmux"),
+                              tr("Terminare la sessione tmux «%1» su %2? I programmi in esecuzione "
+                                 "al suo interno verranno chiusi.")
+                                  .arg(connection.tmuxSession, connection.displayName()),
+                              QMessageBox::Yes | QMessageBox::No, QMessageBox::No)
+        != QMessageBox::Yes)
+        return;
+
+    Connection effective;
+    QVector<Connection> chain;
+    if (!resolveConnection(connection.id, &effective, &chain))
+        return;
+    const SshPlan plan = buildCommandPlan(effective, chain, paths::runtimeDir());
+    effective.clearSensitive();
+    for (Connection &hop : chain)
+        hop.clearSensitive();
+    if (!plan.valid) {
+        for (const QString &path : plan.temporaryFiles)
+            QFile::remove(path);
+        QMessageBox::warning(this, tr("Termina la sessione tmux"), plan.error);
+        return;
+    }
+    auto *run = new RemoteRun(plan, tmux::killCommand(connection.tmuxSession), QByteArray(), 30000, this);
+    const QStringList files = plan.temporaryFiles;
+    const QString name = connection.tmuxSession;
+    connect(run, &RemoteRun::finished, this, [this, run, files, name](const RemoteRun::Result &result) {
+        for (const QString &path : files)
+            QFile::remove(path);
+        run->deleteLater();
+        statusBar()->showMessage(result.ok()
+                                     ? tr("Sessione tmux «%1» terminata").arg(name)
+                                     : tr("Sessione tmux «%1» non terminata: %2")
+                                           .arg(name, QString::fromUtf8(result.err).trimmed()),
+                                 8000);
+    });
+    run->start();
+    // The window only detached from tmux: close it now.
+    closeSessionWindow(session);
+}
+
+void MainWindow::openConnection(const QString &id, const QString &tmuxSession)
 {
     if (locked_)
         return;
@@ -4047,28 +5054,231 @@ void MainWindow::openConnection(const QString &id)
     QVector<Connection> chain;
     if (!resolveConnection(id, &effective, &chain))
         return;
+    if (effective.useTmux)
+        effective.tmuxSession = tmuxSession.isEmpty() ? freeTmuxName(effective) : tmuxSession;
 
     const SshPlan plan = buildSshPlan(effective, chain, paths::runtimeDir());
+    // The monitoring bar's connection, with the credentials just resolved
+    // (a password typed in the dialog included).
+    SshPlan monitorPlan;
+    const QString monitorBlocked = monitorUnavailableReason(effective, chain);
+    if (monitorAction_->isChecked() && plan.valid && monitorBlocked.isEmpty())
+        monitorPlan = buildCommandPlan(effective, chain, paths::runtimeDir());
     effective.clearSensitive();
     for (Connection &hop : chain)
         hop.clearSensitive();
 
+    const auto dropMonitorPlan = [&monitorPlan] {
+        for (const QString &path : std::as_const(monitorPlan.temporaryFiles))
+            QFile::remove(path);
+    };
     if (!plan.valid) {
         for (const QString &path : plan.temporaryFiles)
             QFile::remove(path);
+        dropMonitorPlan();
         QMessageBox::warning(this, tr("Impossibile avviare la sessione"), plan.error);
         return;
     }
     if (!QFileInfo::exists(plan.program)) {
         for (const QString &path : plan.temporaryFiles)
             QFile::remove(path);
+        dropMonitorPlan();
         QMessageBox::critical(this, tr("OpenSSH non trovato"),
                               tr("Il client \"ssh\" non è stato trovato in %1.").arg(plan.program));
         return;
     }
 
     rememberRecentConnection(id);
+    const QList<SessionView *> before = sessions_;
     startSession(effective, plan);
+    SessionView *fresh = sessions_.isEmpty() || before.contains(sessions_.last())
+                             ? nullptr
+                             : sessions_.last();
+    if (!fresh) {
+        dropMonitorPlan();
+        return;
+    }
+    if (monitorPlan.valid) {
+        fresh->setMonitorPlan(monitorPlan); // the session owns the files now
+        return;
+    }
+    dropMonitorPlan();
+    if (monitorAction_->isChecked() && !fresh->connection().local) {
+        fresh->setMonitorUnavailable(monitorBlocked.isEmpty() ? tr("impossibile preparare la connessione")
+                                                              : monitorBlocked);
+    }
+}
+
+// The highlighting rules (or none, when it is off) for every open session.
+void MainWindow::refreshHighlightRules()
+{
+    highlightCompiled_ = highlightAction_->isChecked() ? highlight::compile(highlight::load())
+                                                       : QList<QPair<QRegularExpression, QColor>>();
+    for (SessionView *session : std::as_const(sessions_))
+        session->setHighlightRules(highlightCompiled_);
+}
+
+// Why a second, unattended connection to this host would have to ask
+// something (empty: it would not).
+QString MainWindow::monitorUnavailableReason(const Connection &connection,
+                                             const QVector<Connection> &chain) const
+{
+    if (connection.otp == OtpMode::Prompt)
+        return tr("il codice di verifica viene chiesto a ogni accesso");
+    for (const Connection &hop : chain) {
+        if (hop.otp == OtpMode::Prompt)
+            return tr("il jump host chiede un codice di verifica a ogni accesso");
+    }
+    return QString();
+}
+
+// The bar for a session already open (the toggle was turned on): only with
+// stored credentials, nothing is asked again.
+void MainWindow::attachMonitor(SessionView *session)
+{
+    if (!session || session->hasMonitor() || session->connection().local || locked_)
+        return;
+    const Connection *stored = store_.findConnection(session->connection().id);
+    if (!stored) {
+        session->setMonitorUnavailable(tr("connessione non salvata"));
+        return;
+    }
+    if (session->isFinished()) {
+        session->setMonitorUnavailable(tr("la sessione è terminata"));
+        return;
+    }
+    Connection effective = *stored;
+    QVector<Connection> chain;
+    QSet<QString> visited{effective.id};
+    for (QString next = effective.jumpId; !next.isEmpty() && !visited.contains(next);) {
+        const Connection *hop = store_.findConnection(next);
+        if (!hop)
+            break;
+        visited.insert(next);
+        chain.append(*hop);
+        next = hop->jumpId;
+    }
+    QString reason = monitorUnavailableReason(effective, chain);
+    if (reason.isEmpty() && effective.auth == AuthType::Password && effective.password.isEmpty())
+        reason = tr("la password non è salvata: riapri la sessione");
+    if (!reason.isEmpty()) {
+        effective.clearSensitive();
+        for (Connection &hop : chain)
+            hop.clearSensitive();
+        session->setMonitorUnavailable(reason);
+        return;
+    }
+    const SshPlan plan = buildCommandPlan(effective, chain, paths::runtimeDir());
+    effective.clearSensitive();
+    for (Connection &hop : chain)
+        hop.clearSensitive();
+    if (!plan.valid) {
+        for (const QString &path : plan.temporaryFiles)
+            QFile::remove(path);
+        session->setMonitorUnavailable(plan.error);
+        return;
+    }
+    session->setMonitorPlan(plan);
+}
+
+bool MainWindow::prepareSftp(const QString &id, Connection *effective, SftpPlan *plan,
+                             QString *error)
+{
+    QVector<Connection> chain;
+    if (!resolveConnection(id, effective, &chain)) {
+        *error = tr("Connessione non disponibile.");
+        return false;
+    }
+    *plan = buildSftpPlan(*effective, chain, paths::runtimeDir());
+    effective->clearSensitive();
+    for (Connection &hop : chain)
+        hop.clearSensitive();
+    if (plan->valid && !QFileInfo::exists(plan->program)) {
+        plan->valid = false;
+        plan->error = tr("Il client \"ssh\" non è stato trovato in %1.").arg(plan->program);
+    }
+    if (!plan->valid) {
+        for (const QString &path : std::as_const(plan->temporaryFiles))
+            QFile::remove(path);
+        *error = plan->error;
+        return false;
+    }
+    return true;
+}
+
+// The Files dock shows the panel of the active session's connection,
+// creating it the first time.
+void MainWindow::updateFilesPanel()
+{
+    if (!filesDock_ || !filesDock_->isVisible())
+        return;
+    // The dock title stays "File": its toggle action (in the ribbon) shows it.
+    const auto placeholder = [this](const QString &text) {
+        filesPlaceholder_->setText(text);
+        filesStack_->setCurrentWidget(filesPlaceholder_);
+    };
+    if (locked_ || !vault_.isUnlocked()) {
+        placeholder(tr("Archivio bloccato."));
+        return;
+    }
+    SessionView *session = activeSession();
+    const QString id = session && !session->connection().local ? session->connection().id : QString();
+    if (id.isEmpty() || !store_.findConnection(id)) {
+        placeholder(tr("Apri una sessione SSH: qui compariranno i file del server, con invio e "
+                       "ricezione."));
+        return;
+    }
+
+    FileTransferDialog *panel = filePanels_.value(id);
+    if (!panel) {
+        Connection effective;
+        SftpPlan plan;
+        QString error;
+        if (!prepareSftp(id, &effective, &plan, &error)) {
+            placeholder(error);
+            return;
+        }
+        panel = new FileTransferDialog(effective, plan, nullptr, FileTransferDialog::Layout::Panel);
+        connect(panel, &FileTransferDialog::remoteBookmarksChanged, this,
+                [this](const QString &connectionId, const QStringList &bookmarks) {
+                    if (locked_)
+                        return;
+                    if (Connection *connection = store_.findConnection(connectionId)) {
+                        connection->remoteBookmarks = bookmarks;
+                        persist();
+                    }
+                });
+        filesStack_->addWidget(panel);
+        filePanels_.insert(id, panel);
+    }
+    filesStack_->setCurrentWidget(panel);
+    // Two windows on one connection share the panel: it shows the folder of
+    // the one in front.
+    panel->setFollowConfigured(session->connection().followDirectory);
+    panel->followDirectory(session->remoteDirectory());
+}
+
+// Panels whose connection has no session left are closed (with their SFTP
+// connections); `all` closes every panel (lock).
+void MainWindow::closeFilePanels(bool all)
+{
+    QSet<QString> open;
+    if (!all) {
+        for (SessionView *session : std::as_const(sessions_))
+            open.insert(session->connection().id);
+    }
+    for (auto it = filePanels_.begin(); it != filePanels_.end();) {
+        if (open.contains(it.key())) {
+            ++it;
+            continue;
+        }
+        FileTransferDialog *panel = it.value();
+        filesStack_->removeWidget(panel);
+        panel->deleteLater();
+        it = filePanels_.erase(it);
+    }
+    if (!all && filesDock_ && filesDock_->isVisible())
+        updateFilesPanel();
 }
 
 void MainWindow::transferFiles()
@@ -4093,27 +5303,10 @@ void MainWindow::transferFiles()
     }
 
     Connection effective;
-    QVector<Connection> chain;
-    if (!resolveConnection(id, &effective, &chain))
-        return;
-
-    const SftpPlan plan = buildSftpPlan(effective, chain, paths::runtimeDir());
-    effective.clearSensitive();
-    for (Connection &hop : chain)
-        hop.clearSensitive();
-
-    if (!plan.valid) {
-        for (const QString &path : plan.temporaryFiles)
-            QFile::remove(path);
-        QMessageBox::warning(this, tr("Trasferimento file"), plan.error);
-        return;
-    }
-    if (!QFileInfo::exists(plan.program)) {
-        for (const QString &path : plan.temporaryFiles)
-            QFile::remove(path);
-        QMessageBox::critical(this, tr("OpenSSH non trovato"),
-                              tr("Il client \"ssh\" non è stato trovato in %1.")
-                                  .arg(plan.program));
+    SftpPlan plan;
+    QString error;
+    if (!prepareSftp(id, &effective, &plan, &error)) {
+        QMessageBox::warning(this, tr("Trasferimento file"), error);
         return;
     }
 
@@ -4135,27 +5328,59 @@ void MainWindow::transferFiles()
 
 void MainWindow::openLocalTerminal()
 {
+    openLocalShell(QString());
+}
+
+void MainWindow::openLocalShell(const QString &shellId)
+{
     if (locked_)
         return;
+
+    const localshells::Shell shell =
+        shellId.isEmpty() ? localshells::defaultShell() : localshells::find(shellId);
 
     Connection local;
     local.id = ConnectionStore::newId();
     local.local = true;
-    local.name = tr("Terminale locale");
+    local.name = shell.name;
     local.host = QStringLiteral("localhost");
     local.user = qEnvironmentVariable("USER", qEnvironmentVariable("USERNAME"));
     local.auth = AuthType::Agent;
 
     SshPlan plan;
     plan.valid = true;
-#ifdef Q_OS_WIN
-    plan.program = qEnvironmentVariable("COMSPEC", QStringLiteral("cmd.exe"));
-#else
-    plan.program = qEnvironmentVariable("SHELL", QStringLiteral("/bin/sh"));
-    if (!QFileInfo::exists(plan.program))
-        plan.program = QStringLiteral("/bin/sh");
-#endif
+    plan.program = shell.program;
+    plan.args = shell.args;
     startSession(local, plan);
+}
+
+// The local terminal button's menu: every shell, and the default one.
+void MainWindow::rebuildLocalShellMenu()
+{
+    localShellMenu_->clear();
+    const QVector<localshells::Shell> &shells = localshells::available();
+    const QString defaultId = localshells::defaultShell().id;
+    for (const localshells::Shell &shell : shells) {
+        QAction *open = localShellMenu_->addAction(shell.name);
+        if (shell.id == defaultId)
+            open->setShortcut(localTerminalAction_->shortcut());
+        connect(open, &QAction::triggered, this, [this, id = shell.id] { openLocalShell(id); });
+    }
+    localShellMenu_->addSeparator();
+    QMenu *defaults = localShellMenu_->addMenu(tr("Shell predefinita"));
+    auto *group = new QActionGroup(defaults);
+    for (const localshells::Shell &shell : shells) {
+        QAction *choice = defaults->addAction(shell.name);
+        choice->setCheckable(true);
+        choice->setChecked(shell.id == defaultId);
+        group->addAction(choice);
+        connect(choice, &QAction::triggered, this, [id = shell.id] {
+            localshells::setDefaultShellId(id);
+        });
+    }
+    localShellMenu_->addAction(tr("Rileva di nuovo le shell"), this, [] {
+        localshells::available(true);
+    });
 }
 
 void MainWindow::runExternalTool(const ExternalTool &tool, const QString &id)
@@ -4232,10 +5457,60 @@ void MainWindow::runExternalTool(const ExternalTool &tool, const QString &id)
     startSession(local, plan);
 }
 
+QList<QPair<QAction *, QString>> MainWindow::allCommands() const
+{
+    QList<QPair<QAction *, QString>> commands;
+    // Every action of the ribbon, the tree's filter menu and the tray, except
+    // the palette itself and Unlock (the palette needs an unlocked archive).
+    const QList<QAction *> plain = {
+        connectAction_,          localTerminalAction_,    transferAction_,
+        newConnectionAction_,    newFolderAction_,        editAction_,
+        duplicateAction_,        renameAction_,           deleteAction_,
+        favoriteAction_,         favoritesOnlyAction_,    startTunnelsAction_,
+        batchAction_,            healthAction_,           reachabilityAction_,
+        checkReachabilityAction_, externalToolsAction_,   broadcastAction_,
+        includeAction_,          terminalAction_,         autoReconnectAction_,
+        offerRestoreAction_,     monitorAction_,          highlightAction_,
+        highlightRulesAction_,   recordAction_,
+        saveOutputAction_,
+        logSettingsAction_,      newSnippetAction_,       previousSessionAction_,
+        nextSessionAction_,      closeSessionAction_,     closeAllAction_,
+        tabbedViewAction_,       tileAction_,             gridAction_,
+        tileVerticalAction_,     tileHorizontalAction_,   cascadeAction_,
+        fullScreenAction_,       detachAction_,           splitRightAction_,
+        splitDownAction_,        maximizeSessionAction_,  restoreSessionAction_,
+        resetLayoutAction_,      saveAction_,             exportAction_,
+        importAction_,           backupAction_,           backupsAction_,
+        importSshConfigAction_,  exportSshConfigAction_,  generateKeyAction_,
+        copyKeyAction_,          importPuttyAction_,      lockAction_,
+        changePasswordAction_,   knownHostsAction_,       credentialAuditAction_,
+        aboutAction_,
+        quitAction_,
+    };
+    for (QAction *action : plain)
+        commands.append({action, QString()});
+    for (QAction *action : themeActions_)
+        commands.append({action, QString()}); // "Tema chiaro"...
+    for (QAction *action : languageActions_)
+        commands.append({action, tr("Lingua: ")});
+    for (QAction *action : {sortManualAction_, sortNameAction_, sortStoreAction_})
+        commands.append({action, tr("Ordinamento: ")});
+    for (QDockWidget *dock : {connectionsDock_, sessionDock_, tunnelDock_, snippetDock_,
+                              historyDock_, filesDock_}) {
+        if (dock)
+            commands.append({dock->toggleViewAction(), tr("Pannello ")});
+    }
+    return commands;
+}
+
 void MainWindow::showQuickPalette()
 {
     if (locked_ || !vault_.isUnlocked())
         return;
+    // Enabled states as they are now (the session or the tree selection may
+    // have changed without a refresh).
+    updateSessionAction();
+    updateNodeActions();
 
     QSettings settings;
     const QStringList recentIds =
@@ -4312,24 +5587,101 @@ void MainWindow::showQuickPalette()
         };
     walk(store_.root, QStringList());
 
-    const QList<QAction *> actions = {
-        newConnectionAction_, newFolderAction_, connectAction_, localTerminalAction_,
-        editAction_, duplicateAction_, renameAction_, terminalAction_, transferAction_,
-        broadcastAction_, includeAction_, saveAction_, exportAction_, importAction_,
-        backupAction_, lockAction_, changePasswordAction_, closeSessionAction_,
-        closeAllAction_, tileAction_, tileVerticalAction_, tileHorizontalAction_,
-        gridAction_, cascadeAction_, maximizeSessionAction_, restoreSessionAction_,
-        previousSessionAction_, nextSessionAction_, externalToolsAction_,
-        importSshConfigAction_, exportSshConfigAction_, generateKeyAction_, copyKeyAction_,
-        aboutAction_,
+    QList<QPair<QAction *, QString>> actions = allCommands();
+    // Auto-lock delays: the ribbon builds that menu when it opens.
+    QObject scratch;
+    const QList<QPair<int, QString>> lockDelays = {
+        {1, tr("Dopo 1 minuto")},   {5, tr("Dopo 5 minuti")},   {15, tr("Dopo 15 minuti")},
+        {30, tr("Dopo 30 minuti")}, {60, tr("Dopo 60 minuti")}, {0, tr("Mai")},
     };
-    for (QAction *action : actions) {
-        if (!action || !action->isEnabled())
+    for (const QPair<int, QString> &delay : lockDelays) {
+        auto *action = new QAction(delay.second, &scratch);
+        action->setCheckable(true);
+        action->setChecked(delay.first == autoLockMinutes_);
+        action->setIcon(icons::get(QStringLiteral("timer")));
+        connect(action, &QAction::triggered, this,
+                [this, minutes = delay.first] { setAutoLockMinutes(minutes); });
+        actions.append({action, tr("Blocco automatico: ")});
+    }
+    // Snippets go to the active session, as from the Snippets panel.
+    if (activeSession()) {
+        const QIcon snippetIcon = icons::get(QStringLiteral("snippet"));
+        for (const Snippet &snippet : std::as_const(store_.snippets)) {
+            PaletteEntry entry;
+            entry.kind = PaletteEntry::Kind::Snippet;
+            entry.id = snippet.id;
+            entry.title = snippet.name;
+            entry.detail = tr("Snippet · %1").arg(snippet.command.simplified().left(80));
+            entry.icon = snippetIcon;
+            entries.append(entry);
+        }
+    }
+
+    const QIcon shellIcon = icons::get(QStringLiteral("local-terminal"));
+    for (const localshells::Shell &shell : localshells::available()) {
+        PaletteEntry entry;
+        entry.kind = PaletteEntry::Kind::LocalShell;
+        entry.id = shell.id;
+        entry.title = shell.name;
+        entry.detail = tr("Terminale locale");
+        entry.icon = shellIcon;
+        entries.append(entry);
+    }
+
+    // Why a command cannot run now: shown instead of hiding it.
+    const QSet<QAction *> arrangeActions = {tileAction_, gridAction_, tileVerticalAction_,
+                                            tileHorizontalAction_, cascadeAction_,
+                                            maximizeSessionAction_, restoreSessionAction_};
+    const QSet<QAction *> sessionActions = {
+        fullScreenAction_, detachAction_,    splitRightAction_, splitDownAction_,
+        includeAction_,    terminalAction_,  recordAction_,     saveOutputAction_,
+        closeSessionAction_, closeAllAction_, previousSessionAction_, nextSessionAction_};
+    const QSet<QAction *> nodeActions = {connectAction_, editAction_,      duplicateAction_,
+                                         renameAction_,  deleteAction_,    favoriteAction_,
+                                         generateKeyAction_, copyKeyAction_};
+    SessionView *current = activeSession();
+    const auto unavailable = [&](QAction *action) {
+        if (current && current->isDetached()
+            && (action == splitRightAction_ || action == splitDownAction_
+                || arrangeActions.contains(action)))
+            return tr("Non disponibile: la sessione attiva è staccata");
+        if (arrangeActions.contains(action) && tabbedView_ && !sessions_.isEmpty())
+            return tr("Non disponibile: solo nella vista a finestre");
+        if (arrangeActions.contains(action) && fullScreen_)
+            return tr("Non disponibile a schermo intero");
+        if ((action == previousSessionAction_ || action == nextSessionAction_)
+            && sessions_.size() == 1)
+            return tr("Non disponibile: c'è una sola sessione");
+        if (sessionActions.contains(action) || arrangeActions.contains(action))
+            return tr("Non disponibile: apri una sessione");
+        if (nodeActions.contains(action))
+            return tr("Non disponibile: seleziona una connessione nell'albero");
+        return tr("Non disponibile ora");
+    };
+
+    for (const QPair<QAction *, QString> &command : std::as_const(actions)) {
+        QAction *action = command.first;
+        if (!action || action->isSeparator())
             continue;
         PaletteEntry entry;
         entry.kind = PaletteEntry::Kind::Action;
-        entry.title = action->iconText();
-        entry.detail = tr("Azione");
+        // The full text ("Stacca in una finestra separata"), without
+        // mnemonics; the short ribbon label stays searchable in the detail.
+        QString text = action->text();
+        text.remove(QLatin1Char('&'));
+        if (text.isEmpty())
+            text = action->iconText();
+        entry.title = command.second + text;
+        if (action->isCheckable())
+            entry.detail = action->isChecked() ? tr("Attivo") : tr("Non attivo");
+        else
+            entry.detail = tr("Azione");
+        if (!action->isEnabled()) {
+            entry.enabled = false;
+            entry.detail = unavailable(action);
+        }
+        if (action->iconText() != text && !action->iconText().isEmpty())
+            entry.detail += QStringLiteral(" · ") + action->iconText();
         entry.shortcut = action->shortcut().toString(QKeySequence::NativeText);
         entry.icon = action->icon();
         entry.action = action;
@@ -4356,6 +5708,15 @@ void MainWindow::showQuickPalette()
     case PaletteEntry::Kind::Action:
         if (chosen.action)
             chosen.action->trigger();
+        break;
+    case PaletteEntry::Kind::LocalShell:
+        openLocalShell(chosen.id);
+        break;
+    case PaletteEntry::Kind::Snippet:
+        if (const Snippet *snippet = store_.findSnippet(chosen.id)) {
+            const Snippet copy = *snippet;
+            sendCommand(copy.command, copy.runImmediately, false, copy.name);
+        }
         break;
     }
 }
@@ -4427,37 +5788,37 @@ void MainWindow::rememberQuickTarget(const QString &target)
     settings.setValue(QStringLiteral("palette/recentQuickTargets"), targets);
 }
 
-void MainWindow::startSession(const Connection &connection, const SshPlan &plan)
+// X11 forwarding needs an X server on this computer: say so when none is
+// there, instead of leaving graphical programs to fail with "cannot open
+// display".
+void MainWindow::checkX11Server()
 {
-    auto *session = new SessionView(connection, plan);
-    connect(session, &SessionView::keyPressed, this, &MainWindow::forwardKey);
-    connect(session, &SessionView::pasteRequested, this, &MainWindow::forwardPaste);
-    connect(session, &SessionView::hostKeyChanged, this,
-            [this](SessionView *from, const QString &hostName, const QString &fingerprint) {
-                handleHostKeyChanged(hostName, fingerprint, from->connection().id, from, nullptr);
-            });
-    connect(session, &SessionView::commandEntered, this, &MainWindow::recordCommand);
-    connect(session, &SessionView::sessionEnded, this, &MainWindow::handleSessionEnded);
-    connect(session, &SessionView::attentionChanged, this, &MainWindow::updateSessionAttention);
-    connect(session, &SessionView::bellRang, this, [this](SessionView *) {
-        if (!isActiveWindow())
-            QApplication::alert(this); // flash in the taskbar
-    });
-    connect(session, &SessionView::quickConnectRequested, this, &MainWindow::connectQuick);
-    connect(session, &SessionView::reconnectRequested, this, &MainWindow::reconnectSession);
-    connect(session, &SessionView::outputSettled, this, [this](SessionView *from) {
-        const QString title = tr("Output fermo in %1").arg(from->connection().displayName());
-        statusBar()->showMessage(title, 8000);
-        notify(title, tr("Il terminale non produce output da 10 secondi."), QSystemTrayIcon::Information);
-    });
-    connect(session, &SessionView::stateChanged, this, &MainWindow::rebuildSessionList);
-    connect(session, &QObject::destroyed, this, [this, session] {
-        sessions_.removeAll(session);
-        rebuildSessionList();
-        updateStatus();
-        updateSessionAction();
-    });
+#ifdef _WIN32
+    const QString display = sshoptions::x11Display();
+    const int colon = display.lastIndexOf(QLatin1Char(':'));
+    QString host = colon >= 0 ? display.left(colon) : QString();
+    const int number = colon >= 0 ? display.mid(colon + 1).section(QLatin1Char('.'), 0, 0).toInt() : 0;
+    if (host.isEmpty() || host == QLatin1String("localhost"))
+        host = QStringLiteral("127.0.0.1");
+    QTcpSocket socket;
+    socket.connectToHost(host, quint16(6000 + number));
+    if (socket.waitForConnected(400)) {
+        socket.abort();
+        return;
+    }
+    statusBar()->showMessage(tr("X11: nessun X server in ascolto su %1. Avvia VcXsrv, X410 o "
+                                "Xming prima dei programmi grafici.")
+                                 .arg(display),
+                             12000);
+#else
+    if (qEnvironmentVariableIsEmpty("DISPLAY") && qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY"))
+        statusBar()->showMessage(tr("X11: nessun display grafico in questa sessione (DISPLAY vuoto)."),
+                                 12000);
+#endif
+}
 
+QMdiSubWindow *MainWindow::addSessionSubWindow(SessionView *session)
+{
     QMdiSubWindow *sub = mdi_->addSubWindow(session);
     sub->setAttribute(Qt::WA_DeleteOnClose);
     sub->setWindowTitle(session->title());
@@ -4477,10 +5838,337 @@ void MainWindow::startSession(const Connection &connection, const SshPlan &plan)
         sub->resize(940, 580);
         sub->show();
     }
+    session->show();
+    return sub;
+}
+
+QMdiSubWindow *MainWindow::subWindowOf(const SessionView *session) const
+{
+    if (!session)
+        return nullptr;
+    for (QMdiSubWindow *sub : mdi_->subWindowList()) {
+        if (sub->widget() == session)
+            return sub;
+        if (auto *host = qobject_cast<SplitHost *>(sub->widget()); host && host->contains(session))
+            return sub;
+    }
+    return nullptr;
+}
+
+SplitHost *MainWindow::splitHostOf(const SessionView *session) const
+{
+    QMdiSubWindow *sub = subWindowOf(session);
+    return sub ? qobject_cast<SplitHost *>(sub->widget()) : nullptr;
+}
+
+QString MainWindow::sessionWindowTitle(const SessionView *session) const
+{
+    QString prefix;
+    if (session->attention() == SessionView::Attention::Bell)
+        prefix = QStringLiteral("🔔 ");
+    else if (session->attention() == SessionView::Attention::Activity)
+        prefix = QStringLiteral("● ");
+    return prefix + session->title();
+}
+
+// The window of a split shows the current pane's title; with every pane
+// (but one) gone, the last session goes back to being the window's widget.
+void MainWindow::updateSplitWindow(QMdiSubWindow *sub)
+{
+    auto *host = sub ? qobject_cast<SplitHost *>(sub->widget()) : nullptr;
+    if (!host)
+        return;
+    const QList<SessionView *> panes = host->sessions();
+    if (panes.size() == 1) {
+        SessionView *last = host->takeLast();
+        sub->setWidget(nullptr);
+        host->hide();
+        host->deleteLater();
+        sub->setWidget(last);
+        last->show();
+        sub->setWindowTitle(sessionWindowTitle(last));
+        if (sub == mdi_->activeSubWindow())
+            last->terminal()->setFocus();
+        return;
+    }
+    if (panes.isEmpty()) {
+        sub->close();
+        return;
+    }
+    if (SessionView *current = host->current())
+        sub->setWindowTitle(sessionWindowTitle(current));
+}
+
+// A new session of the same connection next to `session`, in the same
+// window: to its right (Qt::Horizontal) or below it.
+void MainWindow::splitSession(SessionView *session, Qt::Orientation orientation)
+{
+    if (!session || locked_)
+        return;
+    QMdiSubWindow *sub = subWindowOf(session);
+    if (!sub) {
+        statusBar()->showMessage(tr("Riaggancia la sessione alla finestra principale per dividerla"),
+                                 6000);
+        return;
+    }
+    const Connection connection = session->connection();
+    const QList<SessionView *> before = sessions_;
+    if (connection.local)
+        startSession(connection, session->plan()); // same shell or tool
+    else if (store_.findConnection(connection.id))
+        openConnection(connection.id); // fresh credentials; tmux: a new session
+    else if (session->plan().temporaryFiles.isEmpty())
+        startSession(connection, session->plan()); // quick connection
+    else
+        return;
+
+    SessionView *fresh = nullptr;
+    for (SessionView *candidate : std::as_const(sessions_)) {
+        if (!before.contains(candidate))
+            fresh = candidate;
+    }
+    if (!fresh)
+        return; // cancelled at a prompt, plan error
+    // It opened in a window of its own: move it next to `session`.
+    if (QMdiSubWindow *freshSub = subWindowOf(fresh)) {
+        freshSub->setWidget(nullptr);
+        freshSub->close();
+    }
+    auto *host = qobject_cast<SplitHost *>(sub->widget());
+    if (!host) {
+        sub->setWidget(nullptr);
+        host = new SplitHost(session);
+        connect(host, &SplitHost::currentChanged, this, [this](SplitHost *from) {
+            for (QMdiSubWindow *window : mdi_->subWindowList()) {
+                if (window->widget() == from)
+                    updateSplitWindow(window);
+            }
+            refreshActiveSession(false);
+        });
+        sub->setWidget(host);
+        host->show();
+    }
+    host->split(session, fresh, orientation);
+    lastDetached_ = nullptr;
+    mdi_->setActiveSubWindow(sub);
+    updateSplitWindow(sub);
+    fresh->terminal()->setFocus();
+    refreshActiveSession(false);
+}
+
+DetachedWindow *MainWindow::detachedWindowOf(const SessionView *session) const
+{
+    return session && session->isDetached() ? qobject_cast<DetachedWindow *>(session->window())
+                                            : nullptr;
+}
+
+void MainWindow::closeSessionWindow(SessionView *session)
+{
+    if (!session)
+        return;
+    if (DetachedWindow *window = detachedWindowOf(session)) {
+        window->close();
+        return;
+    }
+    QMdiSubWindow *sub = subWindowOf(session);
+    if (auto *host = sub ? qobject_cast<SplitHost *>(sub->widget()) : nullptr) {
+        // One pane of a split: the others stay.
+        host->remove(session);
+        session->close(); // ends ssh and deletes the temporary files
+        session->deleteLater();
+        updateSplitWindow(sub);
+        return;
+    }
+    if (sub)
+        sub->close();
+}
+
+void MainWindow::closeAllSessionWindows()
+{
+    const QList<SessionView *> sessions = sessions_;
+    for (SessionView *session : sessions)
+        closeSessionWindow(session);
+    // Anything left in the area (not a session).
+    const auto windows = mdi_->subWindowList();
+    for (QMdiSubWindow *sub : windows)
+        sub->close();
+}
+
+// The session moves into its own window: same terminal, same ssh process.
+void MainWindow::detachSession(SessionView *session)
+{
+    if (!session || session->isDetached() || locked_)
+        return;
+    QMdiSubWindow *sub = subWindowOf(session);
+    if (!sub)
+        return;
+    if (fullScreen_)
+        setFullScreenSession(false);
+    if (auto *host = qobject_cast<SplitHost *>(sub->widget())) {
+        // One pane of a split: the others stay in the window.
+        host->remove(session);
+        updateSplitWindow(sub);
+    } else {
+        // setWidget(nullptr) gives the session back without closing it; the
+        // empty subwindow then goes away.
+        sub->setWidget(nullptr);
+        sub->close();
+    }
+
+    auto *window = new DetachedWindow(session);
+    window->setWindowIcon(windowIcon());
+    // The main window's shortcuts work there too (close, broadcast, palette,
+    // lock...); F11 there is the detached window's own full screen, Delete
+    // belongs to the connection tree.
+    for (const QPair<QAction *, QString> &command : allCommands()) {
+        QAction *action = command.first;
+        if (action && !action->shortcuts().isEmpty() && action != fullScreenAction_
+            && action != deleteAction_)
+            window->addAction(action);
+    }
+    window->addAction(quickAction_); // the palette is not among its own commands
+    connect(window, &DetachedWindow::activated, this, [this](DetachedWindow *from) {
+        lastDetached_ = from->session();
+        refreshActiveSession(false);
+    });
+    lastDetached_ = session;
+    window->restoreGeometryForConnection();
+    window->show();
+    window->raise();
+    window->activateWindow();
+    session->terminal()->setFocus();
+    rebuildSessionList();
+    updateSessionAction();
+}
+
+// Back into the main window's area, as a window or a tab.
+void MainWindow::reattachSession(SessionView *session)
+{
+    DetachedWindow *window = detachedWindowOf(session);
+    if (!window)
+        return;
+    window->saveGeometryForConnection();
+    window->takeSession();
+    window->hide();
+    window->deleteLater();
+    QMdiSubWindow *sub = addSessionSubWindow(session);
+    updateSessionAttention(session); // title with the activity marker
+    activateWindow();
+    raise();
+    mdi_->setActiveSubWindow(sub);
+    session->terminal()->setFocus();
+    rebuildSessionList();
+    updateSessionAction();
+}
+
+void MainWindow::forgetDetachedFocus()
+{
+    if (!lastDetached_)
+        return;
+    lastDetached_ = nullptr;
+    refreshActiveSession(false);
+}
+
+// The active session changed (MDI window, detached window, focus between
+// windows): markers, actions, history and Files panel follow.
+void MainWindow::refreshActiveSession(bool focusTerminal)
+{
+    const SessionView *current = activeSession();
+    // The other panes of the window in front are in sight too.
+    const SplitHost *frontHost = mdi_->activeSubWindow()
+                                     ? qobject_cast<SplitHost *>(mdi_->activeSubWindow()->widget())
+                                     : nullptr;
+    for (SessionView *session : std::as_const(sessions_)) {
+        // A detached window on screen is in sight even when not focused.
+        const DetachedWindow *window = detachedWindowOf(session);
+        session->setActive(session == current
+                           || (window && window->isVisible() && !window->isMinimized())
+                           || (frontHost && frontHost->contains(session)));
+    }
+    updateSessionAction();
+    highlightActiveSession();
+    rebuildHistoryList();
+    updateFilesPanel();
+    if (focusTerminal && !locked_) {
+        if (SessionView *session = activeSession())
+            session->terminal()->setFocus();
+    }
+}
+
+void MainWindow::startSession(const Connection &connection, const SshPlan &plan)
+{
+    if (!connection.local && connection.ssh.x11 != SshOptions::X11::Off)
+        checkX11Server();
+    auto *session = new SessionView(connection, plan);
+    connect(session, &SessionView::keyPressed, this, &MainWindow::forwardKey);
+    connect(session, &SessionView::pasteRequested, this, &MainWindow::forwardPaste);
+    connect(session, &SessionView::hostKeyChanged, this,
+            [this](SessionView *from, const QString &hostName, const QString &fingerprint) {
+                handleHostKeyChanged(hostName, fingerprint, from->connection().id, from, nullptr);
+            });
+    connect(session, &SessionView::commandEntered, this, &MainWindow::recordCommand);
+    connect(session, &SessionView::sessionEnded, this, &MainWindow::handleSessionEnded);
+    connect(session, &SessionView::attentionChanged, this, &MainWindow::updateSessionAttention);
+    connect(session, &SessionView::bellRang, this, [this](SessionView *) {
+        if (!isActiveWindow())
+            QApplication::alert(this); // flash in the taskbar
+    });
+    connect(session, &SessionView::quickConnectRequested, this, &MainWindow::connectQuick);
+    connect(session, &SessionView::reconnectRequested, this, &MainWindow::reconnectSession);
+    connect(session, &SessionView::tmuxKillRequested, this, &MainWindow::killTmuxSession);
+    connect(session, &SessionView::remoteDirectoryChanged, this,
+            [this](SessionView *from, const QString &path) {
+                if (from != activeSession())
+                    return;
+                if (FileTransferDialog *panel = filePanels_.value(from->connection().id))
+                    panel->followDirectory(path);
+            });
+    connect(session, &SessionView::outputSettled, this, [this](SessionView *from) {
+        const QString title = tr("Output fermo in %1").arg(from->connection().displayName());
+        statusBar()->showMessage(title, 8000);
+        notify(title, tr("Il terminale non produce output da 10 secondi."), QSystemTrayIcon::Information);
+    });
+    connect(session, &SessionView::stateChanged, this, [this] {
+        rebuildSessionList();
+        rememberOpenSessions();
+    });
+    connect(session, &SessionView::loggingChanged, this, [this](SessionView *from) {
+        if (from == activeSession())
+            updateSessionAction();
+    });
+    connect(session, &SessionView::logFailed, this, [this](SessionView *from, const QString &error) {
+        statusBar()->showMessage(
+            tr("Registrazione di %1 non avviata: %2").arg(from->connection().displayName(), error),
+            10000);
+    });
+    connect(session, &QObject::destroyed, this, [this, session] {
+        sessions_.removeAll(session);
+        rememberOpenSessions();
+        if (sessions_.isEmpty() && fullScreen_ && !sessionRecordFrozen_)
+            setFullScreenSession(false); // nothing left to show
+        closeFilePanels(false);
+        rebuildSessionList();
+        updateStatus();
+        updateSessionAction();
+    });
+    connect(session, &SessionView::splitRequested, this, &MainWindow::splitSession);
+    connect(session, &SessionView::closeRequested, this, &MainWindow::closeSessionWindow);
+    connect(session, &SessionView::detachToggleRequested, this, [this](SessionView *from) {
+        if (from->isDetached())
+            reattachSession(from);
+        else
+            detachSession(from);
+    });
+
+    addSessionSubWindow(session);
+    lastDetached_ = nullptr; // the new session is the one in use
+    if (!highlightCompiled_.isEmpty())
+        session->setHighlightRules(highlightCompiled_);
 
     sessions_.append(session);
     session->setBroadcastActive(broadcastAction_->isChecked());
     session->start();
+    rememberOpenSessions();
 
     rebuildSessionList();
     updateStatus();
@@ -4507,6 +6195,8 @@ void MainWindow::newConnection(const QString &folderId)
 
     Connection connection = dialog.connection();
     connection.id = ConnectionStore::newId();
+    if (!connection.password.isEmpty())
+        connection.passwordChanged = QDateTime::currentDateTimeUtc();
 
     Node node;
     node.kind = Node::Kind::Host;
@@ -4603,6 +6293,15 @@ void MainWindow::editConnection(const QString &id)
 
     Connection updated = dialog.connection();
     updated.id = id;
+    // What the dialog does not edit stays as it was (the remote bookmarks
+    // were lost here before).
+    updated.remoteBookmarks = existing->remoteBookmarks;
+    // The password's age, for the credential audit.
+    if (updated.password != existing->password)
+        updated.passwordChanged = updated.password.isEmpty() ? QDateTime()
+                                                             : QDateTime::currentDateTimeUtc();
+    else
+        updated.passwordChanged = existing->passwordChanged;
 
     Node node;
     node.kind = Node::Kind::Host;
@@ -4774,6 +6473,7 @@ void MainWindow::closeEvent(QCloseEvent *event)
 {
     // With background tunnels running, closing the window keeps the app in
     // the tray; "Esci" (tray menu or Ctrl+Q) really quits.
+    setFullScreenSession(false); // the saved layout is the normal one
     saveLayout();
     if (!quitting_ && tray_ && tray_->isVisible() && keepInTray_ && !tunnelServices_.isEmpty()) {
         persist();
@@ -4803,9 +6503,9 @@ void MainWindow::closeEvent(QCloseEvent *event)
     if (tray_)
         tray_->hide();
 
-    const auto windows = mdi_->subWindowList();
-    for (QMdiSubWindow *sub : windows)
-        sub->close();
+    // Quitting: the open sessions stay recorded for the next start.
+    sessionRecordFrozen_ = true;
+    closeAllSessionWindows();
 
     store_.clearSensitive();
     vault_.lock();
@@ -4815,6 +6515,13 @@ void MainWindow::closeEvent(QCloseEvent *event)
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 {
+    // A click in the main session area: its sessions are the ones in use
+    // again (until then the ribbon acts on the last detached session).
+    if (lastDetached_ && event->type() == QEvent::MouseButtonPress && watched->isWidgetType()
+        && mdi_ && mdi_->isAncestorOf(static_cast<QWidget *>(watched))) {
+        forgetDetachedFocus();
+    }
+
     // A drop in the connection tree has just moved items: once the widget
     // has done it, write the new structure to the archive.
     if (tree_ && watched == tree_->viewport() && event->type() == QEvent::Drop && !locked_)

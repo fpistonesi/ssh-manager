@@ -1,7 +1,13 @@
 #include "apptheme.h"
 
 #include <QApplication>
+#include <QDir>
+#include <QFileInfo>
+#include <QImage>
+#include <QPainter>
 #include <QPalette>
+#include <QSvgRenderer>
+#include <QTemporaryDir>
 #include <QStyle>
 #include <QStyleFactory>
 #include <QStyleHints>
@@ -110,6 +116,33 @@ QPalette palette(const Tokens &t)
     return p;
 }
 
+// A downward chevron in `color`, as a PNG the style sheet can load. Drawn
+// large and scaled down by the style, so it stays sharp on high-DPI screens;
+// a PNG needs no image format plugin (unlike an SVG url()).
+QString chevronImage(const QColor &color)
+{
+    static QTemporaryDir dir;
+    if (!dir.isValid())
+        return QString();
+    const QString path = dir.filePath(QStringLiteral("chevron-%1.png").arg(color.name().mid(1)));
+    if (!QFileInfo::exists(path)) {
+        const QByteArray svg = QStringLiteral(
+            "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'>"
+            "<path d='M3.5 6l4.5 4.5L12.5 6' fill='none' stroke='%1' stroke-width='1.6' "
+            "stroke-linecap='round' stroke-linejoin='round'/></svg>")
+                                   .arg(color.name())
+                                   .toUtf8();
+        QImage image(64, 64, QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QPainter painter(&image);
+        painter.setRenderHint(QPainter::Antialiasing);
+        QSvgRenderer(svg).render(&painter);
+        painter.end();
+        image.save(path, "PNG");
+    }
+    return QDir::fromNativeSeparators(path);
+}
+
 QString styleSheet(const Tokens &t)
 {
     QString css = QStringLiteral(R"(
@@ -142,6 +175,17 @@ QToolButton { border: 1px solid transparent; border-radius: 4px; padding: 2px; }
 QToolButton:hover { background: @hover; }
 QToolButton:pressed { background: @pressed; }
 QToolButton:checked { background: @selection; border-color: @selectionBorder; }
+/* Split buttons (MenuButtonPopup) and drop-downs: a thin chevron in the text
+   colour instead of the style's fixed black arrow. */
+QToolButton[popupMode="1"] { padding-right: 14px; }
+QToolButton::menu-button { border: 0; width: 14px;
+  border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
+QToolButton::menu-button:hover { background: @pressed; }
+QToolButton::menu-arrow { image: url("@chevron"); width: 8px; height: 8px; }
+QToolButton::menu-arrow:disabled { image: url("@chevronDisabled"); }
+QToolButton::menu-indicator { image: url("@chevron"); width: 8px; height: 8px;
+  subcontrol-origin: padding; subcontrol-position: bottom right; }
+QToolButton::menu-indicator:disabled { image: url("@chevronDisabled"); }
 
 QTreeView, QListView, QTableView {
   background: @surface; alternate-background-color: @surfaceAlt; color: @text;
@@ -186,6 +230,7 @@ QTabWidget#ribbon QToolButton:hover { background: @hover; }
 QTabWidget#ribbon QToolButton:pressed { background: @pressed; }
 QTabWidget#ribbon QToolButton:checked { background: @selection; border-color: @selectionBorder; }
 QTabWidget#ribbon QToolButton:disabled { color: @textDisabled; }
+QTabWidget#ribbon QToolButton[popupMode="1"] { padding-right: 15px; }
 QTabWidget#ribbon QScrollBar:horizontal { height: 7px; }
 QLabel#ribbonGroupCaption { color: @textMuted; }
 
@@ -193,6 +238,8 @@ QMdiArea QTabBar::tab { background: @window; color: @textMuted; border: 1px soli
   border-top-left-radius: 6px; border-top-right-radius: 6px; padding: 5px 10px; margin-right: 2px; }
 QMdiArea QTabBar::tab:selected { background: @surface; color: @text; border-top: 2px solid @accent; }
 )");
+    css.replace(QStringLiteral("@chevronDisabled"), chevronImage(t.textDisabled));
+    css.replace(QStringLiteral("@chevron"), chevronImage(t.textMuted));
     const QList<QPair<QString, QColor>> values = {
         {QStringLiteral("@window"), t.window},
         {QStringLiteral("@surfaceAlt"), t.surfaceAlt},

@@ -55,8 +55,12 @@ QString searchText(const PaletteEntry &entry)
 {
     QString text = entry.title;
     if (entry.kind == PaletteEntry::Kind::Action) {
+        // Shortcut and short ribbon label ("Stacca"), not the state words.
         if (!entry.shortcut.isEmpty())
             text += QLatin1Char(' ') + entry.shortcut;
+        const int label = entry.detail.indexOf(QStringLiteral(" · "));
+        if (label >= 0)
+            text += QLatin1Char(' ') + entry.detail.mid(label + 3);
     } else if (!entry.detail.isEmpty()) {
         text += QLatin1Char(' ') + entry.detail;
     }
@@ -77,6 +81,12 @@ int groupBonus(const PaletteEntry &entry)
         break;
     case PaletteEntry::Kind::Connection:
         bonus = 2000;
+        break;
+    case PaletteEntry::Kind::Snippet:
+        bonus = 1000;
+        break;
+    case PaletteEntry::Kind::LocalShell:
+        bonus = 500;
         break;
     case PaletteEntry::Kind::Action:
         bonus = 0;
@@ -160,12 +170,12 @@ void CommandPalette::rebuild()
         scored.append({entry, query.isEmpty() ? 0 : base + groupBonus(entry)});
     }
 
-    if (!query.isEmpty()) {
-        std::stable_sort(scored.begin(), scored.end(),
-                         [](const Scored &left, const Scored &right) {
-                             return left.score > right.score;
-                         });
-    }
+    // Unavailable commands after every available one.
+    std::stable_sort(scored.begin(), scored.end(), [&](const Scored &left, const Scored &right) {
+        if (left.entry.enabled != right.entry.enabled)
+            return left.entry.enabled;
+        return !query.isEmpty() && left.score > right.score;
+    });
 
     list_->clear();
     shown_.clear();
@@ -178,6 +188,8 @@ void CommandPalette::rebuild()
 
         auto *row = new QListWidgetItem(item.entry.icon, text, list_);
         row->setToolTip(text);
+        if (!item.entry.enabled)
+            row->setFlags(Qt::NoItemFlags); // greyed, skipped by the keyboard
         shown_.append(item.entry);
     }
 
@@ -186,13 +198,14 @@ void CommandPalette::rebuild()
         row->setFlags(Qt::NoItemFlags);
         list_->setCurrentRow(-1);
     } else {
-        list_->setCurrentRow(0);
+        list_->setCurrentRow(shown_.first().enabled ? 0 : -1);
     }
 }
 
 void CommandPalette::chooseCurrent()
 {
-    if (shown_.isEmpty())
+    const int row = list_->currentRow();
+    if (row < 0 || row >= shown_.size() || !shown_.at(row).enabled)
         return;
     accept();
 }

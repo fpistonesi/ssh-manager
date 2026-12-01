@@ -4,6 +4,7 @@
 
 #include <QString>
 #include <QStringList>
+#include <QUrl>
 #include <QVector>
 
 // A fully resolved ssh invocation: program, argv and environment for the
@@ -46,6 +47,62 @@ SftpPlan buildSftpPlan(const Connection &connection, const QVector<Connection> &
                        const QString &runtimeDir);
 
 QString expandUserPath(const QString &path);
+
+namespace tmux {
+
+// "sshm-" plus the connection name reduced to letters, digits, '-' and '_'.
+QString baseName(const QString &connectionName);
+
+// The remote command of a tmux session: attach to `session` or create it
+// (running `startup` first, if any, then a login shell); without tmux on the
+// server, a notice and a plain login shell. Run through "sh -c", so the login
+// shell's syntax does not matter. `followDirectory`: the shells report their
+// folder (osc7::promptCommand), through tmux's passthrough.
+QString remoteCommand(const QString &session, const QString &startup,
+                      bool followDirectory = false);
+
+// "tmux kill-session -t <session>", for a non-interactive ssh.
+QString killCommand(const QString &session);
+
+} // namespace tmux
+
+// "Follow the terminal folder": the remote shell reports its folder with
+// OSC 7 (ESC ] 7 ; file://host/path BEL) at every prompt.
+namespace osc7 {
+
+// The PROMPT_COMMAND that reports the folder (bash; '%', '#' and '?'
+// percent-encoded so the URL parses).
+QString promptCommand();
+
+// sh script that exports it, runs `startup` (if any) and then the login shell.
+QString shellScript(const QString &startup);
+
+// shellScript() through "sh -c", so the login shell's syntax does not matter.
+QString remoteCommand(const QString &startup);
+
+// Host and path of a reported URL; false unless it is a file:// URL with an
+// absolute path.
+bool parse(const QUrl &url, QString *host, QString *path);
+
+} // namespace osc7
+
+// Extra "-o" options of a connection (SshOptions::extra).
+namespace sshoptions {
+
+// "Key=value" or "Key value". Rejects options that run local programs or load
+// libraries (ProxyCommand, LocalCommand, PKCS11Provider...) and the ones SSH
+// Manager sets itself (host key checking, host, user, port, jump host): the
+// options may come from an archive someone else made. On success `normalized`
+// is "Key=value".
+bool validate(const QString &option, QString *normalized, QString *error);
+
+// The "-o" arguments for all of them; false with `error` at the first invalid one.
+bool toArguments(const QStringList &options, QStringList *arguments, QString *error);
+
+// X11 display used on Windows (setting "ssh/x11Display", default localhost:0.0).
+QString x11Display();
+
+} // namespace sshoptions
 
 // Ad-hoc destination for the quick-connect palette. No credentials are stored:
 // ssh prompts in the terminal (or uses the agent).

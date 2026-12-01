@@ -320,6 +320,21 @@ ConnectionStore importConfig(const QString &path, const ConnectionStore &current
                 connection.tunnels.append(tunnel);
         }
 
+        const auto yes = [&](const char *key) {
+            return values.single.value(QString::fromLatin1(key)).compare(QLatin1String("yes"),
+                                                                         Qt::CaseInsensitive)
+                   == 0;
+        };
+        connection.ssh.compression = yes("compression");
+        connection.ssh.forwardAgent = yes("forwardagent");
+        if (yes("forwardx11"))
+            connection.ssh.x11 = yes("forwardx11trusted") ? SshOptions::X11::Trusted
+                                                          : SshOptions::X11::Untrusted;
+        bool keepAliveOk = false;
+        const int keepAlive = values.single.value(QStringLiteral("serveraliveinterval")).toInt(&keepAliveOk);
+        if (keepAliveOk && keepAlive >= 0 && keepAlive <= 3600)
+            connection.ssh.keepAliveSeconds = keepAlive;
+
         if (warnings && values.single.contains(QStringLiteral("proxycommand")))
             warnings->append(QCoreApplication::translate("openssh",
                                                          "%1: ProxyCommand non è supportato, "
@@ -451,6 +466,22 @@ QString exportConfig(const ConnectionStore &store, const QSet<QString> &hostIds)
                     out << ':' << jump->port;
                 out << "\n";
             }
+        }
+        const SshOptions &ssh = connection->ssh;
+        if (ssh.compression)
+            out << "    Compression yes\n";
+        if (ssh.forwardAgent)
+            out << "    ForwardAgent yes\n";
+        if (ssh.x11 != SshOptions::X11::Off)
+            out << "    ForwardX11 yes\n";
+        if (ssh.x11 == SshOptions::X11::Trusted)
+            out << "    ForwardX11Trusted yes\n";
+        if (ssh.keepAliveSeconds > 0)
+            out << "    ServerAliveInterval " << ssh.keepAliveSeconds << "\n";
+        for (const QString &option : ssh.extra) {
+            const int equals = option.indexOf(QLatin1Char('='));
+            if (equals > 0)
+                out << "    " << option.left(equals) << ' ' << option.mid(equals + 1) << "\n";
         }
         for (const TunnelConfig &tunnel : connection->tunnels) {
             if (!tunnel.enabled)

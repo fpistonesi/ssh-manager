@@ -101,6 +101,25 @@ QJsonObject connectionToJson(const Connection &c)
     o[QStringLiteral("notes")] = c.notes;
     if (!c.startupCommand.isEmpty())
         o[QStringLiteral("startupCommand")] = c.startupCommand;
+    if (c.logSession)
+        o[QStringLiteral("logSession")] = true;
+    if (c.autoStartTunnels)
+        o[QStringLiteral("autoStartTunnels")] = true;
+    if (c.useTmux)
+        o[QStringLiteral("tmux")] = true;
+    if (c.followDirectory)
+        o[QStringLiteral("followDir")] = true;
+    if (c.passwordChanged.isValid())
+        o[QStringLiteral("passwordChanged")] = c.passwordChanged.toUTC().toString(Qt::ISODate);
+    if (!c.ssh.isDefault()) {
+        QJsonObject ssh;
+        ssh[QStringLiteral("compression")] = c.ssh.compression;
+        ssh[QStringLiteral("forwardAgent")] = c.ssh.forwardAgent;
+        ssh[QStringLiteral("x11")] = static_cast<int>(c.ssh.x11);
+        ssh[QStringLiteral("keepAlive")] = c.ssh.keepAliveSeconds;
+        ssh[QStringLiteral("extra")] = QJsonArray::fromStringList(c.ssh.extra);
+        o[QStringLiteral("ssh")] = ssh;
+    }
     if (!c.remoteBookmarks.isEmpty())
         o[QStringLiteral("remoteBookmarks")] = QJsonArray::fromStringList(c.remoteBookmarks);
     o[QStringLiteral("favorite")] = c.favorite;
@@ -112,6 +131,18 @@ QJsonObject connectionToJson(const Connection &c)
     o[QStringLiteral("password")] = encodeBytes(c.password);
     o[QStringLiteral("passphrase")] = encodeBytes(c.passphrase);
     o[QStringLiteral("privateKey")] = encodeBytes(c.privateKey);
+    if (c.otp != OtpMode::None) {
+        o[QStringLiteral("otp")] =
+            c.otp == OtpMode::Totp ? QStringLiteral("totp") : QStringLiteral("prompt");
+    }
+    if (!c.totpSecret.isEmpty()) {
+        o[QStringLiteral("totpSecret")] = encodeBytes(c.totpSecret);
+        QJsonObject totp;
+        totp[QStringLiteral("digits")] = c.totpDigits;
+        totp[QStringLiteral("period")] = c.totpPeriod;
+        totp[QStringLiteral("algorithm")] = c.totpAlgorithm;
+        o[QStringLiteral("totp")] = totp;
+    }
 
     QJsonArray tunnels;
     for (const TunnelConfig &t : c.tunnels)
@@ -137,6 +168,22 @@ Connection connectionFromJson(const QJsonObject &o, bool legacy)
     c.jumpId = o.value(QStringLiteral("jumpId")).toString();
     c.notes = o.value(QStringLiteral("notes")).toString();
     c.startupCommand = o.value(QStringLiteral("startupCommand")).toString();
+    c.logSession = o.value(QStringLiteral("logSession")).toBool(false);
+    c.autoStartTunnels = o.value(QStringLiteral("autoStartTunnels")).toBool(false);
+    c.useTmux = o.value(QStringLiteral("tmux")).toBool(false);
+    c.followDirectory = o.value(QStringLiteral("followDir")).toBool(false);
+    c.passwordChanged =
+        QDateTime::fromString(o.value(QStringLiteral("passwordChanged")).toString(), Qt::ISODate);
+    const QJsonObject ssh = o.value(QStringLiteral("ssh")).toObject();
+    c.ssh.compression = ssh.value(QStringLiteral("compression")).toBool(false);
+    c.ssh.forwardAgent = ssh.value(QStringLiteral("forwardAgent")).toBool(false);
+    c.ssh.x11 = static_cast<SshOptions::X11>(qBound(0, ssh.value(QStringLiteral("x11")).toInt(0), 2));
+    c.ssh.keepAliveSeconds = qBound(0, ssh.value(QStringLiteral("keepAlive")).toInt(30), 3600);
+    for (const QJsonValue &option : ssh.value(QStringLiteral("extra")).toArray()) {
+        const QString text = option.toString().trimmed();
+        if (!text.isEmpty())
+            c.ssh.extra << text;
+    }
     for (const QJsonValue &bookmark : o.value(QStringLiteral("remoteBookmarks")).toArray())
         c.remoteBookmarks << bookmark.toString();
     c.favorite = o.value(QStringLiteral("favorite")).toBool(false);
@@ -155,7 +202,19 @@ Connection connectionFromJson(const QJsonObject &o, bool legacy)
         c.password = decodeBytes(o.value(QStringLiteral("password")).toString());
         c.passphrase = decodeBytes(o.value(QStringLiteral("passphrase")).toString());
         c.privateKey = decodeBytes(o.value(QStringLiteral("privateKey")).toString());
+        c.totpSecret = decodeBytes(o.value(QStringLiteral("totpSecret")).toString());
     }
+
+    // Absent before format 4: no second factor.
+    const QString otp = o.value(QStringLiteral("otp")).toString();
+    if (otp == QLatin1String("totp"))
+        c.otp = OtpMode::Totp;
+    else if (otp == QLatin1String("prompt"))
+        c.otp = OtpMode::Prompt;
+    const QJsonObject totp = o.value(QStringLiteral("totp")).toObject();
+    c.totpDigits = qBound(6, totp.value(QStringLiteral("digits")).toInt(c.totpDigits), 8);
+    c.totpPeriod = qBound(10, totp.value(QStringLiteral("period")).toInt(c.totpPeriod), 300);
+    c.totpAlgorithm = totp.value(QStringLiteral("algorithm")).toString(c.totpAlgorithm);
 
     for (const QJsonValue &v : o.value(QStringLiteral("tunnels")).toArray())
         c.tunnels.append(tunnelFromJson(v.toObject()));
@@ -250,6 +309,7 @@ void Connection::clearSensitive()
     crypto::cleanse(password);
     crypto::cleanse(passphrase);
     crypto::cleanse(privateKey);
+    crypto::cleanse(totpSecret);
 }
 
 ConnectionStore::ConnectionStore()
@@ -278,7 +338,8 @@ QJsonObject ConnectionStore::toJson() const
 {
     QJsonObject document;
     // 3: per-connection jumpHost flag.
-    document[QStringLiteral("version")] = 3;
+    // 4: second factor (otp, totpSecret, totp), logSession, autoStartTunnels, ssh, tmux.
+    document[QStringLiteral("version")] = 4;
     document[QStringLiteral("root")] = nodeToJson(root);
 
     QJsonArray snippetArray;

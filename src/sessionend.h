@@ -8,6 +8,10 @@ struct Reason {
     QString text;         // readable explanation, in the UI language
     QString detail;       // the ssh line it comes from, if any
     bool unexpected = false; // not a normal logout
+    // A network failure (dropped link, server unreachable or restarting):
+    // worth reconnecting automatically. Never set for authentication or host
+    // key problems, or for a normal end.
+    bool network = false;
 };
 
 // Why an ssh session ended, from the exit code (when known) and the last

@@ -1,11 +1,18 @@
 #include "sessionview.h"
 
+#include "apptheme.h"
 #include "knownhosts.h"
+#include "monitor.h"
 #include "sessionend.h"
+#include "sessionlog.h"
 #include "snippets.h"
 
+#include <QDateTime>
 #include <QDesktopServices>
+#include <QDir>
+#include <QFileDialog>
 #include <QFrame>
+#include <QMessageBox>
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QMouseEvent>
@@ -25,7 +32,10 @@
 #include <QIcon>
 #include <QLabel>
 #include <QMenu>
+#include <QMetaMethod>
 #include <QTimer>
+#include <QPainter>
+#include <QPen>
 #include <QVBoxLayout>
 
 #include <qtermwidget.h>
@@ -80,14 +90,33 @@ SessionView::SessionView(const Connection &connection, const SshPlan &plan, QWid
         tr("Riconnetti"), endBar_);
     reconnect->setToolTip(tr("Apri di nuovo la connessione in questa posizione"));
     auto *closeSession = new QPushButton(tr("Chiudi"), endBar_);
+    cancelReconnect_ = new QPushButton(tr("Annulla"), endBar_);
+    cancelReconnect_->setToolTip(tr("Non riconnettere automaticamente questa sessione"));
+    cancelReconnect_->hide();
     endLayout->addWidget(endIcon_);
     endLayout->addWidget(endLabel_, 1);
     endLayout->addWidget(reconnect);
+    endLayout->addWidget(cancelReconnect_);
     endLayout->addWidget(closeSession);
+    connect(cancelReconnect_, &QPushButton::clicked, this, &SessionView::cancelReconnect);
+
+    reconnectTimer_ = new QTimer(this);
+    reconnectTimer_->setInterval(1000);
+    connect(reconnectTimer_, &QTimer::timeout, this, &SessionView::reconnectTick);
     endBar_->hide();
     layout->addWidget(endBar_, 0);
-    connect(reconnect, &QPushButton::clicked, this, [this] { emit reconnectRequested(this); });
+    connect(reconnect, &QPushButton::clicked, this, [this] {
+        reconnectTimer_->stop(); // "now", by hand: the attempt count starts over
+        autoReconnecting_ = false;
+        emit reconnectRequested(this);
+    });
     connect(closeSession, &QPushButton::clicked, this, [this] {
+        // The main window knows where the session is (window, pane of a
+        // split, detached window); without one, the enclosing MDI window.
+        if (isSignalConnected(QMetaMethod::fromSignal(&SessionView::closeRequested))) {
+            emit closeRequested(this);
+            return;
+        }
         for (QWidget *w = parentWidget(); w; w = w->parentWidget()) {
             if (auto *sub = qobject_cast<QMdiSubWindow *>(w)) {
                 sub->close();
@@ -97,6 +126,18 @@ SessionView::SessionView(const Connection &connection, const SshPlan &plan, QWid
     });
 
     layout->addWidget(terminal_, 1);
+
+    // Monitoring bar (setMonitorPlan): hidden until a session gets one.
+    monitorBar_ = new QLabel(this);
+    monitorBar_->setObjectName(QStringLiteral("sessionMonitor"));
+    monitorBar_->setTextFormat(Qt::RichText);
+    monitorBar_->setContentsMargins(6, 2, 6, 2);
+    monitorBar_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    monitorBar_->setToolTip(
+        tr("Dati del server ogni 5 secondi, da una seconda connessione ssh aperta per tutta la "
+           "sessione: nei log del server compare come un accesso in più."));
+    monitorBar_->hide();
+    layout->addWidget(monitorBar_, 0);
 
     status_ = new QLabel(this);
     status_->setObjectName(QStringLiteral("sessionStatus"));
@@ -129,6 +170,8 @@ SessionView::SessionView(const Connection &connection, const SshPlan &plan, QWid
     });
 
     connect(terminal_, &QTermWidget::receivedData, this, [this](const QString &text) {
+        if (log_)
+            log_->write(text);
         if (finished_)
             return;
         // Output in a session the user is not looking at.
@@ -139,6 +182,29 @@ SessionView::SessionView(const Connection &connection, const SshPlan &plan, QWid
         if (recentOutput_.size() > 8192)
             recentOutput_.remove(0, recentOutput_.size() - 8192);
     });
+#ifdef SSHMANAGER_QTW_WORKING_URL
+    // The remote shell reports its folder with OSC 7 (see osc7::promptCommand).
+    // The first host that reports is the session's: a shell on another host
+    // (ssh from inside the session) does not move the Files panel.
+    connect(terminal_, &QTermWidget::currentDirectoryChanged, this, [this](const QString &) {
+        if (connection_.local)
+            return;
+        QString host;
+        QString path;
+        if (!osc7::parse(terminal_->reportedWorkingUrl(), &host, &path))
+            return;
+        if (!directoryHostKnown_) {
+            directoryHostKnown_ = true;
+            directoryHost_ = host;
+        } else if (host != directoryHost_) {
+            return;
+        }
+        if (path == remoteDirectory_)
+            return;
+        remoteDirectory_ = path;
+        emit remoteDirectoryChanged(this, path);
+    });
+#endif
     // "Notify me when the output stops": after some output, 10 s of silence.
     connect(terminal_, &QTermWidget::silence, this, [this] {
         if (!notifyOnSilence_ || !sawOutput_ || finished_)
@@ -148,6 +214,10 @@ SessionView::SessionView(const Connection &connection, const SshPlan &plan, QWid
     });
     connect(terminal_, &QTermWidget::finished, this, [this] {
         finished_ = true;
+        if (monitor_) {
+            monitor_->stop();
+            setMonitorText(tr("Monitoraggio fermo: la sessione è terminata."), true);
+        }
         refreshStatus();
         setNotifyOnSilence(false);
         // Drop terminal control sequences the pseudo console mixes in.
@@ -160,8 +230,20 @@ SessionView::SessionView(const Connection &connection, const SshPlan &plan, QWid
         exitKnown = true;
         exitCode = terminal_->exitCode();
         crashed = terminal_->exitCrashed() && !terminating_;
+#ifdef _WIN32
+        // OpenSSH for Windows exits with -1 (0xFFFFFFFF) when the server
+        // closes the connection; the ConPTY backend counts every code from
+        // 0xC0000000 up as a crash, but -1 is not an NTSTATUS failure.
+        if (crashed && exitCode == -1)
+            crashed = false;
+#endif
 #endif
         endReason_ = sessionend::describe(exitKnown, exitCode, crashed, output, connection_.local);
+        if (log_) {
+            log_->close(endReason_.text);
+            log_.reset();
+            emit loggingChanged(this);
+        }
         showEndBar(exitKnown, exitCode);
         emit sessionEnded(this, endReason_.text, endReason_.unexpected);
 
@@ -188,6 +270,8 @@ SessionView::SessionView(const Connection &connection, const SshPlan &plan, QWid
 
 SessionView::~SessionView()
 {
+    if (log_)
+        log_->close(tr("sessione chiusa"));
     terminateSession();
     cleanupFiles();
     // The session copy is sanitized by the caller; wipe it anyway.
@@ -236,13 +320,17 @@ void SessionView::refreshStatus()
 
     QString text = connection_.local ? tr("sessione locale") : connection_.target();
     if (tunnels > 0)
-        text += QStringLiteral(" · %1 tunnel").arg(tunnels);
+        text += QStringLiteral(" · ") + tr("%n tunnel", nullptr, tunnels);
+    if (!connection_.tmuxSession.isEmpty())
+        text += QStringLiteral(" · tmux %1").arg(connection_.tmuxSession);
     if (finished_)
-        text += QStringLiteral(" · sessione terminata");
+        text += QStringLiteral(" · ") + tr("sessione terminata");
     else if (started_)
-        text += QStringLiteral(" · attiva");
+        text += QStringLiteral(" · ") + tr("attiva");
     if (broadcastActive_ && included_)
         text += QStringLiteral(" · TX");
+    if (log_)
+        text += QStringLiteral(" · REC");
     status_->setText(text);
     emit stateChanged();
 }
@@ -280,7 +368,8 @@ void SessionView::showEndBar(bool exitKnown, int exitCode)
     }
     if (!facts.isEmpty())
         parts << facts.join(QStringLiteral(" · "));
-    endLabel_->setText(parts.join(QStringLiteral(" — ")));
+    endText_ = parts.join(QStringLiteral(" — "));
+    endLabel_->setText(endText_);
     endIcon_->setPixmap(style()
                             ->standardIcon(endReason_.unexpected ? QStyle::SP_MessageBoxWarning
                                                                  : QStyle::SP_MessageBoxInformation)
@@ -326,6 +415,14 @@ void SessionView::start()
         return;
     started_ = true;
     uptime_.start();
+    // Before the program starts, so the log has the whole session.
+    if (SessionLog::shouldLog(connection_.logSession, connection_.tags)) {
+        QString error;
+        if (!startLog(&error)) {
+            // Reported once the caller has connected to the signals.
+            QTimer::singleShot(0, this, [this, error] { emit logFailed(this, error); });
+        }
+    }
     terminal_->startShellProgram();
     terminal_->setFocus();
     refreshStatus();
@@ -348,6 +445,113 @@ void SessionView::sendText(const QString &text)
     normalized.replace(QLatin1String("\r\n"), QLatin1String("\r"));
     normalized.replace(QLatin1Char('\n'), QLatin1Char('\r'));
     terminal_->sendText(normalized);
+}
+
+void SessionView::scheduleReconnect(int seconds, int attempt, int maxAttempts)
+{
+    if (!finished_)
+        return;
+    reconnectSeconds_ = qMax(1, seconds) + 1; // the first tick shows `seconds`
+    reconnectAttempt_ = attempt;
+    reconnectMax_ = maxAttempts;
+    cancelReconnect_->show();
+    reconnectTimer_->start();
+    reconnectTick(); // show the countdown at once
+}
+
+void SessionView::reconnectTick()
+{
+    if (--reconnectSeconds_ > 0) {
+        endLabel_->setText(endText_ + QStringLiteral(" — ")
+                           + tr("riconnessione automatica tra %1 s (tentativo %2 di %3)")
+                                 .arg(reconnectSeconds_)
+                                 .arg(reconnectAttempt_)
+                                 .arg(reconnectMax_));
+        return;
+    }
+    reconnectTimer_->stop();
+    autoReconnecting_ = true;
+    emit reconnectRequested(this);
+}
+
+void SessionView::cancelReconnect()
+{
+    reconnectTimer_->stop();
+    autoReconnecting_ = false;
+    cancelReconnect_->hide();
+    endLabel_->setText(endText_);
+}
+
+bool SessionView::isLogging() const
+{
+    return log_ != nullptr;
+}
+
+bool SessionView::startLog(QString *error)
+{
+    if (log_)
+        return true;
+    if (finished_) {
+        if (error)
+            *error = tr("La sessione è terminata.");
+        return false;
+    }
+    auto log = std::make_unique<SessionLog>();
+    if (!log->open(SessionLog::folder(), connection_.displayName(), title(), error))
+        return false;
+    logPath_ = log->path();
+    log_ = std::move(log);
+    refreshStatus();
+    emit loggingChanged(this);
+    return true;
+}
+
+void SessionView::stopLog()
+{
+    if (!log_)
+        return;
+    log_->close(tr("registrazione interrotta"));
+    log_.reset();
+    refreshStatus();
+    emit loggingChanged(this);
+}
+
+bool SessionView::saveOutput(const QString &path, QString *error)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        if (error)
+            *error = file.errorString();
+        return false;
+    }
+    terminal_->saveHistory(&file);
+    file.close();
+    if (file.error() != QFileDevice::NoError) {
+        if (error)
+            *error = file.errorString();
+        return false;
+    }
+    return true;
+}
+
+void SessionView::saveOutputAs()
+{
+    QString name = connection_.displayName();
+    name.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9._-]+")), QStringLiteral("_"));
+    const QString suggested = QDir(SessionLog::folder())
+                                  .filePath(QDateTime::currentDateTime().toString(
+                                                QStringLiteral("yyyy-MM-dd_HH-mm-ss_"))
+                                            + name + QStringLiteral(".txt"));
+    QDir().mkpath(SessionLog::folder());
+    const QString path = QFileDialog::getSaveFileName(this, tr("Salva output del terminale"),
+                                                      suggested,
+                                                      tr("File di testo (*.txt *.log);;Tutti i file (*)"));
+    if (path.isEmpty())
+        return;
+    QString error;
+    if (!saveOutput(path, &error))
+        QMessageBox::warning(this, tr("Salva output"),
+                             tr("Impossibile salvare %1: %2").arg(QDir::toNativeSeparators(path), error));
 }
 
 void SessionView::copySelection()
@@ -425,6 +629,48 @@ void SessionView::showContextMenu(const QPoint &pos)
     notify->setChecked(notifyOnSilence_);
     notify->setEnabled(!finished_);
     connect(notify, &QAction::toggled, this, [this](bool on) { setNotifyOnSilence(on); });
+
+    menu.addSeparator();
+    QAction *record = menu.addAction(tr("Registra su file"));
+    record->setToolTip(tr("Scrive l'output da questo momento in un file di testo, con data e ora"));
+    record->setCheckable(true);
+    record->setChecked(isLogging());
+    record->setEnabled(!finished_ || isLogging());
+    connect(record, &QAction::toggled, this, [this](bool on) {
+        if (!on) {
+            stopLog();
+            return;
+        }
+        QString error;
+        if (!startLog(&error))
+            emit logFailed(this, error);
+    });
+    menu.addAction(QIcon::fromTheme(QStringLiteral("document-save-as")), tr("Salva output…"), this,
+                   &SessionView::saveOutputAs);
+    if (!logPath_.isEmpty()) {
+        menu.addAction(tr("Apri il file di log"), this, [this] {
+            QDesktopServices::openUrl(QUrl::fromLocalFile(logPath_));
+        });
+    }
+
+    menu.addSeparator();
+    if (!detached_) {
+        menu.addAction(tr("Dividi affiancando"), this,
+                       [this] { emit splitRequested(this, Qt::Horizontal); });
+        menu.addAction(tr("Dividi sotto"), this,
+                       [this] { emit splitRequested(this, Qt::Vertical); });
+    }
+    menu.addAction(detached_ ? tr("Riaggancia alla finestra principale")
+                             : tr("Stacca in una finestra separata"),
+                   this, [this] { emit detachToggleRequested(this); });
+
+    if (!connection_.tmuxSession.isEmpty()) {
+        menu.addSeparator();
+        QAction *kill = menu.addAction(tr("Termina la sessione tmux sul server…"), this,
+                                       [this] { emit tmuxKillRequested(this); });
+        kill->setToolTip(tr("Chiudendo la finestra la sessione tmux resta attiva sul server; "
+                            "così invece viene chiusa con i programmi al suo interno"));
+    }
     if (finished_) {
         menu.addAction(QIcon::fromTheme(QStringLiteral("view-refresh"),
                                         style()->standardIcon(QStyle::SP_BrowserReload)),
@@ -487,6 +733,22 @@ void SessionView::clearTerminal()
 
 bool SessionView::eventFilter(QObject *watched, QEvent *event)
 {
+    // Ctrl+letter is a control character for the shell (Ctrl+W deletes a
+    // word, Ctrl+L clears, Ctrl+S/Ctrl+Q flow control...): the window's
+    // shortcuts with those keys must not take it. Ctrl+K stays the command
+    // palette; the window's commands also have Ctrl+Shift variants.
+    if (event->type() == QEvent::ShortcutOverride) {
+        auto *key = static_cast<QKeyEvent *>(event);
+        const Qt::KeyboardModifiers mods =
+            key->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier | Qt::AltModifier
+                                | Qt::MetaModifier);
+        if (mods == Qt::ControlModifier && key->key() >= Qt::Key_A && key->key() <= Qt::Key_Z
+            && key->key() != Qt::Key_K) {
+            event->accept();
+            return true;
+        }
+    }
+
     // Copy on select: when the mouse button is released over a selection.
     if (event->type() == QEvent::MouseButtonRelease
         && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton && copyOnSelect()
@@ -543,6 +805,80 @@ bool SessionView::eventFilter(QObject *watched, QEvent *event)
             emit keyPressed(this, key);
     }
     return QWidget::eventFilter(watched, event);
+}
+
+void SessionView::setMonitorPlan(const SshPlan &plan, int intervalSeconds)
+{
+    removeMonitor();
+    monitor_ = new SessionMonitor(plan, intervalSeconds, this);
+    connect(monitor_, &SessionMonitor::updated, this, [this](const monitor::Stats &stats) {
+        const QString text = monitor::formatHtml(stats, {apptheme::warning(), apptheme::danger()});
+        setMonitorText(text.isEmpty() ? tr("Monitoraggio: nessun dato dal server") : text, false);
+    });
+    connect(monitor_, &SessionMonitor::failed, this, [this](const QString &reason, bool) {
+        setMonitorText(tr("Monitoraggio: %1").arg(reason), true);
+    });
+    setMonitorText(tr("Monitoraggio: in attesa della sessione…"), true);
+    // Once the session has logged in (host key, password and second factor
+    // answered in the terminal), so that nothing is asked twice.
+    QTimer::singleShot(4000, monitor_, [this] {
+        if (monitor_ && !finished_)
+            monitor_->start();
+    });
+}
+
+void SessionView::setHighlightRules(const QList<QPair<QRegularExpression, QColor>> &rules)
+{
+#ifdef SSHMANAGER_QTW_HIGHLIGHT
+    terminal_->setHighlightRules(rules);
+#else
+    Q_UNUSED(rules)
+#endif
+}
+
+void SessionView::setMonitorUnavailable(const QString &reason)
+{
+    removeMonitor();
+    setMonitorText(tr("Monitoraggio non disponibile: %1").arg(reason), true);
+}
+
+void SessionView::removeMonitor()
+{
+    delete monitor_; // stops ssh, deletes the plan's files
+    monitor_ = nullptr;
+    monitorBar_->hide();
+}
+
+void SessionView::setMonitorText(const QString &text, bool muted)
+{
+    monitorBar_->setText(muted ? QStringLiteral("<span style=\"color:%1\">%2</span>")
+                                     .arg(palette().color(QPalette::PlaceholderText).name(),
+                                          text.toHtmlEscaped())
+                               : text);
+    monitorBar_->show();
+}
+
+void SessionView::setPaneFrame(PaneFrame frame)
+{
+    if (frame == paneFrame_)
+        return;
+    paneFrame_ = frame;
+    const int margin = frame == PaneFrame::None ? 0 : 2;
+    if (layout())
+        layout()->setContentsMargins(margin, margin, margin, margin);
+    update();
+}
+
+void SessionView::paintEvent(QPaintEvent *event)
+{
+    QWidget::paintEvent(event);
+    if (paneFrame_ != PaneFrame::Current)
+        return;
+    QPainter painter(this);
+    QPen pen(palette().color(QPalette::Highlight));
+    pen.setWidth(2);
+    painter.setPen(pen);
+    painter.drawRect(QRectF(rect()).adjusted(1, 1, -1, -1));
 }
 
 void SessionView::closeEvent(QCloseEvent *event)

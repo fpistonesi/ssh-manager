@@ -1,12 +1,14 @@
 #include "connectiondialog.h"
 
 #include "crypto.h"
+#include "sshcommand.h"
 #include "terminaldialog.h"
 
 #include <QAbstractItemView>
 #include <QCheckBox>
 #include <QCollator>
 #include <QComboBox>
+#include <QDateTime>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QFile>
@@ -28,6 +30,7 @@
 #include <QSpinBox>
 #include <QTabWidget>
 #include <QTableWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -38,7 +41,7 @@ ConnectionDialog::ConnectionDialog(const ConnectionStore &store, QWidget *parent
 {
     setWindowTitle(tr("Connessione SSH"));
     setMinimumWidth(660);
-    resize(760, 460);
+    resize(760, 600);
 
     auto *layout = new QVBoxLayout(this);
     auto *tabs = new QTabWidget(this);
@@ -140,6 +143,67 @@ ConnectionDialog::ConnectionDialog(const ConnectionStore &store, QWidget *parent
     agentLabel->setWordWrap(true);
     agentRow_ = agentLabel;
     authForm_->addRow(agentLabel);
+
+    otp_ = new QComboBox(authGroup);
+    otp_->addItem(tr("Nessuno"), int(OtpMode::None));
+    otp_->addItem(tr("Chiedi il codice all'accesso"), int(OtpMode::Prompt));
+    otp_->addItem(tr("Genera il codice TOTP"), int(OtpMode::Totp));
+    otp_->setToolTip(tr("Per i server con autenticazione a due fattori (OTP, Duo, Google "
+                        "Authenticator). Con chiave o agent permette al server di chiedere il "
+                        "codice o la password dopo la chiave. Le richieste non riconosciute "
+                        "vengono comunque mostrate in una finestra."));
+    authForm_->addRow(tr("Secondo fattore"), otp_);
+
+    auto *totpSecretWidget = new QWidget(authGroup);
+    auto *totpSecretLayout = new QHBoxLayout(totpSecretWidget);
+    totpSecretLayout->setContentsMargins(0, 0, 0, 0);
+    totpSecret_ = new QLineEdit(totpSecretWidget);
+    totpSecret_->setEchoMode(QLineEdit::Password);
+    totpSecret_->setPlaceholderText(tr("chiave Base32 o URI otpauth:// del QR code"));
+    auto *showTotp = new QCheckBox(tr("Mostra"), totpSecretWidget);
+    totpSecretLayout->addWidget(totpSecret_, 1);
+    totpSecretLayout->addWidget(showTotp);
+    totpSecretRow_ = totpSecretWidget;
+    authForm_->addRow(tr("Segreto TOTP"), totpSecretWidget);
+
+    auto *totpParamsWidget = new QWidget(authGroup);
+    auto *totpParamsLayout = new QHBoxLayout(totpParamsWidget);
+    totpParamsLayout->setContentsMargins(0, 0, 0, 0);
+    totpDigits_ = new QSpinBox(totpParamsWidget);
+    totpDigits_->setRange(6, 8);
+    totpDigits_->setValue(6);
+    totpDigits_->setSuffix(tr(" cifre"));
+    totpPeriod_ = new QSpinBox(totpParamsWidget);
+    totpPeriod_->setRange(10, 300);
+    totpPeriod_->setValue(30);
+    totpPeriod_->setSuffix(tr(" s"));
+    totpAlgorithm_ = new QComboBox(totpParamsWidget);
+    totpAlgorithm_->addItems({QStringLiteral("SHA1"), QStringLiteral("SHA256"),
+                              QStringLiteral("SHA512")});
+    totpPreview_ = new QLabel(totpParamsWidget);
+    totpPreview_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    totpParamsLayout->addWidget(totpDigits_);
+    totpParamsLayout->addWidget(totpPeriod_);
+    totpParamsLayout->addWidget(totpAlgorithm_);
+    totpParamsLayout->addSpacing(12);
+    totpParamsLayout->addWidget(totpPreview_, 1);
+    totpParamsRow_ = totpParamsWidget;
+    authForm_->addRow(tr("Parametri"), totpParamsWidget);
+
+    totpTimer_ = new QTimer(this);
+    totpTimer_->setInterval(1000);
+    connect(totpTimer_, &QTimer::timeout, this, &ConnectionDialog::updateTotpPreview);
+    connect(otp_, &QComboBox::currentIndexChanged, this, &ConnectionDialog::updateAuthRows);
+    connect(showTotp, &QCheckBox::toggled, this, [this](bool shown) {
+        totpSecret_->setEchoMode(shown ? QLineEdit::Normal : QLineEdit::Password);
+    });
+    connect(totpSecret_, &QLineEdit::editingFinished, this, &ConnectionDialog::readOtpAuthUri);
+    connect(totpSecret_, &QLineEdit::textChanged, this, &ConnectionDialog::updateTotpPreview);
+    connect(totpDigits_, &QSpinBox::valueChanged, this, &ConnectionDialog::updateTotpPreview);
+    connect(totpPeriod_, &QSpinBox::valueChanged, this, &ConnectionDialog::updateTotpPreview);
+    connect(totpAlgorithm_, &QComboBox::currentIndexChanged, this,
+            &ConnectionDialog::updateTotpPreview);
+
     serverPageLayout->addWidget(authGroup);
     serverPageLayout->addStretch(1);
 
@@ -154,6 +218,54 @@ ConnectionDialog::ConnectionDialog(const ConnectionStore &store, QWidget *parent
     jumpHint->setWordWrap(true);
     jumpForm->addRow(jumpHint);
     networkPageLayout->addWidget(jumpGroup);
+
+    auto *sshGroup = new QGroupBox(tr("Opzioni SSH"), this);
+    auto *sshForm = new QFormLayout(sshGroup);
+    compression_ = new QCheckBox(tr("Compressione (-C)"), sshGroup);
+    compression_->setToolTip(tr("Utile su collegamenti lenti; sulle reti veloci rallenta"));
+    forwardAgent_ = new QCheckBox(tr("Inoltra l'agent SSH (-A)"), sshGroup);
+    forwardAgent_->setToolTip(tr("Le chiavi dell'agent locale diventano utilizzabili dal server per "
+                                 "collegarsi altrove. Attivalo solo su server di cui ti fidi: chi "
+                                 "controlla il server può usare le tue chiavi finché sei collegato."));
+    auto *flags = new QHBoxLayout;
+    flags->addWidget(compression_);
+    flags->addSpacing(16);
+    flags->addWidget(forwardAgent_);
+    flags->addStretch(1);
+    sshForm->addRow(flags);
+    x11_ = new QComboBox(sshGroup);
+    x11_->addItem(tr("Disattivato"), int(SshOptions::X11::Off));
+    x11_->addItem(tr("Attivo (-X)"), int(SshOptions::X11::Untrusted));
+    x11_->addItem(tr("Attivo, attendibile (-Y)"), int(SshOptions::X11::Trusted));
+#ifdef _WIN32
+    x11_->setToolTip(tr("Mostra qui le finestre dei programmi grafici del server. Serve un X server "
+                        "avviato su questo computer (VcXsrv, X410, Xming) su %1. Con OpenSSH per "
+                        "Windows usa la modalità attendibile: la -X richiede xauth.")
+                         .arg(sshoptions::x11Display()));
+#else
+    x11_->setToolTip(tr("Mostra qui le finestre dei programmi grafici del server. La modalità "
+                        "attendibile dà al server pieno accesso al display: usala solo se -X non "
+                        "basta."));
+#endif
+    sshForm->addRow(tr("X11 forwarding"), x11_);
+    keepAlive_ = new QSpinBox(sshGroup);
+    keepAlive_->setRange(0, 3600);
+    keepAlive_->setValue(30);
+    keepAlive_->setSuffix(tr(" s"));
+    keepAlive_->setSpecialValueText(tr("disattivato"));
+    keepAlive_->setToolTip(tr("Ogni quanti secondi verificare che il server risponda; dopo tre "
+                              "verifiche senza risposta la sessione viene chiusa"));
+    sshForm->addRow(tr("Keepalive"), keepAlive_);
+    extraOptions_ = new QPlainTextEdit(sshGroup);
+    extraOptions_->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    extraOptions_->setPlaceholderText(tr("una per riga, es.\nHostKeyAlgorithms=+ssh-rsa\n"
+                                         "Ciphers=aes256-gcm@openssh.com"));
+    extraOptions_->setMaximumHeight(72);
+    extraOptions_->setToolTip(tr("Opzioni -o di OpenSSH (vedi man ssh_config). Non sono ammesse "
+                                 "quelle che eseguono programmi su questo computer né quelle che "
+                                 "SSH Manager imposta da solo."));
+    sshForm->addRow(tr("Altre opzioni"), extraOptions_);
+    networkPageLayout->addWidget(sshGroup);
 
     auto *terminalGroup = new QGroupBox(tr("Terminale"), this);
     auto *terminalLayout = new QHBoxLayout(terminalGroup);
@@ -198,6 +310,12 @@ ConnectionDialog::ConnectionDialog(const ConnectionStore &store, QWidget *parent
     tunnelButtons->addWidget(removeButton);
     tunnelButtons->addStretch(1);
     tunnelLayout->addLayout(tunnelButtons);
+    autoStartTunnels_ = new QCheckBox(tr("Avvia questi tunnel in background all'apertura dell'app"),
+                                      tunnelGroup);
+    autoStartTunnels_->setToolTip(tr("Al primo sblocco dell'archivio i tunnel attivi partono senza "
+                                     "aprire un terminale, con riconnessione automatica, come con "
+                                     "\"Avvia tunnel\""));
+    tunnelLayout->addWidget(autoStartTunnels_);
     networkPageLayout->addWidget(tunnelGroup);
     networkPageLayout->addStretch(1);
 
@@ -221,6 +339,42 @@ ConnectionDialog::ConnectionDialog(const ConnectionStore &store, QWidget *parent
     startupHint->setEnabled(false);
     startupLayout->addWidget(startupHint);
     terminalPageLayout->addWidget(startupGroup);
+
+    auto *tmuxGroup = new QGroupBox(tr("Sessione persistente"), this);
+    auto *tmuxLayout = new QVBoxLayout(tmuxGroup);
+    useTmux_ = new QCheckBox(tr("Usa tmux sul server"), tmuxGroup);
+    tmuxLayout->addWidget(useTmux_);
+    auto *tmuxHint = new QLabel(
+        tr("La sessione continua sul server anche se la connessione cade (VPN, sospensione, "
+           "blocco): Riconnetti la riprende com'era. Chiudere la finestra la stacca soltanto; per "
+           "chiuderla davvero usa \"Termina la sessione tmux\" dal menu del terminale o esci dalla "
+           "shell. Serve tmux sul server, altrimenti si apre una shell normale. Dentro tmux la "
+           "cronologia si scorre con Ctrl+B [ e la registrazione su file non riporta l'output."),
+        tmuxGroup);
+    tmuxHint->setWordWrap(true);
+    tmuxHint->setEnabled(false);
+    tmuxLayout->addWidget(tmuxHint);
+    terminalPageLayout->addWidget(tmuxGroup);
+
+#ifdef SSHMANAGER_QTW_WORKING_URL
+    followDirectory_ = new QCheckBox(tr("Il pannello File segue la cartella del terminale"),
+                                     startupGroup);
+    followDirectory_->setToolTip(
+        tr("All'apertura imposta nella shell bash del server un PROMPT_COMMAND che comunica la "
+           "cartella corrente a ogni prompt (OSC 7); con tmux serve la versione 3.3 o successiva. "
+           "Vale per le sessioni aperte dopo averla attivata. Un .bashrc che riassegna "
+           "PROMPT_COMMAND lo annulla; le shell che comunicano già la cartella da sé non hanno "
+           "bisogno di questa opzione."));
+    startupLayout->addWidget(followDirectory_);
+#endif
+
+    auto *logGroup = new QGroupBox(tr("Registrazione"), this);
+    auto *logLayout = new QVBoxLayout(logGroup);
+    logSession_ = new QCheckBox(tr("Registra le sessioni su file"), logGroup);
+    logSession_->setToolTip(tr("Salva l'output di ogni sessione in un file di testo con data e ora "
+                               "per riga, nella cartella dei log"));
+    logLayout->addWidget(logSession_);
+    terminalPageLayout->addWidget(logGroup);
     terminalPageLayout->addWidget(notesGroup);
     terminalPageLayout->addStretch(1);
 
@@ -384,6 +538,73 @@ void ConnectionDialog::updateAuthRows()
     authForm_->setRowVisible(keyStatusRow_, key);
     authForm_->setRowVisible(passphrase_, key);
     authForm_->setRowVisible(agentRow_, method == AuthType::Agent);
+
+    const bool totp = static_cast<OtpMode>(otp_->currentData().toInt()) == OtpMode::Totp;
+    authForm_->setRowVisible(totpSecretRow_, totp);
+    authForm_->setRowVisible(totpParamsRow_, totp);
+    if (totp) {
+        updateTotpPreview();
+        totpTimer_->start();
+    } else {
+        totpTimer_->stop();
+    }
+}
+
+totp::Settings ConnectionDialog::totpSettings() const
+{
+    totp::Settings settings;
+    settings.secret = totpSecret_->text();
+    settings.digits = totpDigits_->value();
+    settings.period = totpPeriod_->value();
+    settings.algorithm = totpAlgorithm_->currentText();
+    return settings;
+}
+
+// Pasting the setup URI fills in secret and parameters.
+void ConnectionDialog::readOtpAuthUri()
+{
+    const QString text = totpSecret_->text().trimmed();
+    if (!text.startsWith(QLatin1String("otpauth://"), Qt::CaseInsensitive))
+        return;
+    totp::Settings settings = totpSettings();
+    if (!totp::parse(text, &settings)) {
+        totpPreview_->setText(tr("URI otpauth:// non valido"));
+        return;
+    }
+    totpSecret_->setText(settings.secret);
+    totpDigits_->setValue(settings.digits);
+    totpPeriod_->setValue(settings.period);
+    totpAlgorithm_->setCurrentText(settings.algorithm);
+    updateTotpPreview();
+}
+
+// The current code, to compare with the authenticator app before saving.
+void ConnectionDialog::updateTotpPreview()
+{
+    const QString text = totpSecret_->text().trimmed();
+    if (text.isEmpty()) {
+        totpPreview_->setText(tr("Incolla il segreto mostrato dal server alla configurazione."));
+        return;
+    }
+    if (text.startsWith(QLatin1String("otpauth://"), Qt::CaseInsensitive)) {
+        totpPreview_->clear();
+        return;
+    }
+    totp::Settings settings = totpSettings();
+    if (!totp::parse(text, &settings)) {
+        totpPreview_->setText(tr("Segreto non valido (Base32: lettere A-Z e cifre 2-7)"));
+        return;
+    }
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    QString code = totp::code(settings, now);
+    // "123 456" like the authenticator apps.
+    if (code.size() == 6)
+        code.insert(3, QLatin1Char(' '));
+    else if (code.size() == 8)
+        code.insert(4, QLatin1Char(' '));
+    totpPreview_->setText(tr("Codice attuale: <b>%1</b> (cambia tra %2 s)")
+                              .arg(code)
+                              .arg(totp::secondsLeft(settings, now)));
 }
 
 void ConnectionDialog::updateKeyStatus()
@@ -519,6 +740,10 @@ void ConnectionDialog::setConnection(const Connection &connection)
     updateKeyStatus();
     notes_->setPlainText(connection.notes);
     startupCommand_->setText(connection.startupCommand);
+    logSession_->setChecked(connection.logSession);
+    useTmux_->setChecked(connection.useTmux);
+    if (followDirectory_)
+        followDirectory_->setChecked(connection.followDirectory);
     favorite_->setChecked(connection.favorite);
     tags_->setText(connection.tags.join(QStringLiteral(", ")));
     terminal_ = connection.terminal;
@@ -528,9 +753,23 @@ void ConnectionDialog::setConnection(const Connection &connection)
     if (authIndex >= 0)
         auth_->setCurrentIndex(authIndex);
 
+    totpSecret_->setText(QString::fromUtf8(connection.totpSecret));
+    totpDigits_->setValue(connection.totpDigits);
+    totpPeriod_->setValue(connection.totpPeriod);
+    totpAlgorithm_->setCurrentText(connection.totpAlgorithm);
+    const int otpIndex = otp_->findData(static_cast<int>(connection.otp));
+    if (otpIndex >= 0)
+        otp_->setCurrentIndex(otpIndex);
+
     tunnels_->setRowCount(0);
     for (const TunnelConfig &tunnel : connection.tunnels)
         addTunnelRow(tunnel);
+    autoStartTunnels_->setChecked(connection.autoStartTunnels);
+    compression_->setChecked(connection.ssh.compression);
+    forwardAgent_->setChecked(connection.ssh.forwardAgent);
+    x11_->setCurrentIndex(qMax(0, x11_->findData(int(connection.ssh.x11))));
+    keepAlive_->setValue(connection.ssh.keepAliveSeconds);
+    extraOptions_->setPlainText(connection.ssh.extra.join(QLatin1Char('\n')));
 
     jumpHost_->setChecked(connection.jumpHost);
     populateJumpHosts(connection.id, connection.jumpId);
@@ -567,9 +806,22 @@ Connection ConnectionDialog::connection() const
     connection.passphrase = passphrase_->text().toUtf8();
     connection.privateKey = privateKey_;
     connection.keyName = keyName_;
+    connection.otp = static_cast<OtpMode>(otp_->currentData().toInt());
+    // The secret is kept when switching to "ask", so switching back works.
+    totp::Settings settings = totpSettings();
+    if (totp::parse(settings.secret, &settings)) {
+        connection.totpSecret = settings.secret.toUtf8();
+        connection.totpDigits = settings.digits;
+        connection.totpPeriod = settings.period;
+        connection.totpAlgorithm = settings.algorithm;
+    }
     connection.jumpId = jump_->currentData().toString();
     connection.notes = notes_->toPlainText();
     connection.startupCommand = startupCommand_->text().trimmed();
+    connection.logSession = logSession_->isChecked();
+    connection.useTmux = useTmux_->isChecked();
+    if (followDirectory_)
+        connection.followDirectory = followDirectory_->isChecked();
     connection.favorite = favorite_->isChecked();
     connection.jumpHost = jumpHost_->isChecked();
     for (const QString &tag : tags_->text().split(QLatin1Char(','), Qt::SkipEmptyParts)) {
@@ -578,6 +830,16 @@ Connection ConnectionDialog::connection() const
             connection.tags.append(trimmed);
     }
     connection.tunnels = readTunnels();
+    connection.autoStartTunnels = autoStartTunnels_->isChecked();
+    connection.ssh.compression = compression_->isChecked();
+    connection.ssh.forwardAgent = forwardAgent_->isChecked();
+    connection.ssh.x11 = static_cast<SshOptions::X11>(x11_->currentData().toInt());
+    connection.ssh.keepAliveSeconds = keepAlive_->value();
+    for (const QString &line : extraOptions_->toPlainText().split(QLatin1Char('\n'))) {
+        QString normalized;
+        if (!line.trimmed().isEmpty() && sshoptions::validate(line, &normalized, nullptr))
+            connection.ssh.extra << normalized;
+    }
     connection.terminal = terminal_;
     if (connection.name.isEmpty())
         connection.name = connection.host;
@@ -608,6 +870,25 @@ void ConnectionDialog::accept()
         QMessageBox::warning(this, tr("Chiave mancante"),
                              tr("Seleziona un file di chiave o importala nel database."));
         return;
+    }
+
+    for (const QString &line : extraOptions_->toPlainText().split(QLatin1Char('\n'))) {
+        QString problem;
+        if (!line.trimmed().isEmpty() && !sshoptions::validate(line, nullptr, &problem)) {
+            QMessageBox::warning(this, tr("Opzione SSH non valida"), problem);
+            return;
+        }
+    }
+
+    if (static_cast<OtpMode>(otp_->currentData().toInt()) == OtpMode::Totp) {
+        readOtpAuthUri();
+        totp::Settings settings = totpSettings();
+        if (!totp::parse(settings.secret, &settings)) {
+            QMessageBox::warning(this, tr("Segreto TOTP non valido"),
+                                 tr("Inserisci la chiave Base32 o l'URI otpauth:// mostrati dal "
+                                    "server quando hai attivato l'autenticazione a due fattori."));
+            return;
+        }
     }
 
     const auto cellText = [this](int row, int column) {

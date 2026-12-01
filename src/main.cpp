@@ -1,7 +1,9 @@
 #include "apptheme.h"
+#include "askpass.h"
 #include "knownhostsdialog.h"
 #include "mainwindow.h"
 #include "paths.h"
+#include "sessionlog.h"
 
 #include <QApplication>
 #include <QCoreApplication>
@@ -20,54 +22,6 @@
 #include <cstdio>
 
 namespace {
-
-// OpenSSH calls this executable through SSH_ASKPASS for password and key
-// passphrase prompts. The matching entry is chosen using the host contained in
-// the prompt, so jump hosts and the final destination can have different
-// credentials.
-int runAskpass(const QStringList &arguments)
-{
-    const QString prompt = arguments.join(QLatin1Char(' '));
-    const QString path = qEnvironmentVariable("SSHMANAGER_ASKPASS_FILE");
-
-    QString secret;
-    if (!path.isEmpty()) {
-        QFile file(path);
-        if (file.open(QIODevice::ReadOnly)) {
-            const QJsonArray entries = QJsonDocument::fromJson(file.readAll())
-                                           .object()
-                                           .value(QStringLiteral("entries"))
-                                           .toArray();
-
-            const bool wantPassphrase =
-                prompt.contains(QStringLiteral("passphrase"), Qt::CaseInsensitive)
-                || prompt.contains(QStringLiteral("chiave"), Qt::CaseInsensitive)
-                || prompt.contains(QStringLiteral(" key "), Qt::CaseInsensitive);
-
-            QJsonObject chosen;
-            for (const QJsonValue &value : entries) {
-                const QJsonObject entry = value.toObject();
-                const QString host = entry.value(QStringLiteral("host")).toString();
-                if (!host.isEmpty() && prompt.contains(host, Qt::CaseInsensitive)) {
-                    chosen = entry;
-                    break;
-                }
-            }
-            if (chosen.isEmpty() && !entries.isEmpty())
-                chosen = entries.first().toObject();
-
-            secret = chosen.value(wantPassphrase ? QStringLiteral("passphrase")
-                                                 : QStringLiteral("password"))
-                         .toString();
-        }
-    }
-
-    const QByteArray output = secret.toUtf8() + '\n';
-    if (!output.isEmpty())
-        fwrite(output.constData(), 1, size_t(output.size()), stdout);
-    fflush(stdout);
-    return 0;
-}
 
 // Names and translations shared by the main window and the askpass dialogs.
 void setupApplication(QApplication &app)
@@ -145,9 +99,8 @@ int main(int argc, char *argv[])
             return 0;
         }
 
-        QCoreApplication app(argc, argv);
-        QCoreApplication::setApplicationName(QStringLiteral("sshmanager"));
-        return runAskpass(promptArguments);
+        // Passwords, passphrases, one-time codes and other server prompts.
+        return askpass::run(prompt, argc, argv, &setupApplication);
     }
 
     QApplication app(argc, argv);
@@ -155,6 +108,11 @@ int main(int argc, char *argv[])
 
     MainWindow window;
     window.show();
+
+    // Expired session logs, a little after start-up (setting "Keep logs").
+    QTimer::singleShot(5000, &app, [] {
+        SessionLog::purgeOld(SessionLog::folder(), SessionLog::retentionDays());
+    });
 
     // Packaging check (packaging/windows/package.ps1): once the event loop
     // runs, write what was loaded and quit. Nothing is saved.

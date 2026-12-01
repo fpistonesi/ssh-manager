@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(sshmanager VERSION 1.0.0 LANGUAGES CXX)
+project(sshmanager VERSION 1.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -19,12 +19,24 @@ add_executable(sshmanager
   src/model.h
   src/vault.cpp
   src/vault.h
+  src/vaultbackup.cpp
+  src/vaultbackup.h
   src/masterdialog.cpp
   src/masterdialog.h
   src/sshcommand.cpp
   src/sshcommand.h
+  src/askpass.cpp
+  src/askpass.h
+  src/totp.cpp
+  src/totp.h
   src/sessionview.cpp
   src/sessionview.h
+  src/detachedwindow.cpp
+  src/detachedwindow.h
+  src/splithost.cpp
+  src/splithost.h
+  src/sessionlog.cpp
+  src/sessionlog.h
   src/connectiondialog.cpp
   src/connectiondialog.h
   src/terminaldialog.cpp
@@ -53,12 +65,18 @@ add_executable(sshmanager
   src/icons.h
   src/openssh.cpp
   src/openssh.h
+  src/foreignimport.cpp
+  src/foreignimport.h
+  src/localshells.cpp
+  src/localshells.h
   src/archivetransfer.cpp
   src/archivetransfer.h
   src/externaltools.cpp
   src/externaltools.h
   src/sessionend.cpp
   src/sessionend.h
+  src/sessionrestore.cpp
+  src/sessionrestore.h
   src/hostprobe.cpp
   src/hostprobe.h
   src/remoterun.cpp
@@ -67,6 +85,12 @@ add_executable(sshmanager
   src/batchdialog.h
   src/hosthealth.cpp
   src/hosthealth.h
+  src/monitor.cpp
+  src/monitor.h
+  src/highlight.cpp
+  src/highlight.h
+  src/credaudit.cpp
+  src/credaudit.h
   src/apptheme.cpp
   src/apptheme.h
 )
@@ -111,6 +135,26 @@ else()
                  "(see patches/qtermwidget)")
 endif()
 
+# 0004: remote working directory reported with OSC 7.
+string(FIND "${_qtw_header_text}" "reportedWorkingUrl" _qtw_found)
+if(NOT _qtw_found EQUAL -1)
+  target_compile_definitions(sshmanager PRIVATE SSHMANAGER_QTW_WORKING_URL=1)
+  message(STATUS "qtermwidget: reportedWorkingUrl() available, the Files panel can follow the terminal")
+else()
+  message(STATUS "qtermwidget: no reportedWorkingUrl(), the Files panel does not follow the "
+                 "terminal folder (see patches/qtermwidget)")
+endif()
+
+# 0005: keyword highlighting.
+string(FIND "${_qtw_header_text}" "setHighlightRules" _qtw_found)
+if(NOT _qtw_found EQUAL -1)
+  target_compile_definitions(sshmanager PRIVATE SSHMANAGER_QTW_HIGHLIGHT=1)
+  message(STATUS "qtermwidget: setHighlightRules() available, keyword highlighting enabled")
+else()
+  message(STATUS "qtermwidget: no setHighlightRules(), no keyword highlighting "
+                 "(see patches/qtermwidget)")
+endif()
+
 # Compile the translator catalogs and embed them under :/i18n.
 qt_add_lrelease(
   TS_FILES
@@ -128,6 +172,79 @@ qt_add_resources(sshmanager "translations"
 )
 
 install(TARGETS sshmanager RUNTIME DESTINATION bin)
+
+# Automated tests (ctest), built when Qt Test is available.
+find_package(Qt6 6.2 QUIET COMPONENTS Test)
+option(SSHMANAGER_BUILD_TESTS "Build the automated tests" ${Qt6Test_FOUND})
+if(SSHMANAGER_BUILD_TESTS)
+  enable_testing()
+  add_executable(test_core
+    tests/test_core.cpp
+    src/askpass.cpp
+    src/totp.cpp
+    src/sessionlog.cpp
+    src/foreignimport.cpp
+    src/localshells.cpp
+    src/sshcommand.cpp
+    src/snippets.cpp
+    src/vault.cpp
+    src/vaultbackup.cpp
+    src/sessionend.cpp
+    src/sessionrestore.cpp
+    src/monitor.cpp
+    src/highlight.cpp
+    src/credaudit.cpp
+    src/model.cpp
+    src/crypto.cpp
+    src/paths.cpp
+  )
+  target_include_directories(test_core PRIVATE src)
+  target_link_libraries(test_core PRIVATE Qt6::Widgets Qt6::Test OpenSSL::Crypto)
+  # The askpass integration tests run the real executable.
+  target_compile_definitions(test_core PRIVATE SSHMANAGER_EXE="$<TARGET_FILE:sshmanager>")
+  add_dependencies(test_core sshmanager)
+  add_test(NAME core COMMAND test_core)
+  # Session logging through a real SessionView and terminal.
+  add_executable(test_session
+    tests/test_session.cpp
+    src/detachedwindow.cpp
+    src/splithost.cpp
+    src/commandpalette.cpp
+    src/filetransferdialog.cpp
+    src/sftpclient.cpp
+    src/apptheme.cpp
+    src/localshells.cpp
+    src/sessionview.cpp
+    src/monitor.cpp
+    src/highlight.cpp
+    src/credaudit.cpp
+    src/sessionend.cpp
+    src/sessionlog.cpp
+    src/snippets.cpp
+    src/knownhosts.cpp
+    src/sshcommand.cpp
+    src/model.cpp
+    src/crypto.cpp
+    src/paths.cpp
+  )
+  target_include_directories(test_session PRIVATE src)
+  target_link_libraries(test_session PRIVATE
+    Qt6::Widgets Qt6::Svg Qt6::Test qtermwidget6 OpenSSL::Crypto)
+  # Same optional qtermwidget features as the application.
+  target_compile_definitions(test_session PRIVATE
+    $<TARGET_PROPERTY:sshmanager,COMPILE_DEFINITIONS>
+    SSHMANAGER_EXE="$<TARGET_FILE:sshmanager>")
+  add_dependencies(test_session sshmanager)
+  # qtermwidget links as a GUI library on Windows: use Qt's WinMain entry point.
+  # Results go to a file with "-o session.txt,txt" (no console).
+  set_target_properties(test_session PROPERTIES WIN32_EXECUTABLE ON)
+  add_test(NAME session COMMAND test_session)
+
+  if(WIN32)
+    # Qt and OpenSSL DLLs are next to sshmanager.exe (windeployqt).
+    set_tests_properties(core session PROPERTIES WORKING_DIRECTORY $<TARGET_FILE_DIR:sshmanager>)
+  endif()
+endif()
 
 if(WIN32)
   # GUI subsystem: no console window. The askpass mode still works, OpenSSH

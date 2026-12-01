@@ -688,6 +688,230 @@
             <source>Proponi questa connessione nell'elenco &quot;Passa per&quot; delle altre connessioni.</source>
             <translation>Offer this connection in the &quot;Connect via&quot; list of the other connections.</translation>
         </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Nessuno</source>
+            <translation>None</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Chiedi il codice all'accesso</source>
+            <translation>Ask for the code at login</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Genera il codice TOTP</source>
+            <translation>Generate the TOTP code</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Per i server con autenticazione a due fattori (OTP, Duo, Google Authenticator). Con chiave o agent permette al server di chiedere il codice o la password dopo la chiave. Le richieste non riconosciute vengono comunque mostrate in una finestra.</source>
+            <translation>For servers with two-factor authentication (OTP, Duo, Google Authenticator). With a key or the agent, it lets the server ask for the code or the password after the key. Unrecognised prompts are always shown in a window.</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Secondo fattore</source>
+            <translation>Second factor</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>chiave Base32 o URI otpauth:// del QR code</source>
+            <translation>Base32 key or otpauth:// URI from the QR code</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Segreto TOTP</source>
+            <translation>TOTP secret</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source> cifre</source>
+            <translation> digits</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source> s</source>
+            <translation> s</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Parametri</source>
+            <translation>Parameters</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>URI otpauth:// non valido</source>
+            <translation>Invalid otpauth:// URI</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Incolla il segreto mostrato dal server alla configurazione.</source>
+            <translation>Paste the secret shown by the server during setup.</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Segreto non valido (Base32: lettere A-Z e cifre 2-7)</source>
+            <translation>Invalid secret (Base32: letters A-Z and digits 2-7)</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Codice attuale: &lt;b&gt;%1&lt;/b&gt; (cambia tra %2 s)</source>
+            <translation>Current code: &lt;b&gt;%1&lt;/b&gt; (changes in %2 s)</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Segreto TOTP non valido</source>
+            <translation>Invalid TOTP secret</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Inserisci la chiave Base32 o l'URI otpauth:// mostrati dal server quando hai attivato l'autenticazione a due fattori.</source>
+            <translation>Enter the Base32 key or the otpauth:// URI shown by the server when you enabled two-factor authentication.</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Registrazione</source>
+            <translation>Logging</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Registra le sessioni su file</source>
+            <translation>Log sessions to a file</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Salva l'output di ogni sessione in un file di testo con data e ora per riga, nella cartella dei log</source>
+            <translation>Save the output of every session to a text file, with date and time on each line, in the log folder</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Avvia questi tunnel in background all'apertura dell'app</source>
+            <translation>Start these tunnels in the background when the app opens</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Al primo sblocco dell'archivio i tunnel attivi partono senza aprire un terminale, con riconnessione automatica, come con &quot;Avvia tunnel&quot;</source>
+            <translation>At the first unlock of the vault the enabled tunnels start without a terminal, with automatic reconnection, as with &quot;Start tunnels&quot;</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Opzioni SSH</source>
+            <translation>SSH options</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Compressione (-C)</source>
+            <translation>Compression (-C)</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Utile su collegamenti lenti; sulle reti veloci rallenta</source>
+            <translation>Useful on slow links; slows things down on fast networks</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Inoltra l'agent SSH (-A)</source>
+            <translation>Forward the SSH agent (-A)</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Le chiavi dell'agent locale diventano utilizzabili dal server per collegarsi altrove. Attivalo solo su server di cui ti fidi: chi controlla il server può usare le tue chiavi finché sei collegato.</source>
+            <translation>The server can use the keys of your local agent to connect elsewhere. Enable it only on servers you trust: whoever controls the server can use your keys while you are connected.</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Disattivato</source>
+            <translation>Off</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Attivo (-X)</source>
+            <translation>On (-X)</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Attivo, attendibile (-Y)</source>
+            <translation>On, trusted (-Y)</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Mostra qui le finestre dei programmi grafici del server. Serve un X server avviato su questo computer (VcXsrv, X410, Xming) su %1. Con OpenSSH per Windows usa la modalità attendibile: la -X richiede xauth.</source>
+            <translation>Shows the windows of the server's graphical programs here. It needs an X server running on this computer (VcXsrv, X410, Xming) on %1. With OpenSSH for Windows use trusted mode: -X needs xauth.</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Mostra qui le finestre dei programmi grafici del server. La modalità attendibile dà al server pieno accesso al display: usala solo se -X non basta.</source>
+            <translation>Shows the windows of the server's graphical programs here. Trusted mode gives the server full access to the display: use it only when -X is not enough.</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>X11 forwarding</source>
+            <translation>X11 forwarding</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>disattivato</source>
+            <translation>off</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Ogni quanti secondi verificare che il server risponda; dopo tre verifiche senza risposta la sessione viene chiusa</source>
+            <translation>How often to check that the server answers; after three checks without an answer the session is closed</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Keepalive</source>
+            <translation>Keepalive</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>una per riga, es.
+HostKeyAlgorithms=+ssh-rsa
+Ciphers=aes256-gcm@openssh.com</source>
+            <translation>one per line, e.g.
+HostKeyAlgorithms=+ssh-rsa
+Ciphers=aes256-gcm@openssh.com</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Opzioni -o di OpenSSH (vedi man ssh_config). Non sono ammesse quelle che eseguono programmi su questo computer né quelle che SSH Manager imposta da solo.</source>
+            <translation>OpenSSH -o options (see man ssh_config). Options that run programs on this computer and the ones SSH Manager sets itself are not allowed.</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Altre opzioni</source>
+            <translation>Other options</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Opzione SSH non valida</source>
+            <translation>Invalid SSH option</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Sessione persistente</source>
+            <translation>Persistent session</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Usa tmux sul server</source>
+            <translation>Use tmux on the server</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>La sessione continua sul server anche se la connessione cade (VPN, sospensione, blocco): Riconnetti la riprende com'era. Chiudere la finestra la stacca soltanto; per chiuderla davvero usa &quot;Termina la sessione tmux&quot; dal menu del terminale o esci dalla shell. Serve tmux sul server, altrimenti si apre una shell normale. Dentro tmux la cronologia si scorre con Ctrl+B [ e la registrazione su file non riporta l'output.</source>
+            <translation>The session keeps running on the server even if the connection drops (VPN, sleep, lock): Reconnect resumes it as it was. Closing the window only detaches it; to really close it use &quot;Terminate the tmux session&quot; from the terminal menu or exit the shell. tmux is needed on the server, otherwise a plain shell opens. Inside tmux, scroll back with Ctrl+B [; logging to a file does not record the output.</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>Il pannello File segue la cartella del terminale</source>
+            <translation>The Files panel follows the terminal folder</translation>
+        </message>
+        <message>
+            <location filename="../src/connectiondialog.cpp" line="0" />
+            <source>All'apertura imposta nella shell bash del server un PROMPT_COMMAND che comunica la cartella corrente a ogni prompt (OSC 7); con tmux serve la versione 3.3 o successiva. Vale per le sessioni aperte dopo averla attivata. Un .bashrc che riassegna PROMPT_COMMAND lo annulla; le shell che comunicano già la cartella da sé non hanno bisogno di questa opzione.</source>
+            <translation>When the session opens, sets a PROMPT_COMMAND in the server's bash that reports the current folder at every prompt (OSC 7); with tmux, version 3.3 or later is needed. Applies to sessions opened after turning it on. A .bashrc that reassigns PROMPT_COMMAND cancels it; shells that already report their folder do not need this option.</translation>
+        </message>
     </context>
     <context>
         <name>ConnectionPicker</name>
@@ -726,8 +950,8 @@
         </message>
         <message>
             <location filename="../src/archivetransfer.cpp" line="0" />
-            <source>Includi le credenziali (password, passphrase e chiavi incorporate)</source>
-            <translation>Include credentials (passwords, passphrases and embedded keys)</translation>
+            <source>Includi le credenziali (password, passphrase, chiavi incorporate e segreti TOTP)</source>
+            <translation>Include credentials (passwords, passphrases, embedded keys and TOTP secrets)</translation>
         </message>
         <message>
             <location filename="../src/archivetransfer.cpp" line="0" />
@@ -1492,6 +1716,51 @@ drag</translation>
             <location filename="../src/filetransferdialog.cpp" line="0" />
             <source>Errore: %1</source>
             <translation>Error: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Ricevi in</source>
+            <translation>Receive in</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Cartella di questo computer in cui arrivano i file ricevuti (doppio clic su un file o &quot;Ricevi in&quot; dal menu)</source>
+            <translation>Folder on this computer where received files go (double-click a file or &quot;Receive in&quot; from the menu)</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Scegli la cartella</source>
+            <translation>Choose the folder</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Invia file nella cartella remota…</source>
+            <translation>Send files to the remote folder…</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Invia file qui…</source>
+            <translation>Send files here…</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Doppio clic su un file per riceverlo; trascina qui i file da inviare.</source>
+            <translation>Double-click a file to receive it; drop files here to send them.</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Segui</source>
+            <translation>Follow</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Segui la cartella del terminale: il pannello va dove ti sposti con cd. Serve l'opzione &quot;Il pannello File segue la cartella del terminale&quot; della connessione (scheda Terminale), o una shell che comunichi già la cartella (OSC 7).</source>
+            <translation>Follow the terminal folder: the panel goes wherever you cd to. Needs the connection option &quot;The Files panel follows the terminal folder&quot; (Terminal tab), or a shell that already reports its folder (OSC 7).</translation>
+        </message>
+        <message>
+            <location filename="../src/filetransferdialog.cpp" line="0" />
+            <source>Questa sessione non comunica la sua cartella. Modifica la connessione, attiva &quot;Il pannello File segue la cartella del terminale&quot; (scheda Terminale) e riapri la sessione.</source>
+            <translation>This session does not report its folder. Edit the connection, turn on &quot;The Files panel follows the terminal folder&quot; (Terminal tab) and reopen the session.</translation>
         </message>
     </context>
     <context>
@@ -4030,6 +4299,716 @@ Include config_sshmanager</translation>
             <source>%1 — bloccato</source>
             <translation>%1 — locked</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Registra su file</source>
+            <translation>Log to file</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Registra</source>
+            <translation>Log</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Scrive l'output della sessione attiva in un file di testo, con data e ora per riga</source>
+            <translation>Writes the active session's output to a text file, with date and time on each line</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Registrazione</source>
+            <translation>Logging</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Salva output…</source>
+            <translation>Save output…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Salva output</source>
+            <translation>Save output</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Salva in un file di testo la cronologia e lo schermo della sessione attiva</source>
+            <translation>Saves the active session's scrollback and screen to a text file</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Impostazioni dei log…</source>
+            <translation>Log settings…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Cartella log</source>
+            <translation>Log folder</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Cartella dei log e registrazione di tutte le sessioni</source>
+            <translation>Log folder and logging of every session</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Registrazione di %1 non avviata: %2</source>
+            <translation>Logging of %1 not started: %2</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Impostazioni dei log</source>
+            <translation>Log settings</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Sfoglia…</source>
+            <translation>Browse…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Apri</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Cartella</source>
+            <translation>Folder</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Registra tutte le sessioni</source>
+            <translation>Log every session</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Altrimenti solo le connessioni con &quot;Registra le sessioni su file&quot; e quelle avviate a mano</source>
+            <translation>Otherwise only connections with &quot;Log sessions to a file&quot; and sessions started by hand</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Un file per sessione, con data e ora all'inizio di ogni riga. Le password digitate non compaiono perché il terminale non le mostra, ma tutto ciò che viene stampato sullo schermo finisce nel log.</source>
+            <translation>One file per session, with date and time at the start of each line. Typed passwords do not appear because the terminal does not show them, but everything printed on screen ends up in the log.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Cartella dei log</source>
+            <translation>Log folder</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Impossibile creare la cartella %1.</source>
+            <translation>Cannot create the folder %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Importa da PuTTY</source>
+            <translation>Import from PuTTY</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Da dove vuoi importare le sessioni salvate di PuTTY?</source>
+            <translation>Where do you want to import the saved PuTTY sessions from?</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Da questo computer</source>
+            <translation>From this computer</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Da un file .reg…</source>
+            <translation>From a .reg file…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Il file .reg si ottiene esportando con regedit la chiave HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions su un altro computer.</source>
+            <translation>To get the .reg file, export the key HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions with regedit on the other computer.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>File di registro (*.reg);;Tutti i file (*)</source>
+            <translation>Registry files (*.reg);;All files (*)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Impossibile leggere %1.</source>
+            <translation>Cannot read %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Nessuna sessione SSH da importare.</source>
+            <translation>No SSH sessions to import.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Importa da PuTTY…</source>
+            <translation>Import from PuTTY…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Da PuTTY</source>
+            <translation>From PuTTY</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Crea connessioni dalle sessioni SSH salvate in PuTTY (da questo computer o da un file .reg)</source>
+            <translation>Create connections from the SSH sessions saved in PuTTY (from this computer or a .reg file)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Altri client</source>
+            <translation>Other clients</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Shell predefinita</source>
+            <translation>Default shell</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Rileva di nuovo le shell</source>
+            <translation>Detect shells again</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Snippet · %1</source>
+            <translation>Snippet · %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tunnel di %1 non avviati</source>
+            <translation>Tunnels of %1 not started</translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Tunnel avviati all'apertura: %n connessione/i</source>
+            <translation>
+                <numerusform>Tunnels started at launch: %n connection</numerusform>
+                <numerusform>Tunnels started at launch: %n connections</numerusform>
+            </translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>X11: nessun X server in ascolto su %1. Avvia VcXsrv, X410 o Xming prima dei programmi grafici.</source>
+            <translation>X11: no X server listening on %1. Start VcXsrv, X410 or Xming before graphical programs.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>X11: nessun display grafico in questa sessione (DISPLAY vuoto).</source>
+            <translation>X11: no graphical display in this session (DISPLAY is empty).</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>es. produzione, clienti</source>
+            <translation>e.g. production, customers</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Le connessioni con almeno uno di questi tag vengono sempre registrate</source>
+            <translation>Connections with at least one of these tags are always logged</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Registra sempre i tag</source>
+            <translation>Always log the tags</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source> giorni</source>
+            <translation> days</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>per sempre</source>
+            <translation>forever</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>All'avvio vengono eliminati i log di SSH Manager più vecchi; gli altri file della cartella non vengono toccati</source>
+            <translation>Older SSH Manager logs are deleted at start-up; other files in the folder are not touched</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Conserva i log</source>
+            <translation>Keep logs</translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Eliminati %n log scaduti</source>
+            <translation>
+                <numerusform>Deleted %n expired log</numerusform>
+                <numerusform>Deleted %n expired logs</numerusform>
+            </translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Backup automatico non riuscito: %1</source>
+            <translation>Automatic backup failed: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Backup dell'archivio salvato</source>
+            <translation>Vault backup saved</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Backup dell'archivio</source>
+            <translation>Vault backups</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Backup automatici</source>
+            <translation>Automatic backups</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Una copia dell'archivio cifrato al primo salvataggio di ogni giorno, prima di ogni importazione e prima di cambiare la master password</source>
+            <translation>A copy of the encrypted vault at the first save of each day, before every import and before changing the master password</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source> backup</source>
+            <translation> backups</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Conserva gli ultimi</source>
+            <translation>Keep the last</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>I backup sono copie dell'archivio già cifrato e si aprono con la master password valida quando sono stati fatti. Per proteggerti anche dalla perdita del disco scegli una cartella su un altro disco o sincronizzata (OneDrive, Nextcloud…).</source>
+            <translation>Backups are copies of the already encrypted vault and open with the master password that was valid when they were made. To be safe from losing the disk too, choose a folder on another disk or a synchronised one (OneDrive, Nextcloud…).</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Data</source>
+            <translation>Date</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Dimensione</source>
+            <translation>Size</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Backup ora</source>
+            <translation>Back up now</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ripristina…</source>
+            <translation>Restore…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Cartella dei backup</source>
+            <translation>Backup folder</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>L'ultimo backup è già identico all'archivio attuale.</source>
+            <translation>The latest backup is already identical to the current vault.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Password del backup</source>
+            <translation>Backup password</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Il contenuto del backup non è valido.</source>
+            <translation>The backup contents are not valid.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ripristina backup</source>
+            <translation>Restore backup</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Sostituire l'archivio attuale con il backup %1?
+
+Le sessioni aperte verranno chiuse. Prima viene salvata una copia dell'archivio attuale, ripristinabile allo stesso modo. Dopo il ripristino la master password è quella del backup.</source>
+            <translation>Replace the current vault with the backup %1?
+
+Open sessions will be closed. A copy of the current vault is saved first and can be restored the same way. After the restore the master password is the backup's one.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ripristino annullato</source>
+            <translation>Restore cancelled</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Impossibile salvare una copia dell'archivio attuale: %1</source>
+            <translation>Cannot save a copy of the current vault: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ripristino non riuscito</source>
+            <translation>Restore failed</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Archivio ripristinato dal backup %1</source>
+            <translation>Vault restored from the backup %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Backup automatici e ripristino…</source>
+            <translation>Automatic backups and restore…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Copie automatiche dell'archivio cifrato e ripristino di una copia precedente</source>
+            <translation>Automatic copies of the encrypted vault and restore of an earlier copy</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>File del server della sessione attiva, accanto al terminale</source>
+            <translation>Files of the active session's server, next to the terminal</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Connessione non disponibile.</source>
+            <translation>Connection not available.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Archivio bloccato.</source>
+            <translation>Vault locked.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Apri una sessione SSH: qui compariranno i file del server, con invio e ricezione.</source>
+            <translation>Open an SSH session: the server's files will appear here, to send and receive.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Termina la sessione tmux</source>
+            <translation>Terminate the tmux session</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Terminare la sessione tmux «%1» su %2? I programmi in esecuzione al suo interno verranno chiusi.</source>
+            <translation>Terminate the tmux session «%1» on %2? The programs running inside it will be closed.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Sessione tmux «%1» terminata</source>
+            <translation>tmux session «%1» terminated</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Sessione tmux «%1» non terminata: %2</source>
+            <translation>tmux session «%1» not terminated: %2</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riconnessione automatica</source>
+            <translation>Automatic reconnection</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Quando una sessione cade per un problema di rete, riconnettila da sola con attese crescenti (con tmux riprende la stessa sessione). Mai dopo un logout o un errore di autenticazione.</source>
+            <translation>When a session drops because of a network problem, reconnect it automatically with growing waits (with tmux it resumes the same session). Never after a logout or an authentication error.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riconnessione automatica di %1 sospesa dopo %2 tentativi</source>
+            <translation>Automatic reconnection of %1 stopped after %2 attempts</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riapri le sessioni all'avvio</source>
+            <translation>Reopen sessions at startup</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riapri all'avvio</source>
+            <translation>Reopen at startup</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Dopo la chiusura o un arresto imprevisto, allo sblocco successivo proponi di riaprire le sessioni SSH che erano aperte (con tmux si riattacca alla stessa sessione). Si ricordano solo quali connessioni erano aperte, mai le credenziali.</source>
+            <translation>After closing or an unexpected shutdown, offer at the next unlock to reopen the SSH sessions that were open (with tmux it reattaches to the same session). Only which connections were open is remembered, never the credentials.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riapri le sessioni</source>
+            <translation>Reopen sessions</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>All'ultima chiusura erano aperte queste sessioni. Scegli quelle da riaprire:</source>
+            <translation>These sessions were open when the app last closed. Choose the ones to reopen:</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source> · tmux %1</source>
+            <translation> · tmux %1</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non proporlo più (si riattiva da Sessioni › Terminale)</source>
+            <translation>Do not offer this again (turn it back on in Sessions › Terminal)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riapri</source>
+            <translation>Reopen</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non ora</source>
+            <translation>Not now</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Schermo intero</source>
+            <translation>Full screen</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Solo la sessione attiva, a tutto schermo, senza ribbon né pannelli (F11 per uscire)</source>
+            <translation>Only the active session, on the whole screen, without ribbon or panels (F11 to leave)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Schermo intero: premi F11 per uscire</source>
+            <translation>Full screen: press F11 to leave</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riaggancia alla finestra principale</source>
+            <translation>Reattach to the main window</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Stacca in una finestra separata</source>
+            <translation>Detach into a separate window</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Stacca</source>
+            <translation>Detach</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riaggancia</source>
+            <translation>Reattach</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Sposta la sessione attiva in una finestra a sé, ad esempio su un altro monitor, senza riavviarla; di nuovo per riagganciarla (Ctrl+Shift+D)</source>
+            <translation>Move the active session into a window of its own, for example on another monitor, without restarting it; again to reattach it (Ctrl+Shift+D)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Dividi affiancando</source>
+            <translation>Split side by side</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Dividi sotto</source>
+            <translation>Split below</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Affianca</source>
+            <translation>Side by side</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Sotto</source>
+            <translation>Below</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Dividi</source>
+            <translation>Split</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Apri un'altra sessione della stessa connessione a destra di quella attiva, nella stessa finestra (Alt+Shift+Destra)</source>
+            <translation>Open another session of the same connection to the right of the active one, in the same window (Alt+Shift+Right)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Apri un'altra sessione della stessa connessione sotto quella attiva, nella stessa finestra (Alt+Shift+Giù)</source>
+            <translation>Open another session of the same connection below the active one, in the same window (Alt+Shift+Down)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Riaggancia la sessione alla finestra principale per dividerla</source>
+            <translation>Reattach the session to the main window to split it</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Blocco automatico: </source>
+            <translation>Auto-lock: </translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Lingua: </source>
+            <translation>Language: </translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Ordinamento: </source>
+            <translation>Sorting: </translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Pannello </source>
+            <translation>Panel </translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Attivo</source>
+            <translation>On</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non attivo</source>
+            <translation>Off</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non disponibile: la sessione attiva è staccata</source>
+            <translation>Not available: the active session is detached</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non disponibile: solo nella vista a finestre</source>
+            <translation>Not available: only in the window view</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non disponibile a schermo intero</source>
+            <translation>Not available in full screen</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non disponibile: c'è una sola sessione</source>
+            <translation>Not available: there is only one session</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non disponibile: apri una sessione</source>
+            <translation>Not available: open a session</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non disponibile: seleziona una connessione nell'albero</source>
+            <translation>Not available: select a connection in the tree</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Non disponibile ora</source>
+            <translation>Not available now</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Barra di monitoraggio</source>
+            <translation>Monitoring bar</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Monitoraggio</source>
+            <translation>Monitoring</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Sotto ogni sessione SSH: CPU, carico, RAM, disco, rete e utenti del server, ogni 5 secondi. Usa una seconda connessione ssh per sessione, che nei log del server compare come un accesso in più.</source>
+            <translation>Under every SSH session: the server's CPU, load, memory, disk, network and users, every 5 seconds. It uses a second ssh connection per session, which the server's logs show as one more login.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>impossibile preparare la connessione</source>
+            <translation>the connection could not be prepared</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>il codice di verifica viene chiesto a ogni accesso</source>
+            <translation>the verification code is asked at every login</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>il jump host chiede un codice di verifica a ogni accesso</source>
+            <translation>the jump host asks for a verification code at every login</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>connessione non salvata</source>
+            <translation>connection not saved</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>la sessione è terminata</source>
+            <translation>the session has ended</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>la password non è salvata: riapri la sessione</source>
+            <translation>the password is not saved: reopen the session</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Evidenzia parole chiave</source>
+            <translation>Highlight keywords</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Evidenzia</source>
+            <translation>Highlight</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Colora nel terminale le parole che corrispondono alle regole (errori in rosso, avvisi in ambra, esiti positivi in verde), in tutte le sessioni</source>
+            <translation>Colours the words that match the rules in the terminal (errors in red, warnings in amber, success in green), in every session</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Regole di evidenziazione…</source>
+            <translation>Highlighting rules…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Regole</source>
+            <translation>Rules</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Espressioni regolari e colori dell'evidenziazione</source>
+            <translation>Regular expressions and colours of the highlighting</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Richiede la patch 0005 di qtermwidget</source>
+            <translation>Needs qtermwidget patch 0005</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Evidenziazione</source>
+            <translation>Highlighting</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Controllo credenziali…</source>
+            <translation>Credential check…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Controllo credenziali</source>
+            <translation>Credential check</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Password riusate, deboli o vecchie; chiavi mancanti, obsolete, senza passphrase o condivise, con le impronte. Non mostra nessun segreto.</source>
+            <translation>Reused, weak or old passwords; missing, obsolete, unprotected or shared keys, with their fingerprints. No secret is shown.</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -4342,6 +5321,11 @@ Include config_sshmanager</translation>
             <source>La shell è uscita con codice %1</source>
             <translation>The shell exited with code %1</translation>
         </message>
+        <message>
+            <location filename="../src/sessionend.cpp" line="0" />
+            <source>Connessione chiusa dal server (riavvio o arresto?)</source>
+            <translation>Connection closed by the server (restart or shutdown?)</translation>
+        </message>
     </context>
     <context>
         <name>SessionView</name>
@@ -4429,6 +5413,154 @@ Include config_sshmanager</translation>
             <location filename="../src/sessionview.cpp" line="0" />
             <source>Copia automaticamente negli appunti il testo selezionato col mouse</source>
             <translation>Automatically copy the text selected with the mouse to the clipboard</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>sessione chiusa</source>
+            <translation>session closed</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>La sessione è terminata.</source>
+            <translation>The session has ended.</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>registrazione interrotta</source>
+            <translation>logging stopped</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Salva output del terminale</source>
+            <translation>Save terminal output</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>File di testo (*.txt *.log);;Tutti i file (*)</source>
+            <translation>Text files (*.txt *.log);;All files (*)</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Salva output</source>
+            <translation>Save output</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Impossibile salvare %1: %2</source>
+            <translation>Cannot save %1: %2</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Registra su file</source>
+            <translation>Log to file</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Scrive l'output da questo momento in un file di testo, con data e ora</source>
+            <translation>Writes the output from now on to a text file, with date and time</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Salva output…</source>
+            <translation>Save output…</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Apri il file di log</source>
+            <translation>Open the log file</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Termina la sessione tmux sul server…</source>
+            <translation>Terminate the tmux session on the server…</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Chiudendo la finestra la sessione tmux resta attiva sul server; così invece viene chiusa con i programmi al suo interno</source>
+            <translation>Closing the window leaves the tmux session running on the server; this closes it with the programs inside it</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Annulla</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Non riconnettere automaticamente questa sessione</source>
+            <translation>Do not reconnect this session automatically</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>riconnessione automatica tra %1 s (tentativo %2 di %3)</source>
+            <translation>reconnecting automatically in %1 s (attempt %2 of %3)</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Riaggancia alla finestra principale</source>
+            <translation>Reattach to the main window</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Stacca in una finestra separata</source>
+            <translation>Detach into a separate window</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Dividi affiancando</source>
+            <translation>Split side by side</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Dividi sotto</source>
+            <translation>Split below</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Dati del server ogni 5 secondi, da una seconda connessione ssh aperta per tutta la sessione: nei log del server compare come un accesso in più.</source>
+            <translation>Server figures every 5 seconds, from a second ssh connection open for the whole session: the server's logs show it as one more login.</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Monitoraggio fermo: la sessione è terminata.</source>
+            <translation>Monitoring stopped: the session has ended.</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Monitoraggio: nessun dato dal server</source>
+            <translation>Monitoring: no data from the server</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Monitoraggio: %1</source>
+            <translation>Monitoring: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Monitoraggio: in attesa della sessione…</source>
+            <translation>Monitoring: waiting for the session…</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>Monitoraggio non disponibile: %1</source>
+            <translation>Monitoring not available: %1</translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>%n tunnel</source>
+            <translation>
+                <numerusform>%n tunnel</numerusform>
+                <numerusform>%n tunnels</numerusform>
+            </translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>sessione terminata</source>
+            <translation>session ended</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionview.cpp" line="0" />
+            <source>attiva</source>
+            <translation>active</translation>
         </message>
     </context>
     <context>
@@ -4809,6 +5941,701 @@ Include config_sshmanager</translation>
             <location filename="../src/openssh.cpp" line="0" />
             <source>%1 non contiene una chiave pubblica OpenSSH.</source>
             <translation>%1 does not contain an OpenSSH public key.</translation>
+        </message>
+    </context>
+    <context>
+        <name>Askpass</name>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>Passphrase della chiave</source>
+            <translation>Key passphrase</translation>
+        </message>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>La passphrase non è stata accettata. Inseriscila di nuovo.</source>
+            <translation>The passphrase was not accepted. Enter it again.</translation>
+        </message>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>Inserisci la passphrase della chiave privata.</source>
+            <translation>Enter the passphrase of the private key.</translation>
+        </message>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>Password</source>
+            <translation>Password</translation>
+        </message>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>Il server ha rifiutato la password. Inseriscila di nuovo.</source>
+            <translation>The server rejected the password. Enter it again.</translation>
+        </message>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>Il server chiede la password.</source>
+            <translation>The server asks for the password.</translation>
+        </message>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>Codice di verifica</source>
+            <translation>Verification code</translation>
+        </message>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>Il codice non è stato accettato. Inserisci un nuovo codice.</source>
+            <translation>The code was not accepted. Enter a new code.</translation>
+        </message>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>Il server chiede un secondo fattore di autenticazione: inserisci il codice dell'app di autenticazione o la risposta richiesta.</source>
+            <translation>The server asks for a second authentication factor: enter the code from your authenticator app or the requested answer.</translation>
+        </message>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>Richiesta del server</source>
+            <translation>Server request</translation>
+        </message>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>Il server chiede un'informazione aggiuntiva per completare l'accesso.</source>
+            <translation>The server asks for more information to complete the login.</translation>
+        </message>
+        <message>
+            <location filename="../src/askpass.cpp" line="0" />
+            <source>Mostra</source>
+            <translation>Show</translation>
+        </message>
+    </context>
+    <context>
+        <name>SessionLog</name>
+        <message>
+            <location filename="../src/sessionlog.cpp" line="0" />
+            <source>Impossibile creare la cartella %1.</source>
+            <translation>Cannot create the folder %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionlog.cpp" line="0" />
+            <source>Impossibile creare %1: %2</source>
+            <translation>Cannot create %1: %2</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionlog.cpp" line="0" />
+            <source>Inizio:</source>
+            <translation>Start:</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionlog.cpp" line="0" />
+            <source>Fine:</source>
+            <translation>End:</translation>
+        </message>
+        <message>
+            <location filename="../src/sessionlog.cpp" line="0" />
+            <source>[programma a schermo intero: output non registrato]</source>
+            <translation>[full-screen program: output not recorded]</translation>
+        </message>
+    </context>
+    <context>
+        <name>foreignimport</name>
+        <message>
+            <location filename="../src/foreignimport.cpp" line="0" />
+            <source>Nessuna sessione PuTTY salvata per questo utente.</source>
+            <translation>No PuTTY sessions saved for this user.</translation>
+        </message>
+        <message>
+            <location filename="../src/foreignimport.cpp" line="0" />
+            <source>Il file non contiene sessioni PuTTY (chiave HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions).</source>
+            <translation>The file contains no PuTTY sessions (key HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions).</translation>
+        </message>
+        <message>
+            <location filename="../src/foreignimport.cpp" line="0" />
+            <source>Protocollo %1 non supportato, sessioni non importate: %2</source>
+            <translation>Protocol %1 not supported, sessions not imported: %2</translation>
+        </message>
+        <message>
+            <location filename="../src/foreignimport.cpp" line="0" />
+            <source>Senza host, non importate: %1</source>
+            <translation>No host, not imported: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/foreignimport.cpp" line="0" />
+            <source>Utente non indicato, impostato a %1: %2</source>
+            <translation>No user name, set to %1: %2</translation>
+        </message>
+        <message>
+            <location filename="../src/foreignimport.cpp" line="0" />
+            <source>Chiavi .ppk di PuTTY, che OpenSSH non legge: convertile con PuTTYgen (Conversioni › Esporta chiave OpenSSH) e aggiorna la connessione: %1</source>
+            <translation>PuTTY .ppk keys, which OpenSSH cannot read: convert them with PuTTYgen (Conversions › Export OpenSSH key) and update the connection: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/foreignimport.cpp" line="0" />
+            <source>X11 forwarding non ancora supportato: %1</source>
+            <translation>X11 forwarding not supported yet: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/foreignimport.cpp" line="0" />
+            <source>Inoltro dell'agent non ancora supportato: %1</source>
+            <translation>Agent forwarding not supported yet: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/foreignimport.cpp" line="0" />
+            <source>Compressione non ancora supportata: %1</source>
+            <translation>Compression not supported yet: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/foreignimport.cpp" line="0" />
+            <source>Proxy diverso da SSH non supportato: %1</source>
+            <translation>Proxies other than SSH are not supported: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/foreignimport.cpp" line="0" />
+            <source>Port forwarding non riconosciuti: %1</source>
+            <translation>Unrecognised port forwardings: %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>localshells</name>
+        <message>
+            <location filename="../src/localshells.cpp" line="0" />
+            <source>Prompt dei comandi</source>
+            <translation>Command Prompt</translation>
+        </message>
+        <message>
+            <location filename="../src/localshells.cpp" line="0" />
+            <source>Windows PowerShell</source>
+            <translation>Windows PowerShell</translation>
+        </message>
+        <message>
+            <location filename="../src/localshells.cpp" line="0" />
+            <source>PowerShell 7</source>
+            <translation>PowerShell 7</translation>
+        </message>
+        <message>
+            <location filename="../src/localshells.cpp" line="0" />
+            <source>WSL: %1</source>
+            <translation>WSL: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/localshells.cpp" line="0" />
+            <source>Git Bash</source>
+            <translation>Git Bash</translation>
+        </message>
+    </context>
+    <context>
+        <name>sshoptions</name>
+        <message>
+            <location filename="../src/sshcommand.cpp" line="0" />
+            <source>Opzione non valida «%1»: scrivi Chiave=valore</source>
+            <translation>Invalid option «%1»: write Key=value</translation>
+        </message>
+        <message>
+            <location filename="../src/sshcommand.cpp" line="0" />
+            <source>Opzione «%1» non consentita: esegue programmi o carica librerie su questo computer</source>
+            <translation>Option «%1» not allowed: it runs programs or loads libraries on this computer</translation>
+        </message>
+        <message>
+            <location filename="../src/sshcommand.cpp" line="0" />
+            <source>Opzione «%1» non consentita: è impostata da SSH Manager dai dati della connessione</source>
+            <translation>Option «%1» not allowed: SSH Manager sets it from the connection</translation>
+        </message>
+    </context>
+    <context>
+        <name>vaultbackup</name>
+        <message>
+            <location filename="../src/vaultbackup.cpp" line="0" />
+            <source>Impossibile creare la cartella dei backup %1.</source>
+            <translation>Cannot create the backup folder %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/vaultbackup.cpp" line="0" />
+            <source>Impossibile scrivere il backup %1.</source>
+            <translation>Cannot write the backup %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/vaultbackup.cpp" line="0" />
+            <source>Impossibile leggere %1.</source>
+            <translation>Cannot read %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/vaultbackup.cpp" line="0" />
+            <source>Impossibile sostituire l'archivio %1.</source>
+            <translation>Cannot replace the vault %1.</translation>
+        </message>
+    </context>
+    <context>
+        <name>tmux</name>
+        <message>
+            <location filename="../src/sshcommand.cpp" line="0" />
+            <source>SSH Manager: tmux non è installato su questo server, si apre una shell normale (la sessione non sopravvive alle disconnessioni).</source>
+            <translation>SSH Manager: tmux is not installed on this server, opening a plain shell (the session does not survive disconnections).</translation>
+        </message>
+    </context>
+    <context>
+        <name>monitor</name>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>CPU %1%</source>
+            <translation>CPU %1%</translation>
+        </message>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>CPU …</source>
+            <translation>CPU …</translation>
+        </message>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>Carico %1</source>
+            <translation>Load %1</translation>
+        </message>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>RAM %1/%2 (%3%)</source>
+            <translation>RAM %1/%2 (%3%)</translation>
+        </message>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>Disco / %1%</source>
+            <translation>Disk / %1%</translation>
+        </message>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>Rete ↓ %1 ↑ %2</source>
+            <translation>Network ↓ %1 ↑ %2</translation>
+        </message>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>Utenti %1</source>
+            <translation>Users %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>SessionMonitor</name>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>ssh non disponibile</source>
+            <translation>ssh not available</translation>
+        </message>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>ssh non avviato</source>
+            <translation>ssh did not start</translation>
+        </message>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>accesso non riuscito</source>
+            <translation>login failed</translation>
+        </message>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>chiave del server non ancora accettata, nuovo tentativo tra poco</source>
+            <translation>server key not accepted yet, trying again shortly</translation>
+        </message>
+        <message>
+            <location filename="../src/monitor.cpp" line="0" />
+            <source>connessione interrotta, nuovo tentativo tra 30 s</source>
+            <translation>connection lost, trying again in 30 s</translation>
+        </message>
+    </context>
+    <context>
+        <name>highlight</name>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Espressione vuota</source>
+            <translation>Empty expression</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>L'espressione corrisponde al testo vuoto, quindi a niente</source>
+            <translation>The expression matches empty text, so it matches nothing</translation>
+        </message>
+    </context>
+    <context>
+        <name>HighlightDialog</name>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Regole di evidenziazione</source>
+            <translation>Highlighting rules</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Il testo del terminale che corrisponde a un'espressione regolare viene mostrato nel suo colore, in tutte le sessioni. Dove due regole corrispondono vale quella più in basso. Esempio: \bORA-\d+\b per gli errori Oracle.</source>
+            <translation>Terminal text that matches a regular expression is shown in its colour, in every session. Where two rules match, the lower one wins. Example: \bORA-\d+\b for Oracle errors.</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Attiva</source>
+            <translation>On</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Espressione regolare</source>
+            <translation>Regular expression</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Colore</source>
+            <translation>Colour</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Maiuscole</source>
+            <translation>Case</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Aggiungi</source>
+            <translation>Add</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Rimuovi</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Su</source>
+            <translation>Up</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Giù</source>
+            <translation>Down</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Predefinite</source>
+            <translation>Defaults</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Torna alle regole per errori, avvisi ed esiti positivi</source>
+            <translation>Back to the rules for errors, warnings and success messages</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Scegli il colore</source>
+            <translation>Choose the colour</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Colore dell'evidenziazione</source>
+            <translation>Highlight colour</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>Distingui maiuscole e minuscole</source>
+            <translation>Match case</translation>
+        </message>
+        <message>
+            <location filename="../src/highlight.cpp" line="0" />
+            <source>L'espressione alla riga %1 non è valida: %2</source>
+            <translation>The expression on row %1 is not valid: %2</translation>
+        </message>
+    </context>
+    <context>
+        <name>credaudit</name>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>formato OpenSSH non valido</source>
+            <translation>invalid OpenSSH format</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>chiave PuTTY (.ppk): OpenSSH non la usa, convertila con PuTTYgen</source>
+            <translation>PuTTY key (.ppk): OpenSSH does not use it, convert it with PuTTYgen</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>formato della chiave non riconosciuto</source>
+            <translation>key format not recognised</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Password salvata ma non usata: la connessione accede con una chiave o l'agent</source>
+            <translation>Password saved but not used: the connection logs in with a key or the agent</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Se non serve più, cancellala dalla connessione</source>
+            <translation>If it is no longer needed, delete it from the connection</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Password molto corta (meno di 8 caratteri)</source>
+            <translation>Very short password (fewer than 8 characters)</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Cambiala sul server con una lunga e casuale, o passa a una chiave</source>
+            <translation>Change it on the server to a long random one, or switch to a key</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Password debole (meno di 12 caratteri o pochi tipi di carattere)</source>
+            <translation>Weak password (fewer than 12 characters or few kinds of character)</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Usa almeno 12 caratteri con maiuscole, minuscole, cifre e simboli, o una chiave</source>
+            <translation>Use at least 12 characters with upper and lower case, digits and symbols, or a key</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Password non cambiata da %1 giorni</source>
+            <translation>Password not changed for %1 days</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Cambiala sul server e aggiornala qui</source>
+            <translation>Change it on the server and update it here</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Stessa password di: %1</source>
+            <translation>Same password as: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Una password scoperta apre tutti questi server: usane una diversa per ciascuno</source>
+            <translation>One leaked password opens all these servers: use a different one for each</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>nell'archivio: %1</source>
+            <translation>in the archive: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Il file della chiave non esiste: %1</source>
+            <translation>The key file does not exist: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Ripristina il file o scegli un'altra chiave nella connessione</source>
+            <translation>Restore the file or choose another key in the connection</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Il file della chiave non si può leggere: %1</source>
+            <translation>The key file cannot be read: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Controlla i permessi del file</source>
+            <translation>Check the file's permissions</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Accesso con chiave ma nessuna chiave indicata</source>
+            <translation>Key login but no key given</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Scegli il file della chiave o importala nella connessione</source>
+            <translation>Choose the key file or import the key into the connection</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Chiave non leggibile: %1</source>
+            <translation>Key not readable: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Controlla il file o rigenera la chiave</source>
+            <translation>Check the file or generate the key again</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Chiave DSA: algoritmo obsoleto, rifiutato da OpenSSH recente</source>
+            <translation>DSA key: obsolete algorithm, refused by recent OpenSSH</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Genera una chiave Ed25519 (Archivio › OpenSSH › Genera chiave)</source>
+            <translation>Generate an Ed25519 key (Vault › OpenSSH › Generate key)</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Chiave RSA a %1 bit: troppo corta</source>
+            <translation>%1-bit RSA key: too short</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Genera una chiave Ed25519, o RSA di almeno 3072 bit</source>
+            <translation>Generate an Ed25519 key, or RSA of at least 3072 bits</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Chiave RSA a %1 bit</source>
+            <translation>%1-bit RSA key</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Ancora accettata, ma per le chiavi nuove preferisci Ed25519</source>
+            <translation>Still accepted, but prefer Ed25519 for new keys</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Chiave su disco senza passphrase: chi copia il file può usarla</source>
+            <translation>Key on disk without a passphrase: whoever copies the file can use it</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Aggiungi una passphrase (ssh-keygen -p -f &lt;file&gt;) e salvala nella connessione</source>
+            <translation>Add a passphrase (ssh-keygen -p -f &lt;file&gt;) and save it in the connection</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Stessa chiave in %1 connessioni (%2)</source>
+            <translation>Same key in %1 connections (%2)</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Normale per server dello stesso gruppo; se la chiave viene compromessa vanno sostituite tutte</source>
+            <translation>Normal for servers of the same group; if the key is compromised, all of them must be replaced</translation>
+        </message>
+    </context>
+    <context>
+        <name>CredentialAuditDialog</name>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Controllo delle credenziali</source>
+            <translation>Credential check</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Gravità</source>
+            <translation>Severity</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Connessione</source>
+            <translation>Connection</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Problema</source>
+            <translation>Problem</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Cosa fare</source>
+            <translation>What to do</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Chiave</source>
+            <translation>Key</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Tipo</source>
+            <translation>Type</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Impronta</source>
+            <translation>Fingerprint</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Passphrase</source>
+            <translation>Passphrase</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Usata da</source>
+            <translation>Used by</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Modifica connessione</source>
+            <translation>Edit connection</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Controlla di nuovo</source>
+            <translation>Check again</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Grave</source>
+            <translation>Serious</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Da sistemare</source>
+            <translation>To fix</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Nota</source>
+            <translation>Note</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>sì</source>
+            <translation>yes</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>no</source>
+            <translation>no</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>?</source>
+            <translation>?</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>non leggibile</source>
+            <translation>not readable</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>non disponibile</source>
+            <translation>not available</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Come la stampa ssh-keygen -l: confrontala con quella del server</source>
+            <translation>As ssh-keygen -l prints it: compare it with the server's</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Problemi (%1)</source>
+            <translation>Problems (%1)</translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Chiavi (%1)</source>
+            <translation>Keys (%1)</translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Nessun problema nelle %n connessioni.</source>
+            <translation>
+                <numerusform>No problems in the %n connection.</numerusform>
+                <numerusform>No problems in the %n connections.</numerusform>
+            </translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>%1 gravi, %2 da sistemare, %3 note su %4 connessioni.</source>
+            <translation>%1 serious, %2 to fix, %3 notes in %4 connections.</translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>L'età di %n password non è nota: viene registrata da ora in poi a ogni modifica.</source>
+            <translation>
+                <numerusform>The age of %n password is not known: it is recorded from now on at every change.</numerusform>
+                <numerusform>The age of %n passwords is not known: it is recorded from now on at every change.</numerusform>
+            </translation>
+        </message>
+        <message>
+            <location filename="../src/credaudit.cpp" line="0" />
+            <source>Nessuna password o chiave viene mostrata.</source>
+            <translation>No password or key is shown.</translation>
         </message>
     </context>
 </TS>

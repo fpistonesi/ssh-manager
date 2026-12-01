@@ -124,6 +124,12 @@ void mergeFolder(ConnectionStore &store, const QString &destinationId, const Nod
                     updated.password = existing->conn.password;
                 if (updated.passphrase.isEmpty())
                     updated.passphrase = existing->conn.passphrase;
+                if (updated.totpSecret.isEmpty()) {
+                    updated.totpSecret = existing->conn.totpSecret;
+                    updated.totpDigits = existing->conn.totpDigits;
+                    updated.totpPeriod = existing->conn.totpPeriod;
+                    updated.totpAlgorithm = existing->conn.totpAlgorithm;
+                }
                 if (updated.privateKey.isEmpty()) {
                     updated.privateKey = existing->conn.privateKey;
                     if (updated.keyName.isEmpty())
@@ -297,8 +303,8 @@ ExportSelectionDialog::ExportSelectionDialog(const ConnectionStore &store,
     layout->addWidget(picker_, 1);
     layout->addLayout(pickerButtons(picker_, this));
 
-    credentials_ = new QCheckBox(tr("Includi le credenziali (password, passphrase e chiavi "
-                                    "incorporate)"),
+    credentials_ = new QCheckBox(tr("Includi le credenziali (password, passphrase, chiavi "
+                                    "incorporate e segreti TOTP)"),
                                  this);
     credentials_->setToolTip(tr("Senza credenziali chi importa userà le proprie: la password "
                                 "viene chiesta alla connessione."));
