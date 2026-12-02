@@ -614,6 +614,18 @@ condividere qualche host con un altro tecnico bisogna dargli tutto o ricopiare a
 
 - **Port Windows** (prima tra le idee sconsigliate): build MinGW, QTermWidget con ConPTY
   (patch in `patches/qtermwidget`), askpass e OpenSSH di Windows.
+- **Ribbon riorganizzata** (dicembre 2026): quattro schede per oggetto (Connessioni, Sessioni,
+  Visualizza, Archivio) larghe 380–750 px invece di 1080–1390, quindi niente scorrimento a
+  1000 px. Preferenze in una finestra *Impostazioni* (Ctrl+,; `settingsdialog.cpp`, legata alle
+  azioni esistenti): tema, lingua, barra del titolo, riapertura, riconnessione, monitoraggio,
+  evidenziazione e regole, log, raggiungibilità, strumenti esterni, blocco automatico. Comandi
+  rari in menu (Gestisci, Disponi, Pannelli, Tema, Importa, Esporta, Backup). Tolti doppioni e
+  residui: Salva (l'archivio si salva da solo), Vai a… (campo "Cerca o connetti… Ctrl+K" nella
+  riga delle schede), Navigazione, i pannelli ripetuti, la scheda Aiuto (pulsante "?" con
+  Informazioni e l'elenco delle scorciatoie); Blocca e Sblocca sono un solo pulsante. Ribbon
+  richiudibile (Ctrl+F1 o doppio clic su una scheda): resta la sola riga delle schede, 33 px
+  con la barra integrata; un clic su una scheda ne apre i comandi sopra il contenuto, senza
+  ridimensionare i terminali. Tutti i comandi restano nella palette.
 - **Interfaccia:** ribbon a schede con gruppi compatti; vista a schede oltre a quella MDI;
   pannelli agganciabili con posizione/dimensione salvate e "Ripristina layout"; icona nella
   tray; tema Sistema/Chiaro/Scuro in stile Microsoft 365 (Fusion + QSS, cambio dal vivo); tema e

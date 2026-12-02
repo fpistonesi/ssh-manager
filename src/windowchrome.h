@@ -62,6 +62,10 @@ public:
     void setEnabled(bool enabled);
     bool isEnabled() const { return enabled_; }
 
+    // Widgets placed between the title and the caption buttons (search
+    // field, settings, help); taken out again by whoever puts them elsewhere.
+    void setTools(QWidget *tools);
+
     // Called from the window's nativeEvent().
     bool handleNativeEvent(void *message, qintptr *result);
 
@@ -85,6 +89,7 @@ private:
     QMainWindow *window_;
     QPointer<QTabWidget> row_;
     QWidget *controls_ = nullptr;
+    QPointer<QWidget> tools_;
     QWidget *icon_ = nullptr;
     QLabel *title_ = nullptr;
     CaptionButton *min_ = nullptr;

@@ -41,6 +41,11 @@
 #include <qtermwidget.h>
 
 #include "macwindowchrome.h"
+#include "settingsdialog.h"
+#include <QActionGroup>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QPushButton>
 #include <QDockWidget>
 #include <QMainWindow>
 #include <QTabBar>
@@ -83,6 +88,7 @@ private slots:
     void altGrCharacters();
     void macWindowChrome();
     void shellKeys();
+    void settingsDialog();
 
 private:
     SshPlan shellPlan(const QString &command) const;
@@ -1691,6 +1697,77 @@ void SessionTest::macWindowChrome()
     QTest::mousePress(bar, Qt::LeftButton, Qt::NoModifier, QPoint(bar->width() - 20, rowMiddle));
     QTest::mouseRelease(bar, Qt::LeftButton, Qt::NoModifier, QPoint(bar->width() - 20, rowMiddle));
     QCOMPARE(chrome->moveRequests(), 2);
+}
+
+// The settings window works through the main window's actions: check boxes
+// mirror checkable actions both ways, a choice triggers one action of an
+// exclusive group, a value list calls back, a button triggers its action.
+void SessionTest::settingsDialog()
+{
+    QWidget owner;
+    auto *toggle = new QAction(QStringLiteral("Automatic thing"), &owner);
+    toggle->setCheckable(true);
+    toggle->setToolTip(QStringLiteral("What the thing does"));
+    QSignalSpy toggled(toggle, &QAction::toggled);
+
+    auto *group = new QActionGroup(&owner);
+    QList<QAction *> themes;
+    for (const QString &name : {QStringLiteral("System"), QStringLiteral("Light"), QStringLiteral("Dark")}) {
+        auto *action = group->addAction(name);
+        action->setCheckable(true);
+        themes << action;
+    }
+    themes.at(0)->setChecked(true);
+    QSignalSpy darkTriggered(themes.at(2), &QAction::triggered);
+
+    auto *command = new QAction(QStringLiteral("Open rules…"), &owner);
+    QSignalSpy commandTriggered(command, &QAction::triggered);
+    QVariant applied;
+
+    using Item = SettingsDialog::Item;
+    SettingsDialog dialog({{QStringLiteral("General"),
+                            {{QStringLiteral("Group"),
+                              {Item::check(toggle), Item::choice(QStringLiteral("Theme"), themes),
+                               Item::valueList(QStringLiteral("Delay"),
+                                               {{1, QStringLiteral("One")}, {5, QStringLiteral("Five")}}, 5,
+                                               [&applied](const QVariant &value) { applied = value; }),
+                               Item::button(command)}}}}},
+                          &owner);
+
+    auto *check = dialog.findChild<QCheckBox *>();
+    QVERIFY(check);
+    QCOMPARE(check->text(), QStringLiteral("Automatic thing"));
+    QVERIFY(!check->isChecked());
+    // The action's tooltip is written under the box.
+    bool described = false;
+    for (QLabel *label : dialog.findChildren<QLabel *>())
+        described |= label->text() == QStringLiteral("What the thing does");
+    QVERIFY(described);
+
+    check->setChecked(true);
+    QVERIFY(toggle->isChecked());
+    QCOMPARE(toggled.count(), 1);
+    toggle->setChecked(false); // from elsewhere (ribbon, palette)
+    QVERIFY(!check->isChecked());
+
+    const QList<QComboBox *> combos = dialog.findChildren<QComboBox *>();
+    QCOMPARE(combos.size(), 2);
+    QComboBox *theme = combos.at(0)->count() == 3 ? combos.at(0) : combos.at(1);
+    QComboBox *delay = theme == combos.at(0) ? combos.at(1) : combos.at(0);
+    QCOMPARE(theme->currentText(), QStringLiteral("System"));
+    QCOMPARE(delay->currentText(), QStringLiteral("Five"));
+    emit theme->activated(2);
+    QCOMPARE(darkTriggered.count(), 1);
+    QVERIFY(themes.at(2)->isChecked());
+    emit delay->activated(0);
+    QCOMPARE(applied.toInt(), 1);
+
+    auto *button = dialog.findChild<QPushButton *>();
+    QVERIFY(button);
+    QCOMPARE(button->text(), QStringLiteral("Open rules…"));
+    QVERIFY(!button->autoDefault());
+    button->click();
+    QCOMPARE(commandTriggered.count(), 1);
 }
 
 // The keys the terminal keeps for the shell; the palette shows the other

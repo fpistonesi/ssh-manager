@@ -5029,6 +5029,171 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <source>Le schede della ribbon stanno nella barra del titolo, accanto ai pulsanti di macOS, e ne trascinano la finestra</source>
             <translation>The ribbon tabs sit in the title bar, next to the macOS buttons, and drag the window</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Impostazioni…</source>
+            <translation>Settings…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Impostazioni</source>
+            <translation>Settings</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Preferenze: tema, lingua, riconnessione, monitoraggio, evidenziazione, log, blocco automatico (Ctrl+,)</source>
+            <translation>Preferences: theme, language, reconnection, monitoring, highlighting, logs, auto-lock (Ctrl+,)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Scorciatoie da tastiera…</source>
+            <translation>Keyboard shortcuts…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Comprimi la ribbon</source>
+            <translation>Collapse the ribbon</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Espandi la ribbon</source>
+            <translation>Expand the ribbon</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Lascia solo la riga delle schede; un clic su una scheda ne mostra i comandi (Ctrl+F1, o doppio clic su una scheda)</source>
+            <translation>Keeps only the row of tabs; a click on a tab shows its commands (Ctrl+F1, or double-click a tab)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Gestisci</source>
+            <translation>Manage</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Cartelle, modifica, duplicazione, preferiti e chiavi SSH della connessione selezionata</source>
+            <translation>Folders, editing, duplication, favourites and SSH keys of the selected connection</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Disponi</source>
+            <translation>Arrange</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Disposizione delle finestre delle sessioni</source>
+            <translation>Layout of the session windows</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Mostra o nascondi i pannelli</source>
+            <translation>Show or hide the panels</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Connessioni da un archivio esportato, da ~/.ssh/config o da PuTTY</source>
+            <translation>Connections from an exported archive, from ~/.ssh/config or from PuTTY</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Connessioni in un archivio cifrato o in blocchi per ~/.ssh/config</source>
+            <translation>Connections to an encrypted archive or to blocks for ~/.ssh/config</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Backup</source>
+            <translation>Backup</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Copia dell'archivio cifrato, backup automatici e ripristino</source>
+            <translation>Copy of the encrypted vault, automatic backups and restore</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Finestra</source>
+            <translation>Window</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Preferenze</source>
+            <translation>Preferences</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Cerca o connetti…</source>
+            <translation>Search or connect…</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Generale</source>
+            <translation>General</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>La lingua cambia al prossimo avvio.</source>
+            <translation>The language changes at the next start.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Avvio</source>
+            <translation>Startup</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Cartella dei log, registrazione di tutte le sessioni o per tag, conservazione.</source>
+            <translation>Log folder, logging of every session or by tag, retention.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Albero</source>
+            <translation>Tree</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Programmi da avviare su una connessione dal menu del tasto destro (ping, tracert, ftp…).</source>
+            <translation>Programs to start on a connection from the right-click menu (ping, tracert, ftp…).</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Blocco</source>
+            <translation>Lock</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Dopo questo tempo senza usare l'app l'archivio si blocca e le sessioni si chiudono.</source>
+            <translation>After this time without using the app the vault locks and the sessions close.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Scorciatoie da tastiera</source>
+            <translation>Keyboard shortcuts</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Copia (nel terminale)</source>
+            <translation>Copy (in the terminal)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Incolla (nel terminale)</source>
+            <translation>Paste (in the terminal)</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Cerca nel terminale</source>
+            <translation>Search in the terminal</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Scorciatoia</source>
+            <translation>Shortcut</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Nel terminale Ctrl più una lettera va alla shell (Ctrl+W cancella una parola, Ctrl+L pulisce lo schermo), tranne Ctrl+K: per i comandi dell'app ci sono le varianti con Ctrl+Shift.</source>
+            <translation>In the terminal Ctrl plus a letter goes to the shell (Ctrl+W deletes a word, Ctrl+L clears the screen), except Ctrl+K: the app's commands have Ctrl+Shift variants.</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -6669,6 +6834,14 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <location filename="../src/windowchrome.cpp" line="0" />
             <source>Chiudi</source>
             <translation>Close</translation>
+        </message>
+    </context>
+    <context>
+        <name>SettingsDialog</name>
+        <message>
+            <location filename="../src/settingsdialog.cpp" line="0" />
+            <source>Impostazioni</source>
+            <translation>Settings</translation>
         </message>
     </context>
 </TS>

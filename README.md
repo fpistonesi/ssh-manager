@@ -76,6 +76,13 @@ the server monitoring bar. Every screenshot shows the real app against a test se
   </tr>
 </table>
 
+### Settings
+
+<p align="center">
+  <img src="docs/images/settings-dark.png" alt="Settings window: reconnection, monitoring bar, keyword highlighting and logging" width="60%">
+</p>
+<p align="center"><sub>Preferences live in one window (<code>Ctrl+,</code>), out of the ribbon; every option explains what it does.</sub></p>
+
 ## Download
 
 | Platform | Package |
@@ -122,10 +129,11 @@ OpenSSH client that ships with Windows (*Settings › Optional features › Open
   such as VcXsrv on Windows), keepalive, and extra `-o` options. Options that run local
   programs or load libraries (`ProxyCommand`, `LocalCommand`, `PKCS11Provider`, …) are
   refused, also when they come from an imported archive.
-- Command palette (`Ctrl+K`) with fuzzy search over connections, every command of the
-  ribbon (theme, language, panels, auto-lock and tree sorting included, with their on/off
-  state; commands that cannot run now are listed greyed with the reason), snippets, local
-  shells and recent hosts. Typing `user@host:port` opens a throwaway session.
+- Command palette (`Ctrl+K`, or the *Search or connect* field on the tab row) with fuzzy
+  search over connections, every command of the app (theme, language, panels and tree sorting
+  included, with their on/off state; commands that cannot run now are listed greyed with the
+  reason), snippets, local shells and recent hosts. Typing `user@host:port` opens a throwaway
+  session.
 - Selective export and import of encrypted archives, to share a few hosts with a colleague.
   Credentials are optional, and you choose how to handle duplicates.
 - OpenSSH interoperability:
@@ -144,10 +152,11 @@ OpenSSH client that ships with Windows (*Settings › Optional features › Open
 - Local terminal with a choice of shell: Command Prompt, Windows PowerShell, PowerShell 7, each
   WSL distribution and Git Bash on Windows; the shells of `/etc/shells` on Linux.
 - Session end bar showing the reason, exit code and duration, with one-click **Reconnect**.
-- Keyword highlighting (*Sessions › Highlighting*, on by default): errors in red, warnings in
-  amber, success messages in green, with editable regular-expression rules; only the drawing
-  changes, so copy, search and logs keep the plain text (needs qtermwidget patch 0005).
-- Optional monitoring bar under each SSH session (*Sessions › Terminal*, off by default): the
+- Keyword highlighting (*Sessions › Terminal › Highlight*, on by default): errors in red,
+  warnings in amber, success messages in green, with regular-expression rules editable in
+  *Settings*; only the drawing changes, so copy, search and logs keep the plain text (needs
+  qtermwidget patch 0005).
+- Optional monitoring bar under each SSH session (*Settings › Sessions*, off by default): the
   server's CPU, load, memory, root disk, network and logged-in users every 5 seconds, from a
   second ssh connection per session (the server's logs show it as one more login). It never
   asks anything: no host key questions, no retries after a refused login, not used when the
@@ -166,7 +175,12 @@ OpenSSH client that ships with Windows (*Settings › Optional features › Open
   tag, for every session, or started by hand), optional deletion after a number of days, and
   "Save output" for the scrollback.
 - Light, dark and system themes, switched live.
-- Title bar integrated into the ribbon (*View › Appearance*, on by default):
+- A compact ribbon with four tabs (Connections, Sessions, View, Vault): rarely used choices
+  sit in menus (*Manage*, *Arrange*, *Panels*, *Import*, *Export*, *Backup*), preferences in a
+  *Settings* window (`Ctrl+,`), help and the shortcut list behind the **?** of the tab row.
+  The ribbon can be collapsed to its tab row (`Ctrl+F1` or a double click on a tab); a click
+  on a tab then shows its commands over the content.
+- Title bar integrated into the ribbon (*Settings › General*, on by default):
   - on Windows the tab row drags the window and holds the minimize, maximize and close buttons,
     while borders, shadow, Snap, Snap Layouts and the system menu stay native;
   - on macOS (Qt 6.9+, untested) the tabs sit in the title bar next to the traffic lights.
@@ -403,7 +417,7 @@ Known limitations:
   content under a transparent title bar, leaves 76 points for the traffic lights, moves the
   window from the empty parts of the tab row and zooms on double click (the system's "minimize
   on double click" preference is not followed). If it looks wrong, switch it off in
-  *View › Appearance*.
+  *Settings › General*.
 
 Reports and patches are welcome.
 
@@ -412,7 +426,7 @@ Reports and patches are welcome.
 1. On first launch, create the master password. It cannot be recovered: without it the vault
    cannot be decrypted.
 2. Create a folder (*New folder*), then a connection (`Ctrl+Shift+N`). Alternatively, import
-   your existing hosts from *Vault › OpenSSH › Import from ~/.ssh/config* or from PuTTY.
+   your existing hosts from *Vault › Import* (`~/.ssh/config`, PuTTY or an exported archive).
 3. Double-click a connection (or press `Ctrl+Enter`) to open a session.
 4. Press `Ctrl+K` at any time to search connections and actions, or to type `user@host:port`.
 
@@ -431,6 +445,8 @@ Reports and patches are welcome.
 | `Ctrl+Shift+D` | Detach / reattach the session |
 | `Alt+Shift+Right` / `Alt+Shift+Down` | Split side by side / below |
 | `F11` | Full screen |
+| `Ctrl+,` | Settings |
+| `Ctrl+F1` | Collapse / expand the ribbon |
 | `Ctrl+Shift+L` (`Ctrl+L` outside the terminal) | Lock the vault |
 | `Ctrl+Shift+Q` (`Ctrl+Q` outside the terminal) | Quit |
 | `Ctrl+Shift+C` / `Ctrl+Shift+V` / `Ctrl+Shift+F` | Copy / paste / search in the terminal |
@@ -441,7 +457,8 @@ clears the screen, `Ctrl+S`/`Ctrl+Q` are flow control); only `Ctrl+K` stays the 
 `Ctrl+Shift` variants above work everywhere, also in detached windows.
 
 The interface language follows the system: Italian on Italian systems, English elsewhere. You
-can change it from *View › Appearance › Language*.
+can change it from *Settings › General › Language*. The complete list of shortcuts is under
+**?** › *Keyboard shortcuts* on the tab row.
 
 ## Where data is stored
 

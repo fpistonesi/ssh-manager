@@ -234,6 +234,17 @@ void WindowChrome::setEnabled(bool enabled)
     applyFrame();
 }
 
+void WindowChrome::setTools(QWidget *tools)
+{
+    tools_ = tools;
+    if (!tools)
+        return;
+    // After the title, before the caption buttons.
+    static_cast<QHBoxLayout *>(controls_->layout())->insertWidget(1, tools);
+    tools->show();
+    updateTitle();
+}
+
 void WindowChrome::applyFrame()
 {
     // Only once the native window exists; the first show does it otherwise.
@@ -251,7 +262,18 @@ void WindowChrome::updateTitle()
     if (!title_)
         return;
     const QString text = window_->windowTitle();
-    title_->setText(title_->fontMetrics().elidedText(text, Qt::ElideMiddle, 420));
+    // What is left of the row once icon, tabs, tools and buttons have their
+    // room: the title gets it (up to 420 px), or is hidden on narrow windows.
+    int room = 420;
+    if (row_) {
+        room = window_->width() - icon_->width() - row_->tabBar()->sizeHint().width()
+               - 3 * min_->sizeHint().width() - 40;
+        if (tools_ && tools_->parentWidget() == controls_)
+            room -= tools_->sizeHint().width();
+        room = qMin(room, 420);
+    }
+    title_->setVisible(enabled_ && room >= 80);
+    title_->setText(title_->fontMetrics().elidedText(text, Qt::ElideMiddle, qMax(room, 0)));
     title_->setToolTip(text);
     const QIcon icon = window_->windowIcon();
     static_cast<QLabel *>(icon_)->setPixmap(icon.isNull() ? QPixmap() : icon.pixmap(QSize(16, 16), window_->devicePixelRatioF()));
@@ -416,6 +438,7 @@ bool WindowChrome::eventFilter(QObject *watched, QEvent *event)
             break;
         case QEvent::WindowTitleChange:
         case QEvent::WindowIconChange:
+        case QEvent::Resize:
             updateTitle();
             break;
         case QEvent::WindowStateChange:

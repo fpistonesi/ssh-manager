@@ -93,6 +93,8 @@ add_executable(sshmanager
   src/credaudit.h
   src/titlerow.cpp
   src/titlerow.h
+  src/settingsdialog.cpp
+  src/settingsdialog.h
   src/apptheme.cpp
   src/apptheme.h
 )
@@ -226,6 +228,7 @@ if(SSHMANAGER_BUILD_TESTS)
     src/highlight.cpp
     src/credaudit.cpp
     src/titlerow.cpp
+    src/settingsdialog.cpp
     src/macwindowchrome.cpp
     src/macwindowchrome.h
     src/sessionend.cpp
