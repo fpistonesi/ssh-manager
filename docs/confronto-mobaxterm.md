@@ -151,8 +151,9 @@ che, all'avvio della shell, installa un hook di prompt che emette OSC 7 (bash
 
 *Realizzazione:* qtermwidget interpretava già OSC 7, ma per un host remoto riportava la
 cartella locale; la patch 0004 si è ridotta a `reportedWorkingUrl()`, che dà l'URL ricevuto.
-L'hook è solo per bash (`PROMPT_COMMAND` esportato prima della shell di login); zsh resta
-seguito solo se emette OSC 7 da sé.
+L'hook vale per bash (`--rcfile` temporaneo) e zsh (`ZDOTDIR` temporaneo, `precmd`), installato
+dopo i file di avvio dell'utente così che un `.bashrc` che riassegna `PROMPT_COMMAND` non lo
+annulli; le altre shell sono seguite solo se emettono OSC 7 da sé.
 
 ### 8. Registrazione delle sessioni — priorità alzata ad alta, sforzo M
 

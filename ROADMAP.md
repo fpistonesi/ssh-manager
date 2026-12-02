@@ -241,13 +241,17 @@ riportava la cartella locale; la patch 0004 (`reportedWorkingUrl()`, rilevata da
 altre) dà l'URL ricevuto. Opzione per connessione "Il pannello File segue la cartella del
 terminale" (scheda Terminale, gruppo Comando all'avvio): il comando remoto esporta un
 `PROMPT_COMMAND` che emette OSC 7 (con `%`, `#` e `?` codificati) e poi apre la shell di login,
-quindi nulla viene digitato a vista; vale per bash, anche le shell che emettono OSC 7 da sé sono
-seguite. Pulsante "Segui" nel pannello (attivo per default): il lato remoto va nella cartella
+quindi nulla viene digitato a vista. Per bash e zsh l'hook è installato dopo i file di avvio
+dell'utente (bash con un `--rcfile` temporaneo che carica gli stessi file di una shell di login,
+zsh con uno `ZDOTDIR` temporaneo e un hook `precmd`; entrambi si cancellano all'avvio), così un
+`.bashrc` che riassegna `PROMPT_COMMAND` non lo perde; le altre shell hanno solo il
+`PROMPT_COMMAND` esportato, e anche le shell che emettono OSC 7 da sé sono seguite. Pulsante "Segui" nel pannello (attivo per default): il lato remoto va nella cartella
 della shell, anche all'apertura del pannello e passando da una finestra all'altra della stessa
 connessione; le cartelle che SFTP non riesce a leggere compaiono solo nella riga di stato. Il primo
 host che comunica la cartella è quello della sessione: un ssh annidato verso un altro host non
 sposta il pannello. Dentro tmux (3.3 o successivo) l'hook passa dal passthrough di tmux e lo
-attiva solo per il proprio riquadro; `set-environment` lo porta anche alle finestre aperte dopo.
+attiva solo per il proprio riquadro; l'opzione di sessione `default-command` fa partire anche le
+finestre aperte dopo dallo stesso script.
 Se la sessione in primo piano non comunica la cartella ed è stata aperta senza l'opzione, il
 pannello spiega cosa fare. Prova in `test_session` contro un container con bash: cartella con
 spazio, `#` e `?`, cartella non leggibile senza finestre di errore, "Segui" spento, tmux con

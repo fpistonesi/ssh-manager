@@ -57,7 +57,8 @@ QString baseName(const QString &connectionName);
 // (running `startup` first, if any, then a login shell); without tmux on the
 // server, a notice and a plain login shell. Run through "sh -c", so the login
 // shell's syntax does not matter. `followDirectory`: the shells report their
-// folder (osc7::promptCommand), through tmux's passthrough.
+// folder (osc7::promptCommand), through tmux's passthrough; windows opened
+// later start through osc7::remoteCommand (session option default-command).
 QString remoteCommand(const QString &session, const QString &startup,
                       bool followDirectory = false);
 
@@ -75,6 +76,9 @@ namespace osc7 {
 QString promptCommand();
 
 // sh script that exports it, runs `startup` (if any) and then the login shell.
+// bash and zsh get the report from a temporary rc file / ZDOTDIR read after
+// the user's startup files, so a .bashrc that assigns PROMPT_COMMAND does not
+// drop it; other shells only have the exported PROMPT_COMMAND.
 QString shellScript(const QString &startup);
 
 // shellScript() through "sh -c", so the login shell's syntax does not matter.

@@ -819,8 +819,13 @@ void CoreTest::followDirectory()
     plan = buildSshPlan(connection, {}, runtime.path());
     const QString inTmux = tmux::remoteCommand(QStringLiteral("sshm-f"), QString(), true);
     QCOMPARE(plan.args.last(), inTmux);
-    QVERIFY2(inTmux.contains(QStringLiteral("set-environment PROMPT_COMMAND")), qPrintable(inTmux));
-    QCOMPARE(inTmux.count(QStringLiteral("export PROMPT_COMMAND")), 2); // with and without tmux
+    QVERIFY2(inTmux.contains(QStringLiteral("set-option default-command")), qPrintable(inTmux));
+    // First window, later windows, and without tmux.
+    QCOMPARE(inTmux.count(QStringLiteral("export PROMPT_COMMAND")), 3);
+    // bash and zsh report from after the user's startup files.
+    QVERIFY(command.contains(QStringLiteral("--rcfile")));
+    QVERIFY(command.contains(QStringLiteral("ZDOTDIR")));
+    QVERIFY(command.contains(QStringLiteral("precmd_functions")));
     QVERIFY(!tmux::remoteCommand(QStringLiteral("sshm-f"), QString()).contains(QStringLiteral("PROMPT_COMMAND")));
     for (const QString &file : plan.temporaryFiles)
         QFile::remove(file);

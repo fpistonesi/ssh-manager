@@ -802,10 +802,12 @@ QString remoteCommand(const QString &session, const QString &startup, bool follo
     // Only when the session is created: tmux ignores the command on attach.
     if (!first.isEmpty())
         script += QLatin1Char(' ') + quote(first);
-    // Windows opened later inside tmux report their folder too.
+    // Windows opened later inside tmux report their folder too: they start
+    // through the same script (an exported PROMPT_COMMAND alone would be
+    // dropped by a .bashrc that assigns it).
     if (followDirectory) {
-        script += QStringLiteral(" \\; set-environment PROMPT_COMMAND ")
-                  + quote(osc7::promptCommand());
+        script += QStringLiteral(" \\; set-option default-command ")
+                  + quote(osc7::remoteCommand(QString()));
     }
     script += QStringLiteral("; else printf '%s\\n' ") + quote(notice) + QStringLiteral("; ");
     if (followDirectory)
@@ -838,12 +840,81 @@ QString promptCommand()
         R"(else printf '\033]7;file://%s%s\007' "${HOSTNAME:-}" "$__sshm_p"; fi)");
 }
 
+namespace {
+
+// rc file of an interactive bash started with --rcfile: the startup files of
+// a login shell, then the folder report on top of whatever PROMPT_COMMAND
+// they left (a .bashrc that assigns it would otherwise drop the report).
+// The exported PROMPT_COMMAND (ours) is kept for nested shells.
+QString bashRcFile()
+{
+    return QStringLiteral(
+        "command rm -f -- \"$__SSHM_RC\"; unset __SSHM_RC\n"
+        "__sshm_pc=$PROMPT_COMMAND\n"
+        "[ -r /etc/profile ] && . /etc/profile\n"
+        "if [ -r ~/.bash_profile ]; then . ~/.bash_profile\n"
+        "elif [ -r ~/.bash_login ]; then . ~/.bash_login\n"
+        "elif [ -r ~/.profile ]; then . ~/.profile; fi\n"
+        "case \";$PROMPT_COMMAND;\" in *\"$__sshm_pc\"*) ;;\n"
+        "*) PROMPT_COMMAND=\"$__sshm_pc${PROMPT_COMMAND:+; $PROMPT_COMMAND}\"; export -n PROMPT_COMMAND ;; esac\n"
+        "unset __sshm_pc\n"
+        // Not a login shell for bash: keep "logout" working.
+        "logout() { builtin exit \"$@\"; }\n");
+}
+
+// zsh: a temporary ZDOTDIR whose files source the user's ones (from the
+// user's ZDOTDIR, which .zshenv may change), then add the report as a precmd
+// hook and give ZDOTDIR back; .zlogin and later are read from the user's.
+QString zshFile(const QString &name)
+{
+    QString file = QStringLiteral(
+                       "__sshm_d=$ZDOTDIR; ZDOTDIR=$__sshm_u\n"
+                       "[[ -r \"$ZDOTDIR/%1\" ]] && builtin source \"$ZDOTDIR/%1\"\n"
+                       "__sshm_u=$ZDOTDIR\n")
+                       .arg(name);
+    if (name == QLatin1String(".zshenv"))
+        file.prepend(QStringLiteral("__sshm_u=${__SSHM_ZDOTDIR:-$HOME}\n"));
+    if (name != QLatin1String(".zshrc"))
+        return file + QStringLiteral("ZDOTDIR=$__sshm_d\n");
+    return file
+           + QStringLiteral(
+               "if [[ -z $__SSHM_ZDOTDIR && $ZDOTDIR == $HOME ]]; then unset ZDOTDIR; fi\n"
+               "command rm -rf -- \"$__sshm_d\"; unset __sshm_d __sshm_u __SSHM_ZDOTDIR\n"
+               "__sshm_osc7() {\n"
+               "  local p=${PWD//\\%/%25}; p=${p//\\#/%23}; p=${p//\\?/%3F}\n"
+               "  if [[ -n $TMUX ]]; then\n"
+               "    [[ -n $__sshm_t ]] || { tmux set-option -p allow-passthrough on >/dev/null 2>&1; __sshm_t=1; }\n"
+               "    printf '\\033Ptmux;\\033\\033]7;file://%s%s\\007\\033\\\\' \"$HOST\" \"$p\"\n"
+               "  else printf '\\033]7;file://%s%s\\007' \"$HOST\" \"$p\"; fi\n"
+               "}\n"
+               "precmd_functions+=(__sshm_osc7)\n");
+}
+
+} // namespace
+
 QString shellScript(const QString &startup)
 {
     QString script = QStringLiteral("PROMPT_COMMAND=") + tmux::quote(promptCommand())
                      + QStringLiteral("; export PROMPT_COMMAND; ");
     if (!startup.isEmpty())
         script += startup + QStringLiteral("; ");
+    // bash and zsh: report from after the user's startup files. Anything
+    // else (or no mktemp): the login shell with the exported PROMPT_COMMAND.
+    const QString temp = QStringLiteral("\"${TMPDIR:-/tmp}/sshm.XXXXXXXX\"");
+    script += QStringLiteral("__sshm_s=${SHELL:-/bin/sh}; case ${__sshm_s##*/} in "
+                             "bash) if __SSHM_RC=$(mktemp ")
+              + temp + QStringLiteral(" 2>/dev/null) && printf '%s' ") + tmux::quote(bashRcFile())
+              + QStringLiteral(" >\"$__SSHM_RC\"; then export __SSHM_RC; "
+                               "exec \"$__sshm_s\" --rcfile \"$__SSHM_RC\" -i; fi;; "
+                               "zsh) if __sshm_d=$(mktemp -d ")
+              + temp + QStringLiteral(" 2>/dev/null)");
+    for (const QString &name : {QStringLiteral(".zshenv"), QStringLiteral(".zprofile"),
+                                QStringLiteral(".zshrc")}) {
+        script += QStringLiteral(" && printf '%s' ") + tmux::quote(zshFile(name))
+                  + QStringLiteral(" >\"$__sshm_d/") + name + QLatin1Char('"');
+    }
+    script += QStringLiteral("; then __SSHM_ZDOTDIR=${ZDOTDIR-}; export __SSHM_ZDOTDIR; "
+                             "ZDOTDIR=$__sshm_d; export ZDOTDIR; exec \"$__sshm_s\" -l; fi;; esac; ");
     return script + QStringLiteral("exec \"${SHELL:-/bin/sh}\" -l");
 }
 
