@@ -78,6 +78,7 @@ private slots:
     void reconnectCountdown();
     void networkDropAgainstServer();
     void windowChrome();
+    void altGrCharacters();
 
 private:
     SshPlan shellPlan(const QString &command) const;
@@ -1523,6 +1524,94 @@ void SessionTest::windowChrome()
     QCOMPARE(f.client.top, f.window.top);
     QVERIFY(chrome->controls()->isVisible());
     QVERIFY(qtAgrees(f));
+#endif
+}
+
+// Characters typed with AltGr (Italian keyboard: AltGr+à '#', AltGr+ò '@',
+// AltGr+è/+ '[' ']', with Shift '{' '}', AltGr+E '€'). The application
+// starts Qt with "-platform windows:altgr" (main.cpp), so AltGr arrives as
+// GroupSwitchModifier: the terminal must pass the characters unchanged.
+// Without the option Qt reports Ctrl+Alt, which the terminal turns into Esc
+// and control codes: checked here too, as the reason for the option.
+void SessionTest::altGrCharacters()
+{
+#ifndef _WIN32
+    QSKIP("Windows only");
+#else
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Connection connection;
+    connection.id = QStringLiteral("altgr");
+    connection.name = QStringLiteral("altgr");
+    connection.local = true;
+    SshPlan plan;
+    plan.valid = true;
+    plan.program = qEnvironmentVariable("COMSPEC", QStringLiteral("cmd.exe"));
+    plan.args = {QStringLiteral("/k"), QStringLiteral("echo ready")};
+    SessionView view(connection, plan);
+    view.resize(800, 300);
+    view.show();
+    view.start();
+    QWidget *display = view.terminal()->focusProxy();
+    QVERIFY(display);
+    const QString screen = dir.filePath(QStringLiteral("screen.txt"));
+    const auto output = [&] {
+        QString ignored;
+        view.saveOutput(screen, &ignored);
+        return readAll(screen);
+    };
+    QVERIFY(waitFor([&] { return output().contains(QStringLiteral("ready")); }, 10000));
+
+    const auto type = [&](const QString &text, Qt::KeyboardModifiers modifiers, int key = 0) {
+        QKeyEvent press(QEvent::KeyPress, key ? key : text.at(0).unicode(), modifiers, text);
+        QCoreApplication::sendEvent(display, &press);
+        QKeyEvent release(QEvent::KeyRelease, key ? key : text.at(0).unicode(), modifiers, text);
+        QCoreApplication::sendEvent(display, &release);
+    };
+    const auto typePlain = [&](const QString &text) {
+        for (const QChar c : text)
+            type(QString(c), Qt::NoModifier);
+    };
+
+    typePlain(QStringLiteral("echo MARK"));
+    const Qt::KeyboardModifiers altGr = Qt::GroupSwitchModifier;
+    type(QStringLiteral("#"), altGr);
+    type(QStringLiteral("@"), altGr);
+    type(QStringLiteral("["), altGr);
+    type(QStringLiteral("]"), altGr);
+    type(QStringLiteral("{"), altGr | Qt::ShiftModifier);
+    type(QStringLiteral("}"), altGr | Qt::ShiftModifier);
+    type(QStringLiteral("€"), altGr, Qt::Key_E);
+    typePlain(QStringLiteral("END"));
+    type(QStringLiteral("\r"), Qt::NoModifier, Qt::Key_Return);
+    const QString expected = QStringLiteral("MARK#@[]{}€END");
+    QVERIFY2(waitFor([&] { return output().count(expected) >= 2; }, 5000), // command line + echo
+             qPrintable(output().right(300)));
+
+    // The bytes themselves, from a terminal without a process: AltGr gives
+    // the character; Ctrl+Alt (what Qt reports without the option) gives
+    // Esc + character, which ssh passes on and bash reads as Meta-# (comment
+    // out the line and run it). cmd hides this: ConPTY turns Esc+# back into
+    // Alt+#, and cmd types '#'.
+    QTermWidget bare(0);
+    bare.resize(400, 200);
+    QByteArray sent;
+    connect(&bare, &QTermWidget::sendData, &bare,
+            [&sent](const char *data, int size) { sent.append(data, size); });
+    bare.startTerminalTeletype();
+    bare.show();
+    QWidget *bareDisplay = bare.focusProxy();
+    QVERIFY(bareDisplay);
+    const auto bytesFor = [&](const QString &text, Qt::KeyboardModifiers modifiers) {
+        sent.clear();
+        QKeyEvent press(QEvent::KeyPress, text.at(0).unicode(), modifiers, text);
+        QCoreApplication::sendEvent(bareDisplay, &press);
+        return sent;
+    };
+    QCOMPARE(bytesFor(QStringLiteral("#"), Qt::GroupSwitchModifier), QByteArray("#"));
+    QCOMPARE(bytesFor(QStringLiteral("@"), Qt::GroupSwitchModifier), QByteArray("@"));
+    QCOMPARE(bytesFor(QStringLiteral("#"), Qt::ControlModifier | Qt::AltModifier), QByteArray("\033#"));
+    QVERIFY(bytesFor(QStringLiteral("@"), Qt::ControlModifier | Qt::AltModifier) != QByteArray("@"));
 #endif
 }
 
