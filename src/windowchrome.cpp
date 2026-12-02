@@ -30,6 +30,30 @@ int frameThickness(HWND hwnd)
            + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
 }
 
+// The system menu (Restore, Move, Size, Minimize, Maximize, Close) at a
+// screen position. DefWindowProc would show it from WM_CONTEXTMENU, but Qt
+// takes that message for its own context menu events.
+void showSystemMenu(HWND hwnd, int x, int y)
+{
+    HMENU menu = GetSystemMenu(hwnd, FALSE);
+    if (!menu)
+        return;
+    const bool maximized = IsZoomed(hwnd);
+    const auto enable = [menu](UINT command, bool on) {
+        EnableMenuItem(menu, command, MF_BYCOMMAND | (on ? MF_ENABLED : MF_GRAYED));
+    };
+    enable(SC_RESTORE, maximized);
+    enable(SC_MOVE, !maximized);
+    enable(SC_SIZE, !maximized);
+    enable(SC_MINIMIZE, true);
+    enable(SC_MAXIMIZE, !maximized);
+    enable(SC_CLOSE, true);
+    SetMenuDefaultItem(menu, SC_CLOSE, FALSE);
+    const UINT align = GetSystemMetrics(SM_MENUDROPALIGNMENT) ? TPM_RIGHTALIGN : TPM_LEFTALIGN;
+    const BOOL command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | align, x, y, 0, hwnd, nullptr);    if (command)
+        PostMessageW(hwnd, WM_SYSCOMMAND, WPARAM(command), 0);
+}
+
 bool isInteractive(QWidget *widget)
 {
     return qobject_cast<QAbstractButton *>(widget) || qobject_cast<QLineEdit *>(widget)
@@ -394,6 +418,13 @@ bool WindowChrome::handleNativeEvent(void *message, qintptr *result)
         }
         maxPressed_ = false;
         max_->setNativePressed(false);
+        return false;
+    case WM_NCRBUTTONUP:
+        if (msg->wParam == HTCAPTION) {
+            showSystemMenu(msg->hwnd, GET_X_LPARAM(msg->lParam), GET_Y_LPARAM(msg->lParam));
+            *result = 0;
+            return true;
+        }
         return false;
     default:
         return false;

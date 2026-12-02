@@ -1441,6 +1441,27 @@ void SessionTest::windowChrome()
     QCOMPARE(hitScreen(f.window.left + border / 2, (f.window.top + f.window.bottom) / 2), LRESULT(HTLEFT));
     QCOMPARE(hitScreen((f.window.left + f.window.right) / 2, f.window.bottom - border / 2), LRESULT(HTBOTTOM));
 
+    // Right click on the caption: the system menu (Qt keeps WM_CONTEXTMENU,
+    // so WindowChrome opens it itself). The menu's own loop runs Qt timers.
+    // Windows shows menus only for the foreground window: a test started in
+    // the background may not get it.
+    window.activateWindow();
+    if (!QTest::qWaitForWindowActive(&window, 2000) || GetForegroundWindow() != hwnd) {
+        qInfo("window not in the foreground: system menu not checked");
+    } else {
+        POINT p{LONG(qRound(emptyRow.x() * dpr)), LONG(qRound(emptyRow.y() * dpr))};
+        ClientToScreen(hwnd, &p);
+        bool menuShown = false;
+        QTimer::singleShot(400, [&] {
+            const HWND menu = FindWindowW(L"#32768", nullptr);
+            menuShown = menu && IsWindowVisible(menu);
+            EndMenu();
+        });
+        SendMessageW(hwnd, WM_NCRBUTTONUP, HTCAPTION, MAKELPARAM(LOWORD(p.x), LOWORD(p.y)));
+        QVERIFY2(menuShown, "no system menu on right click");
+        QTest::qWait(200);
+    }
+
     // A click on the maximize button arrives as non-client messages.
     POINT maxPoint{LONG(qRound(centerOf(chrome->maximizeButton()).x() * dpr)),
                    LONG(qRound(centerOf(chrome->maximizeButton()).y() * dpr))};
