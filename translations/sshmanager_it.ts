@@ -3245,8 +3245,8 @@ Le sessioni già aperte resteranno attive. Continuare?</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="2231" />
-            <source>&lt;h3&gt;SSH Manager&lt;/h3&gt;&lt;p&gt;Gestore di sessioni SSH con finestre MDI, costruito con Qt %1 e QTermWidget.&lt;/p&gt;&lt;p&gt;Connessioni e chiavi private sono raccolte in un database cifrato:&lt;br&gt;&lt;code&gt;%2&lt;/code&gt;&lt;br&gt;protetto da master password (AES-256-GCM, chiave PBKDF2). Il blocco automatico è impostabile dal menu Sicurezza.&lt;/p&gt;&lt;p&gt;Le sessioni usano il client OpenSSH di sistema: chiavi, agent e configurazione standard funzionano come da terminale.&lt;/p&gt;</source>
-            <translation>&lt;h3&gt;SSH Manager&lt;/h3&gt;&lt;p&gt;Gestore di sessioni SSH con finestre MDI, costruito con Qt %1 e QTermWidget.&lt;/p&gt;&lt;p&gt;Connessioni e chiavi private sono raccolte in un database cifrato:&lt;br&gt;&lt;code&gt;%2&lt;/code&gt;&lt;br&gt;protetto da master password (AES-256-GCM, chiave PBKDF2). Il blocco automatico è impostabile dal menu Sicurezza.&lt;/p&gt;&lt;p&gt;Le sessioni usano il client OpenSSH di sistema: chiavi, agent e configurazione standard funzionano come da terminale.&lt;/p&gt;</translation>
+            <source>&lt;h3&gt;SSH Manager %1&lt;/h3&gt;&lt;p&gt;Gestore di sessioni SSH costruito con Qt %2 e QTermWidget. Le sessioni usano il client OpenSSH di sistema: chiavi, agent e configurazione funzionano come da terminale.&lt;/p&gt;&lt;p&gt;Connessioni, password e chiavi stanno in un archivio cifrato (AES-256-GCM, chiave PBKDF2) protetto dalla master password:&lt;br&gt;&lt;code&gt;%3&lt;/code&gt;&lt;/p&gt;&lt;p&gt;&lt;b&gt;Licenza:&lt;/b&gt; software libero, distribuito con la &lt;a href=&quot;https://www.gnu.org/licenses/gpl-3.0.html&quot;&gt;GNU General Public License versione 3&lt;/a&gt;. Puoi usarlo, studiarlo, modificarlo e ridistribuirlo alle stesse condizioni; è fornito senza alcuna garanzia.&lt;/p&gt;&lt;p&gt;Componenti di terze parti: Qt (LGPL v3), QTermWidget (GPL v2 o successiva), OpenSSL (Apache 2.0).&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;https://github.com/fpistonesi/ssh-manager&quot;&gt;github.com/fpistonesi/ssh-manager&lt;/a&gt;&lt;/p&gt;</source>
+            <translation>&lt;h3&gt;SSH Manager %1&lt;/h3&gt;&lt;p&gt;Gestore di sessioni SSH costruito con Qt %2 e QTermWidget. Le sessioni usano il client OpenSSH di sistema: chiavi, agent e configurazione funzionano come da terminale.&lt;/p&gt;&lt;p&gt;Connessioni, password e chiavi stanno in un archivio cifrato (AES-256-GCM, chiave PBKDF2) protetto dalla master password:&lt;br&gt;&lt;code&gt;%3&lt;/code&gt;&lt;/p&gt;&lt;p&gt;&lt;b&gt;Licenza:&lt;/b&gt; software libero, distribuito con la &lt;a href=&quot;https://www.gnu.org/licenses/gpl-3.0.html&quot;&gt;GNU General Public License versione 3&lt;/a&gt;. Puoi usarlo, studiarlo, modificarlo e ridistribuirlo alle stesse condizioni; è fornito senza alcuna garanzia.&lt;/p&gt;&lt;p&gt;Componenti di terze parti: Qt (LGPL v3), QTermWidget (GPL v2 o successiva), OpenSSL (Apache 2.0).&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;https://github.com/fpistonesi/ssh-manager&quot;&gt;github.com/fpistonesi/ssh-manager&lt;/a&gt;&lt;/p&gt;</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="0" />
@@ -5193,6 +5193,16 @@ Le sessioni aperte verranno chiuse. Prima viene salvata una copia dell'archivio 
             <location filename="../src/mainwindow.cpp" line="0" />
             <source>Nel terminale Ctrl più una lettera va alla shell (Ctrl+W cancella una parola, Ctrl+L pulisce lo schermo), tranne Ctrl+K: per i comandi dell'app ci sono le varianti con Ctrl+Shift.</source>
             <translation>Nel terminale Ctrl più una lettera va alla shell (Ctrl+W cancella una parola, Ctrl+L pulisce lo schermo), tranne Ctrl+K: per i comandi dell'app ci sono le varianti con Ctrl+Shift.</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Cerca</source>
+            <translation>Cerca</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>(versione di sviluppo)</source>
+            <translation>(versione di sviluppo)</translation>
         </message>
     </context>
     <context>

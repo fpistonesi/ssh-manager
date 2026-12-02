@@ -30,6 +30,9 @@ void setupApplication(QApplication &app)
     QApplication::setApplicationName(QStringLiteral("sshmanager"));
     QApplication::setApplicationDisplayName(QStringLiteral("SSH Manager"));
     QApplication::setOrganizationName(QStringLiteral("sshmanager"));
+#ifdef SSHMANAGER_VERSION
+    QApplication::setApplicationVersion(QStringLiteral(SSHMANAGER_VERSION));
+#endif
 
     // Portable mode (vault.db next to the executable): settings go to
     // <folder>/sshmanager/sshmanager.ini instead of the registry or ~/.config.

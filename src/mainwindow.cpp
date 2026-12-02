@@ -1510,13 +1510,13 @@ void MainWindow::createRowTools()
     search->setObjectName(QStringLiteral("ribbonSearch"));
     search->setIcon(icons::get(QStringLiteral("search")));
     search->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    search->setText(tr("Cerca o connetti…") + QStringLiteral("    ")
+    // Compact: it only opens the palette, where the typing happens.
+    search->setText(tr("Cerca") + QStringLiteral("  ")
                     + displayedShortcut(quickAction_).toString(QKeySequence::NativeText));
     search->setToolTip(quickAction_->toolTip());
-    search->setMinimumWidth(240);
     search->setStyleSheet(QStringLiteral(
         "QToolButton#ribbonSearch { border: 1px solid palette(mid); border-radius: 5px;"
-        " padding: 1px 10px; background: palette(base); }"
+        " padding: 1px 8px; background: palette(base); }"
         "QToolButton#ribbonSearch:hover { border-color: palette(highlight); }"));
     connect(search, &QToolButton::clicked, quickAction_, &QAction::trigger);
     const auto syncSearch = [this, search] { search->setEnabled(quickAction_->isEnabled()); };
@@ -6761,16 +6761,25 @@ void MainWindow::updateBroadcastState()
 
 void MainWindow::showAbout()
 {
+    const QString version = QCoreApplication::applicationVersion();
     QMessageBox::about(
         this, tr("Informazioni su SSH Manager"),
-        tr("<h3>SSH Manager</h3>"
-           "<p>Gestore di sessioni SSH con finestre MDI, costruito con Qt %1 e QTermWidget.</p>"
-           "<p>Connessioni e chiavi private sono raccolte in un database cifrato:<br><code>%2</code>"
-           "<br>protetto da master password (AES-256-GCM, chiave PBKDF2). "
-           "Il blocco automatico è impostabile dal menu Sicurezza.</p>"
-           "<p>Le sessioni usano il client OpenSSH di sistema: chiavi, agent e configurazione "
-           "standard funzionano come da terminale.</p>")
-            .arg(QString::fromLatin1(qVersion()), vault_.path()));
+        tr("<h3>SSH Manager %1</h3>"
+           "<p>Gestore di sessioni SSH costruito con Qt %2 e QTermWidget. Le sessioni usano il "
+           "client OpenSSH di sistema: chiavi, agent e configurazione funzionano come da "
+           "terminale.</p>"
+           "<p>Connessioni, password e chiavi stanno in un archivio cifrato (AES-256-GCM, chiave "
+           "PBKDF2) protetto dalla master password:<br><code>%3</code></p>"
+           "<p><b>Licenza:</b> software libero, distribuito con la "
+           "<a href=\"https://www.gnu.org/licenses/gpl-3.0.html\">GNU General Public License "
+           "versione 3</a>. Puoi usarlo, studiarlo, modificarlo e ridistribuirlo alle stesse "
+           "condizioni; è fornito senza alcuna garanzia.</p>"
+           "<p>Componenti di terze parti: Qt (LGPL v3), QTermWidget (GPL v2 o successiva), "
+           "OpenSSL (Apache 2.0).</p>"
+           "<p><a href=\"https://github.com/fpistonesi/ssh-manager\">"
+           "github.com/fpistonesi/ssh-manager</a></p>")
+            .arg(version.isEmpty() ? tr("(versione di sviluppo)") : version,
+                 QString::fromLatin1(qVersion()), QDir::toNativeSeparators(vault_.path())));
 }
 
 void MainWindow::setupResizableHeader(QTreeWidget *view, const QString &key, int firstColumnWidth)

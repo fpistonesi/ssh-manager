@@ -105,6 +105,8 @@ if(APPLE)
 endif()
 
 target_include_directories(sshmanager PRIVATE src)
+# Shown in Help › About (QCoreApplication::applicationVersion()).
+target_compile_definitions(sshmanager PRIVATE SSHMANAGER_VERSION="${PROJECT_VERSION}")
 target_link_libraries(sshmanager PRIVATE
   Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::Svg
   qtermwidget6
