@@ -166,9 +166,10 @@ OpenSSH client that ships with Windows (*Settings › Optional features › Open
   tag, for every session, or started by hand), optional deletion after a number of days, and
   "Save output" for the scrollback.
 - Light, dark and system themes, switched live.
-- On Windows, a title bar integrated into the ribbon (*View › Appearance*, on by default): the
-  tab row drags the window and holds the minimize, maximize and close buttons, while borders,
-  shadow, Snap, Snap Layouts and the system menu stay native.
+- Title bar integrated into the ribbon (*View › Appearance*, on by default):
+  - on Windows the tab row drags the window and holds the minimize, maximize and close buttons,
+    while borders, shadow, Snap, Snap Layouts and the system menu stay native;
+  - on macOS (Qt 6.9+, untested) the tabs sit in the title bar next to the traffic lights.
 - English and Italian user interface.
 
 ### Tools
@@ -395,8 +396,16 @@ cmake --build build
 ./build/sshmanager
 ```
 
-Known limitation: the tunnel listening check reads `/proc/net/tcp`, which macOS lacks, so
-tunnel status relies only on the ssh output. Reports and patches are welcome.
+Known limitations:
+- the tunnel listening check reads `/proc/net/tcp`, which macOS lacks, so tunnel status relies
+  only on the ssh output;
+- the integrated title bar needs Qt 6.9 or later and has not been tried on a Mac. It puts the
+  content under a transparent title bar, leaves 76 points for the traffic lights, moves the
+  window from the empty parts of the tab row and zooms on double click (the system's "minimize
+  on double click" preference is not followed). If it looks wrong, switch it off in
+  *View › Appearance*.
+
+Reports and patches are welcome.
 
 ## Getting started
 

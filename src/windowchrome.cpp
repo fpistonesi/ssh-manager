@@ -5,13 +5,11 @@
 #include <windowsx.h>
 
 #include "windowchrome.h"
+#include "titlerow.h"
 
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QLineEdit>
-#include <QComboBox>
-#include <QAbstractSpinBox>
 #include <QMainWindow>
 #include <QPainter>
 #include <QTabBar>
@@ -52,12 +50,6 @@ void showSystemMenu(HWND hwnd, int x, int y)
     const UINT align = GetSystemMetrics(SM_MENUDROPALIGNMENT) ? TPM_RIGHTALIGN : TPM_LEFTALIGN;
     const BOOL command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | align, x, y, 0, hwnd, nullptr);    if (command)
         PostMessageW(hwnd, WM_SYSCOMMAND, WPARAM(command), 0);
-}
-
-bool isInteractive(QWidget *widget)
-{
-    return qobject_cast<QAbstractButton *>(widget) || qobject_cast<QLineEdit *>(widget)
-           || qobject_cast<QComboBox *>(widget) || qobject_cast<QAbstractSpinBox *>(widget);
 }
 
 } // namespace
@@ -270,14 +262,6 @@ void WindowChrome::updateMaximizeGlyph()
     max_->update();
 }
 
-int WindowChrome::titleRowBottom() const
-{
-    if (!row_ || !row_->isVisible())
-        return -1;
-    QTabBar *bar = row_->tabBar();
-    return bar->mapTo(window_, QPoint(0, bar->height())).y();
-}
-
 WindowChrome::Hit WindowChrome::hitTest(const QPoint &pos) const
 {
     const bool framed = !window_->isMaximized() && !window_->isFullScreen();
@@ -296,23 +280,13 @@ WindowChrome::Hit WindowChrome::hitTest(const QPoint &pos) const
         }
     }
 
-    if (pos.y() < 0 || pos.y() >= titleRowBottom())
+    if (pos.y() < 0 || pos.y() >= titlerow::bottom(window_, row_))
         return Hit::Client;
 
     if (max_->isVisible() && max_->rect().contains(max_->mapFrom(window_, pos)))
         return Hit::Maximize;
 
-    QWidget *child = window_->childAt(pos);
-    for (QWidget *w = child; w && w != window_; w = w->parentWidget()) {
-        if (auto *bar = qobject_cast<QTabBar *>(w)) {
-            if (bar->tabAt(bar->mapFrom(window_, pos)) >= 0)
-                return Hit::Client;
-            break;
-        }
-        if (isInteractive(w))
-            return Hit::Client;
-    }
-    return Hit::Caption;
+    return titlerow::isEmptyAt(window_, row_, pos) ? Hit::Caption : Hit::Client;
 }
 
 bool WindowChrome::handleNativeEvent(void *message, qintptr *result)

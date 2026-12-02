@@ -731,6 +731,15 @@ void SessionView::clearTerminal()
 #endif
 }
 
+bool SessionView::isShellKey(QKeyCombination key)
+{
+    const Qt::KeyboardModifiers mods =
+        key.keyboardModifiers()
+        & (Qt::ControlModifier | Qt::ShiftModifier | Qt::AltModifier | Qt::MetaModifier);
+    return mods == Qt::ControlModifier && key.key() >= Qt::Key_A && key.key() <= Qt::Key_Z
+           && key.key() != Qt::Key_K;
+}
+
 bool SessionView::eventFilter(QObject *watched, QEvent *event)
 {
     // Ctrl+letter is a control character for the shell (Ctrl+W deletes a
@@ -739,11 +748,7 @@ bool SessionView::eventFilter(QObject *watched, QEvent *event)
     // palette; the window's commands also have Ctrl+Shift variants.
     if (event->type() == QEvent::ShortcutOverride) {
         auto *key = static_cast<QKeyEvent *>(event);
-        const Qt::KeyboardModifiers mods =
-            key->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier | Qt::AltModifier
-                                | Qt::MetaModifier);
-        if (mods == Qt::ControlModifier && key->key() >= Qt::Key_A && key->key() <= Qt::Key_Z
-            && key->key() != Qt::Key_K) {
+        if (isShellKey(key->keyCombination())) {
             event->accept();
             return true;
         }

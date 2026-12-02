@@ -91,9 +91,16 @@ add_executable(sshmanager
   src/highlight.h
   src/credaudit.cpp
   src/credaudit.h
+  src/titlerow.cpp
+  src/titlerow.h
   src/apptheme.cpp
   src/apptheme.h
 )
+
+if(APPLE)
+  # Ribbon tabs beside the traffic lights (title bar shared with the content).
+  target_sources(sshmanager PRIVATE src/macwindowchrome.cpp src/macwindowchrome.h)
+endif()
 
 target_include_directories(sshmanager PRIVATE src)
 target_link_libraries(sshmanager PRIVATE
@@ -218,6 +225,9 @@ if(SSHMANAGER_BUILD_TESTS)
     src/monitor.cpp
     src/highlight.cpp
     src/credaudit.cpp
+    src/titlerow.cpp
+    src/macwindowchrome.cpp
+    src/macwindowchrome.h
     src/sessionend.cpp
     src/sessionlog.cpp
     src/snippets.cpp

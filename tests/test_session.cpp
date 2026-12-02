@@ -40,11 +40,13 @@
 
 #include <qtermwidget.h>
 
-#ifdef _WIN32
-#include "windowchrome.h"
+#include "macwindowchrome.h"
 #include <QDockWidget>
 #include <QMainWindow>
 #include <QTabBar>
+
+#ifdef _WIN32
+#include "windowchrome.h"
 #include <QTextEdit>
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -79,6 +81,8 @@ private slots:
     void networkDropAgainstServer();
     void windowChrome();
     void altGrCharacters();
+    void macWindowChrome();
+    void shellKeys();
 
 private:
     SshPlan shellPlan(const QString &command) const;
@@ -1613,6 +1617,94 @@ void SessionTest::altGrCharacters()
     QCOMPARE(bytesFor(QStringLiteral("#"), Qt::ControlModifier | Qt::AltModifier), QByteArray("\033#"));
     QVERIFY(bytesFor(QStringLiteral("@"), Qt::ControlModifier | Qt::AltModifier) != QByteArray("@"));
 #endif
+}
+
+// macOS title bar (MacWindowChrome). The window flags only exist on macOS;
+// the rest is plain Qt and runs here: room for the traffic lights, presses
+// on the empty row move the window, tabs still work, double click zooms.
+void SessionTest::macWindowChrome()
+{
+    QMainWindow window;
+    auto *dock = new QDockWidget(&window);
+    dock->setFeatures(QDockWidget::NoDockWidgetFeatures);
+    dock->setTitleBarWidget(new QWidget(dock));
+    auto *tabs = new QTabWidget(dock);
+    tabs->setDocumentMode(true);
+    tabs->tabBar()->setExpanding(false);
+    for (const QString &name : {QStringLiteral("Connections"), QStringLiteral("Sessions")}) {
+        auto *page = new QWidget;
+        page->setFixedHeight(60);
+        tabs->addTab(page, name);
+    }
+    dock->setWidget(tabs);
+    window.addDockWidget(Qt::TopDockWidgetArea, dock);
+    window.setCentralWidget(new QWidget(&window));
+    auto *chrome = new MacWindowChrome(&window, tabs);
+    chrome->setEnabled(true);
+    window.setGeometry(100, 100, 800, 400);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    QTest::qWait(200);
+
+    // The traffic lights' place, then the tabs.
+    QWidget *space = chrome->trafficLightsSpace();
+    QCOMPARE(tabs->cornerWidget(Qt::TopLeftCorner), space);
+    QVERIFY(space->isVisible());
+    QCOMPARE(space->width(), MacWindowChrome::kTrafficLightsWidth);
+    QTabBar *bar = tabs->tabBar();
+    QVERIFY(bar->mapTo(&window, QPoint(0, 0)).x() >= MacWindowChrome::kTrafficLightsWidth);
+
+    // Presses: on the empty row a move, on a tab the tab.
+    const int rowMiddle = bar->height() / 2;
+    const QPoint emptyInBar(bar->width() - 20, rowMiddle);
+    QVERIFY(bar->tabAt(emptyInBar) < 0);
+    QTest::mousePress(bar, Qt::LeftButton, Qt::NoModifier, emptyInBar);
+    QTest::mouseRelease(bar, Qt::LeftButton, Qt::NoModifier, emptyInBar);
+    QCOMPARE(chrome->moveRequests(), 1);
+    QTest::mousePress(space, Qt::LeftButton, Qt::NoModifier, space->rect().center());
+    QTest::mouseRelease(space, Qt::LeftButton, Qt::NoModifier, space->rect().center());
+    QCOMPARE(chrome->moveRequests(), 2);
+    QCOMPARE(tabs->currentIndex(), 0);
+    QTest::mouseClick(bar, Qt::LeftButton, Qt::NoModifier, bar->tabRect(1).center());
+    QCOMPARE(tabs->currentIndex(), 1);
+    QCOMPARE(chrome->moveRequests(), 2);
+
+    // Double click on the empty row: zoom and back.
+    QTest::mouseDClick(bar, Qt::LeftButton, Qt::NoModifier, emptyInBar);
+    QVERIFY(waitFor([&] { return window.isMaximized(); }, 3000));
+    QTest::mouseDClick(bar, Qt::LeftButton, Qt::NoModifier,
+                       QPoint(bar->width() - 20, rowMiddle));
+    QVERIFY(waitFor([&] { return !window.isMaximized(); }, 3000));
+
+    // Full screen: macOS hides the traffic lights, the space goes too.
+    window.showFullScreen();
+    QVERIFY(waitFor([&] { return window.isFullScreen(); }, 3000));
+    QVERIFY(waitFor([&] { return !space->isVisible(); }, 2000));
+    window.showNormal();
+    QVERIFY(waitFor([&] { return !window.isFullScreen(); }, 3000));
+    QVERIFY(waitFor([&] { return space->isVisible(); }, 2000));
+
+    // Off: no space, presses are the tab bar's again.
+    chrome->setEnabled(false);
+    QVERIFY(!tabs->cornerWidget(Qt::TopLeftCorner));
+    QVERIFY(!space->isVisible());
+    QTest::mousePress(bar, Qt::LeftButton, Qt::NoModifier, QPoint(bar->width() - 20, rowMiddle));
+    QTest::mouseRelease(bar, Qt::LeftButton, Qt::NoModifier, QPoint(bar->width() - 20, rowMiddle));
+    QCOMPARE(chrome->moveRequests(), 2);
+}
+
+// The keys the terminal keeps for the shell; the palette shows the other
+// shortcut of an action (Ctrl+Shift+W for "Close session", not Ctrl+W).
+void SessionTest::shellKeys()
+{
+    QVERIFY(SessionView::isShellKey(QKeySequence(QStringLiteral("Ctrl+W"))[0]));
+    QVERIFY(SessionView::isShellKey(QKeySequence(QStringLiteral("Ctrl+L"))[0]));
+    QVERIFY(SessionView::isShellKey(QKeySequence(QStringLiteral("Ctrl+Q"))[0]));
+    QVERIFY(!SessionView::isShellKey(QKeySequence(QStringLiteral("Ctrl+K"))[0]));
+    QVERIFY(!SessionView::isShellKey(QKeySequence(QStringLiteral("Ctrl+Shift+W"))[0]));
+    QVERIFY(!SessionView::isShellKey(QKeySequence(QStringLiteral("Alt+W"))[0]));
+    QVERIFY(!SessionView::isShellKey(QKeySequence(QStringLiteral("Ctrl+PgUp"))[0]));
+    QVERIFY(!SessionView::isShellKey(QKeySequence(QStringLiteral("F11"))[0]));
 }
 
 QTEST_MAIN(SessionTest)

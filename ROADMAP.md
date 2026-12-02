@@ -623,7 +623,12 @@ condividere qualche host con un altro tecnico bisogna dargli tutto o ricopiare a
   Snap, layout di Snap sul pulsante ingrandisci e menu di sistema restano nativi. Scartato
   `Qt::ExpandedClientAreaHint` di Qt 6.10 (ridimensiona dentro l'area client, riconosce la
   didascalia con un clic sintetico, margini sfasati di 2 px). Le finestre staccate tengono la
-  barra di Windows.
+  barra di Windows. Su macOS (Qt 6.9+, `macwindowchrome.cpp`, non provata su un Mac) le schede
+  stanno nella barra del titolo trasparente accanto ai pulsanti di macOS
+  (`Qt::ExpandedClientAreaHint`), con spazio riservato a sinistra, spostamento della finestra
+  dalle parti vuote e zoom con il doppio clic; la logica comune è in `titlerow.cpp` e il test
+  gira anche su Windows. Su Linux non prevista: su KDE e simili la barra la disegna il gestore
+  di finestre e una barra propria stonerebbe.
 - **Albero connessioni:** indicatore filtri attivi; colonne ridimensionabili e colonne opzionali
   Destinazione/Preferito (★)/Tag; ordinamento manuale con trascinamento (anche tra cartelle) o
   alfabetico naturale, e riordino alfabetico permanente dell'archivio; nuova cartella al livello

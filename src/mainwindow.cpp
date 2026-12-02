@@ -15,6 +15,9 @@
 #ifdef _WIN32
 #include "windowchrome.h"
 #endif
+#if defined(Q_OS_MACOS) && defined(SSHMANAGER_TITLE_BAR)
+#include "macwindowchrome.h"
+#endif
 #include "masterdialog.h"
 #include "paths.h"
 #include "sessionlog.h"
@@ -290,6 +293,13 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     if (auto *ribbon = findChild<QTabWidget *>(QStringLiteral("ribbon"))) {
         chrome_ = new WindowChrome(this, ribbon);
         chrome_->setEnabled(titleBarAction_->isChecked());
+    }
+#endif
+#if defined(Q_OS_MACOS) && defined(SSHMANAGER_TITLE_BAR)
+    // Before the first show: the window is created with the flags.
+    if (auto *ribbon = findChild<QTabWidget *>(QStringLiteral("ribbon"))) {
+        macChrome_ = new MacWindowChrome(this, ribbon);
+        macChrome_->setEnabled(titleBarAction_->isChecked());
     }
 #endif
 
@@ -1008,19 +1018,30 @@ void MainWindow::createActions()
         tr("Elenco delle chiavi dei server accettate, con fingerprint e data del primo contatto"));
     connect(knownHostsAction_, &QAction::triggered, this, [this] { showKnownHosts(); });
 
-#ifdef _WIN32
+#ifdef SSHMANAGER_TITLE_BAR
     titleBarAction_ = new QAction(tr("Barra del titolo integrata"), this);
     titleBarAction_->setIconText(tr("Barra del titolo"));
     titleBarAction_->setCheckable(true);
     titleBarAction_->setChecked(
         QSettings().value(QStringLiteral("view/integratedTitleBar"), true).toBool());
+#ifdef Q_OS_MACOS
+    titleBarAction_->setToolTip(
+        tr("Le schede della ribbon stanno nella barra del titolo, accanto ai pulsanti di macOS, e "
+           "ne trascinano la finestra"));
+#else
     titleBarAction_->setToolTip(
         tr("Toglie la barra del titolo di Windows: le schede della ribbon trascinano la finestra "
            "e i pulsanti riduci, ingrandisci e chiudi stanno alla loro destra"));
+#endif
     connect(titleBarAction_, &QAction::toggled, this, [this](bool on) {
         QSettings().setValue(QStringLiteral("view/integratedTitleBar"), on);
+#ifdef _WIN32
         if (chrome_)
             chrome_->setEnabled(on);
+#else
+        if (macChrome_)
+            macChrome_->setEnabled(on);
+#endif
     });
 #endif
 
@@ -1363,7 +1384,7 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
                       tabs),
             makeGroup(tr("Aspetto"),
                       {themeButton_, languageButton_
-#ifdef _WIN32
+#ifdef SSHMANAGER_TITLE_BAR
                        , makeStack({titleBarAction_}, tabs)
 #endif
                       },
@@ -5535,7 +5556,7 @@ QList<QPair<QAction *, QString>> MainWindow::allCommands() const
         commands.append({action, QString()}); // "Tema chiaro"...
     for (QAction *action : languageActions_)
         commands.append({action, tr("Lingua: ")});
-#ifdef _WIN32
+#ifdef SSHMANAGER_TITLE_BAR
     commands.append({titleBarAction_, QString()});
 #endif
     for (QAction *action : {sortManualAction_, sortNameAction_, sortStoreAction_})
@@ -5727,7 +5748,16 @@ void MainWindow::showQuickPalette()
         }
         if (action->iconText() != text && !action->iconText().isEmpty())
             entry.detail += QStringLiteral(" · ") + action->iconText();
-        entry.shortcut = action->shortcut().toString(QKeySequence::NativeText);
+        // The shortcut that also works in a terminal (Ctrl+Shift+W, not
+        // Ctrl+W, which the shell gets there).
+        QKeySequence shown = action->shortcut();
+        for (const QKeySequence &sequence : action->shortcuts()) {
+            if (!sequence.isEmpty() && !SessionView::isShellKey(sequence[0])) {
+                shown = sequence;
+                break;
+            }
+        }
+        entry.shortcut = shown.toString(QKeySequence::NativeText);
         entry.icon = action->icon();
         entry.action = action;
         entries.append(entry);

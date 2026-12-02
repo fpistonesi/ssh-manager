@@ -81,7 +81,6 @@ private:
     void applyFrame();
     void updateTitle();
     void updateMaximizeGlyph();
-    int titleRowBottom() const;
 
     QMainWindow *window_;
     QPointer<QTabWidget> row_;

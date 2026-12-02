@@ -19,6 +19,12 @@
 #include <QMdiSubWindow>
 #include <QPointer>
 
+// Title bar integrated with the ribbon's tab row: Windows (WindowChrome) and
+// macOS with Qt 6.9+ (MacWindowChrome, needs Qt::ExpandedClientAreaHint).
+#if defined(_WIN32) || (defined(Q_OS_MACOS) && QT_VERSION >= QT_VERSION_CHECK(6, 9, 0))
+#define SSHMANAGER_TITLE_BAR 1
+#endif
+
 class QAction;
 class QDockWidget;
 class QKeyEvent;
@@ -35,6 +41,7 @@ class QTreeWidgetItem;
 class DetachedWindow;
 class SplitHost;
 class WindowChrome;
+class MacWindowChrome;
 class FileTransferDialog;
 class QStackedWidget;
 class SessionView;
@@ -377,6 +384,11 @@ private:
     bool fullScreenStatusBar_ = true;
 #ifdef _WIN32
     WindowChrome *chrome_ = nullptr;
+#endif
+#if defined(Q_OS_MACOS) && defined(SSHMANAGER_TITLE_BAR)
+    MacWindowChrome *macChrome_ = nullptr;
+#endif
+#ifdef SSHMANAGER_TITLE_BAR
     QAction *titleBarAction_ = nullptr;
 #endif
     QAction *restoreSessionAction_ = nullptr;

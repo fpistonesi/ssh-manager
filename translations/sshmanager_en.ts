@@ -5024,6 +5024,11 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <source>Toglie la barra del titolo di Windows: le schede della ribbon trascinano la finestra e i pulsanti riduci, ingrandisci e chiudi stanno alla loro destra</source>
             <translation>Removes the Windows title bar: the ribbon tabs drag the window and the minimize, maximize and close buttons sit to their right</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Le schede della ribbon stanno nella barra del titolo, accanto ai pulsanti di macOS, e ne trascinano la finestra</source>
+            <translation>The ribbon tabs sit in the title bar, next to the macOS buttons, and drag the window</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
