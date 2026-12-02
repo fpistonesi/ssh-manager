@@ -40,6 +40,21 @@
 
 #include <qtermwidget.h>
 
+#include "macwindowchrome.h"
+#include <QDockWidget>
+#include <QMainWindow>
+#include <QTabBar>
+
+#ifdef _WIN32
+#include "windowchrome.h"
+#include <QTextEdit>
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <windowsx.h>
+#endif
+
 class SessionTest : public QObject {
     Q_OBJECT
 
@@ -64,6 +79,10 @@ private slots:
     void credentialAuditDialog();
     void reconnectCountdown();
     void networkDropAgainstServer();
+    void windowChrome();
+    void altGrCharacters();
+    void macWindowChrome();
+    void shellKeys();
 
 private:
     SshPlan shellPlan(const QString &command) const;
@@ -1285,6 +1304,407 @@ void SessionTest::networkDropAgainstServer()
 #endif
     }
     QVERIFY2(view.endedByNetwork(), qPrintable(view.endReason()));
+}
+
+#ifdef _WIN32
+namespace {
+
+// A main window built like MainWindow: the ribbon tab widget in a top dock.
+class ChromeWindow : public QMainWindow {
+public:
+    WindowChrome *chrome = nullptr;
+
+protected:
+    bool nativeEvent(const QByteArray &eventType, void *message, qintptr *result) override
+    {
+        if (chrome && chrome->handleNativeEvent(message, result))
+            return true;
+        return QMainWindow::nativeEvent(eventType, message, result);
+    }
+};
+
+// Only the window itself (PrintWindow), never the screen.
+void snapshotWindow(HWND hwnd, const QString &name)
+{
+    const QString folder = qEnvironmentVariable("SSHM_SNAPSHOT_DIR");
+    if (folder.isEmpty())
+        return;
+    RECT rect;
+    GetWindowRect(hwnd, &rect);
+    HDC screen = GetDC(nullptr);
+    HDC memory = CreateCompatibleDC(screen);
+    HBITMAP bitmap = CreateCompatibleBitmap(screen, rect.right - rect.left, rect.bottom - rect.top);
+    HGDIOBJ old = SelectObject(memory, bitmap);
+    PrintWindow(hwnd, memory, PW_RENDERFULLCONTENT);
+    SelectObject(memory, old);
+    QImage::fromHBITMAP(bitmap).save(QDir(folder).filePath(name));
+    DeleteObject(bitmap);
+    DeleteDC(memory);
+    ReleaseDC(nullptr, screen);
+}
+
+} // namespace
+#endif
+
+// Integrated title bar (WindowChrome) on a real window, briefly visible:
+// no caption, native side and bottom borders, Qt and Win32 agreeing on the
+// client area, hit-testing of each part of the tab row, maximize exactly on
+// the work area, full screen, and switching it off and on again.
+void SessionTest::windowChrome()
+{
+#ifndef _WIN32
+    QSKIP("Windows only");
+#else
+    ChromeWindow window;
+    window.setWindowTitle(QStringLiteral("chrome test"));
+    auto *dock = new QDockWidget(&window);
+    dock->setObjectName(QStringLiteral("ribbonDock"));
+    dock->setFeatures(QDockWidget::NoDockWidgetFeatures);
+    dock->setTitleBarWidget(new QWidget(dock));
+    auto *tabs = new QTabWidget(dock);
+    tabs->setDocumentMode(true);
+    tabs->tabBar()->setExpanding(false);
+    for (const QString &name : {QStringLiteral("Connections"), QStringLiteral("Sessions"),
+                                QStringLiteral("View")}) {
+        auto *page = new QWidget;
+        page->setFixedHeight(60);
+        tabs->addTab(page, name);
+    }
+    dock->setWidget(tabs);
+    window.addDockWidget(Qt::TopDockWidgetArea, dock);
+    window.setCentralWidget(new QTextEdit(&window));
+    window.chrome = new WindowChrome(&window, tabs);
+    window.chrome->setEnabled(true);
+    window.setGeometry(80, 80, 900, 500);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    QTest::qWait(300);
+
+    const HWND hwnd = reinterpret_cast<HWND>(window.winId());
+    const qreal dpr = window.devicePixelRatioF();
+    WindowChrome *chrome = window.chrome;
+
+    struct Frame {
+        RECT window;
+        RECT client; // in screen coordinates
+    };
+    const auto frame = [&] {
+        Frame f;
+        GetWindowRect(hwnd, &f.window);
+        RECT client;
+        GetClientRect(hwnd, &client);
+        POINT origin{0, 0};
+        ClientToScreen(hwnd, &origin);
+        f.client = {origin.x, origin.y, origin.x + client.right, origin.y + client.bottom};
+        return f;
+    };
+    const auto hitScreen = [&](LONG x, LONG y) {
+        return SendMessageW(hwnd, WM_NCHITTEST, 0, MAKELPARAM(LOWORD(x), LOWORD(y)));
+    };
+    // `pos` in window (logical) coordinates.
+    const auto hit = [&](const QPoint &pos) {
+        POINT p{LONG(qRound(pos.x() * dpr)), LONG(qRound(pos.y() * dpr))};
+        ClientToScreen(hwnd, &p);
+        return hitScreen(p.x, p.y);
+    };
+    const auto centerOf = [&](QWidget *widget) {
+        return widget->mapTo(&window, widget->rect().center());
+    };
+    // Qt's idea of the client area, in physical pixels, against Win32's.
+    const auto qtAgrees = [&](const Frame &f) {
+        const QRect qt = window.geometry();
+        return qAbs(qRound(qt.x() * dpr) - f.client.left) <= 1
+               && qAbs(qRound(qt.y() * dpr) - f.client.top) <= 1
+               && qAbs(qRound(qt.width() * dpr) - (f.client.right - f.client.left)) <= 1
+               && qAbs(qRound(qt.height() * dpr) - (f.client.bottom - f.client.top)) <= 1;
+    };
+
+    // Normal window: the client area starts at the window's top edge, the
+    // other three borders are the native (invisible) resize borders.
+    Frame f = frame();
+    QCOMPARE(f.client.top, f.window.top);
+    const LONG border = f.client.left - f.window.left;
+    QVERIFY(border > 0);
+    QCOMPARE(f.window.right - f.client.right, border);
+    QCOMPARE(f.window.bottom - f.client.bottom, border);
+    QVERIFY2(qtAgrees(f), "Qt and Windows disagree on the client area");
+    snapshotWindow(hwnd, QStringLiteral("chrome-normal.png"));
+
+    QTabBar *bar = tabs->tabBar();
+    const int rowMiddle = bar->mapTo(&window, QPoint(0, bar->height() / 2)).y();
+    const QPoint onTab = bar->mapTo(&window, bar->tabRect(1).center());
+    const QPoint emptyRow(bar->mapTo(&window, QPoint(bar->width(), 0)).x() + 40, rowMiddle);
+    QCOMPARE(hit(onTab), LRESULT(HTCLIENT));
+    QCOMPARE(hit(emptyRow), LRESULT(HTCAPTION));
+    QCOMPARE(hit(QPoint(window.width() / 2, 1)), LRESULT(HTTOP));
+    QCOMPARE(hit(QPoint(1, 1)), LRESULT(HTTOPLEFT));
+    QCOMPARE(hit(QPoint(window.width() - 2, 1)), LRESULT(HTTOPRIGHT));
+    QCOMPARE(hit(centerOf(chrome->maximizeButton())), LRESULT(HTMAXBUTTON));
+    QCOMPARE(hit(centerOf(chrome->minimizeButton())), LRESULT(HTCLIENT));
+    QCOMPARE(hit(centerOf(chrome->closeButton())), LRESULT(HTCLIENT));
+    QCOMPARE(hit(centerOf(window.centralWidget())), LRESULT(HTCLIENT));
+    QCOMPARE(hitScreen(f.window.left + border / 2, (f.window.top + f.window.bottom) / 2), LRESULT(HTLEFT));
+    QCOMPARE(hitScreen((f.window.left + f.window.right) / 2, f.window.bottom - border / 2), LRESULT(HTBOTTOM));
+
+    // Right click on the caption: the system menu (Qt keeps WM_CONTEXTMENU,
+    // so WindowChrome opens it itself). The menu's own loop runs Qt timers.
+    // Windows shows menus only for the foreground window: a test started in
+    // the background may not get it.
+    window.activateWindow();
+    if (!QTest::qWaitForWindowActive(&window, 2000) || GetForegroundWindow() != hwnd) {
+        qInfo("window not in the foreground: system menu not checked");
+    } else {
+        POINT p{LONG(qRound(emptyRow.x() * dpr)), LONG(qRound(emptyRow.y() * dpr))};
+        ClientToScreen(hwnd, &p);
+        bool menuShown = false;
+        QTimer::singleShot(400, [&] {
+            const HWND menu = FindWindowW(L"#32768", nullptr);
+            menuShown = menu && IsWindowVisible(menu);
+            EndMenu();
+        });
+        SendMessageW(hwnd, WM_NCRBUTTONUP, HTCAPTION, MAKELPARAM(LOWORD(p.x), LOWORD(p.y)));
+        QVERIFY2(menuShown, "no system menu on right click");
+        QTest::qWait(200);
+    }
+
+    // A click on the maximize button arrives as non-client messages.
+    POINT maxPoint{LONG(qRound(centerOf(chrome->maximizeButton()).x() * dpr)),
+                   LONG(qRound(centerOf(chrome->maximizeButton()).y() * dpr))};
+    ClientToScreen(hwnd, &maxPoint);
+    const LPARAM maxParam = MAKELPARAM(LOWORD(maxPoint.x), LOWORD(maxPoint.y));
+    SendMessageW(hwnd, WM_NCLBUTTONDOWN, HTMAXBUTTON, maxParam);
+    SendMessageW(hwnd, WM_NCLBUTTONUP, HTMAXBUTTON, maxParam);
+    QVERIFY(waitFor([&] { return window.isMaximized(); }, 3000));
+    QTest::qWait(400);
+
+    // Maximized: the client area is exactly the monitor's work area (nothing
+    // cut off at the top), and there is no top resize band.
+    MONITORINFO monitor{};
+    monitor.cbSize = sizeof(monitor);
+    GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &monitor);
+    f = frame();
+    QCOMPARE(f.client.left, monitor.rcWork.left);
+    QCOMPARE(f.client.top, monitor.rcWork.top);
+    QCOMPARE(f.client.right, monitor.rcWork.right);
+    QCOMPARE(f.client.bottom, monitor.rcWork.bottom);
+    QVERIFY2(qtAgrees(f), "Qt and Windows disagree on the maximized client area");
+    QCOMPARE(hit(QPoint(emptyRow.x(), 1)), LRESULT(HTCAPTION));
+    snapshotWindow(hwnd, QStringLiteral("chrome-maximized.png"));
+
+    SendMessageW(hwnd, WM_NCLBUTTONDOWN, HTMAXBUTTON, maxParam);
+    SendMessageW(hwnd, WM_NCLBUTTONUP, HTMAXBUTTON, maxParam);
+    QVERIFY(waitFor([&] { return !window.isMaximized(); }, 3000));
+    QTest::qWait(300);
+    QCOMPARE(frame().client.top, frame().window.top);
+
+    // Full screen: the whole monitor.
+    window.showFullScreen();
+    QVERIFY(waitFor([&] { return window.isFullScreen(); }, 3000));
+    QTest::qWait(400);
+    f = frame();
+    QCOMPARE(f.client.left, monitor.rcMonitor.left);
+    QCOMPARE(f.client.top, monitor.rcMonitor.top);
+    QCOMPARE(f.client.right, monitor.rcMonitor.right);
+    QCOMPARE(f.client.bottom, monitor.rcMonitor.bottom);
+    window.showNormal();
+    QVERIFY(waitFor([&] { return !window.isFullScreen(); }, 3000));
+    QTest::qWait(400);
+    QCOMPARE(frame().client.top, frame().window.top);
+
+    // Off: the native caption comes back and the buttons go away.
+    chrome->setEnabled(false);
+    QTest::qWait(300);
+    f = frame();
+    QVERIFY2(f.client.top - f.window.top > border, "the native caption did not come back");
+    QVERIFY(!chrome->controls()->isVisible());
+    QVERIFY(qtAgrees(f));
+    QCOMPARE(hit(emptyRow), LRESULT(HTCLIENT));
+    snapshotWindow(hwnd, QStringLiteral("chrome-off.png"));
+
+    // And on again.
+    chrome->setEnabled(true);
+    QTest::qWait(300);
+    f = frame();
+    QCOMPARE(f.client.top, f.window.top);
+    QVERIFY(chrome->controls()->isVisible());
+    QVERIFY(qtAgrees(f));
+#endif
+}
+
+// Characters typed with AltGr (Italian keyboard: AltGr+à '#', AltGr+ò '@',
+// AltGr+è/+ '[' ']', with Shift '{' '}', AltGr+E '€'). The application
+// starts Qt with "-platform windows:altgr" (main.cpp), so AltGr arrives as
+// GroupSwitchModifier: the terminal must pass the characters unchanged.
+// Without the option Qt reports Ctrl+Alt, which the terminal turns into Esc
+// and control codes: checked here too, as the reason for the option.
+void SessionTest::altGrCharacters()
+{
+#ifndef _WIN32
+    QSKIP("Windows only");
+#else
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Connection connection;
+    connection.id = QStringLiteral("altgr");
+    connection.name = QStringLiteral("altgr");
+    connection.local = true;
+    SshPlan plan;
+    plan.valid = true;
+    plan.program = qEnvironmentVariable("COMSPEC", QStringLiteral("cmd.exe"));
+    plan.args = {QStringLiteral("/k"), QStringLiteral("echo ready")};
+    SessionView view(connection, plan);
+    view.resize(800, 300);
+    view.show();
+    view.start();
+    QWidget *display = view.terminal()->focusProxy();
+    QVERIFY(display);
+    const QString screen = dir.filePath(QStringLiteral("screen.txt"));
+    const auto output = [&] {
+        QString ignored;
+        view.saveOutput(screen, &ignored);
+        return readAll(screen);
+    };
+    QVERIFY(waitFor([&] { return output().contains(QStringLiteral("ready")); }, 10000));
+
+    const auto type = [&](const QString &text, Qt::KeyboardModifiers modifiers, int key = 0) {
+        QKeyEvent press(QEvent::KeyPress, key ? key : text.at(0).unicode(), modifiers, text);
+        QCoreApplication::sendEvent(display, &press);
+        QKeyEvent release(QEvent::KeyRelease, key ? key : text.at(0).unicode(), modifiers, text);
+        QCoreApplication::sendEvent(display, &release);
+    };
+    const auto typePlain = [&](const QString &text) {
+        for (const QChar c : text)
+            type(QString(c), Qt::NoModifier);
+    };
+
+    typePlain(QStringLiteral("echo MARK"));
+    const Qt::KeyboardModifiers altGr = Qt::GroupSwitchModifier;
+    type(QStringLiteral("#"), altGr);
+    type(QStringLiteral("@"), altGr);
+    type(QStringLiteral("["), altGr);
+    type(QStringLiteral("]"), altGr);
+    type(QStringLiteral("{"), altGr | Qt::ShiftModifier);
+    type(QStringLiteral("}"), altGr | Qt::ShiftModifier);
+    type(QStringLiteral("€"), altGr, Qt::Key_E);
+    typePlain(QStringLiteral("END"));
+    type(QStringLiteral("\r"), Qt::NoModifier, Qt::Key_Return);
+    const QString expected = QStringLiteral("MARK#@[]{}€END");
+    QVERIFY2(waitFor([&] { return output().count(expected) >= 2; }, 5000), // command line + echo
+             qPrintable(output().right(300)));
+
+    // The bytes themselves, from a terminal without a process: AltGr gives
+    // the character; Ctrl+Alt (what Qt reports without the option) gives
+    // Esc + character, which ssh passes on and bash reads as Meta-# (comment
+    // out the line and run it). cmd hides this: ConPTY turns Esc+# back into
+    // Alt+#, and cmd types '#'.
+    QTermWidget bare(0);
+    bare.resize(400, 200);
+    QByteArray sent;
+    connect(&bare, &QTermWidget::sendData, &bare,
+            [&sent](const char *data, int size) { sent.append(data, size); });
+    bare.startTerminalTeletype();
+    bare.show();
+    QWidget *bareDisplay = bare.focusProxy();
+    QVERIFY(bareDisplay);
+    const auto bytesFor = [&](const QString &text, Qt::KeyboardModifiers modifiers) {
+        sent.clear();
+        QKeyEvent press(QEvent::KeyPress, text.at(0).unicode(), modifiers, text);
+        QCoreApplication::sendEvent(bareDisplay, &press);
+        return sent;
+    };
+    QCOMPARE(bytesFor(QStringLiteral("#"), Qt::GroupSwitchModifier), QByteArray("#"));
+    QCOMPARE(bytesFor(QStringLiteral("@"), Qt::GroupSwitchModifier), QByteArray("@"));
+    QCOMPARE(bytesFor(QStringLiteral("#"), Qt::ControlModifier | Qt::AltModifier), QByteArray("\033#"));
+    QVERIFY(bytesFor(QStringLiteral("@"), Qt::ControlModifier | Qt::AltModifier) != QByteArray("@"));
+#endif
+}
+
+// macOS title bar (MacWindowChrome). The window flags only exist on macOS;
+// the rest is plain Qt and runs here: room for the traffic lights, presses
+// on the empty row move the window, tabs still work, double click zooms.
+void SessionTest::macWindowChrome()
+{
+    QMainWindow window;
+    auto *dock = new QDockWidget(&window);
+    dock->setFeatures(QDockWidget::NoDockWidgetFeatures);
+    dock->setTitleBarWidget(new QWidget(dock));
+    auto *tabs = new QTabWidget(dock);
+    tabs->setDocumentMode(true);
+    tabs->tabBar()->setExpanding(false);
+    for (const QString &name : {QStringLiteral("Connections"), QStringLiteral("Sessions")}) {
+        auto *page = new QWidget;
+        page->setFixedHeight(60);
+        tabs->addTab(page, name);
+    }
+    dock->setWidget(tabs);
+    window.addDockWidget(Qt::TopDockWidgetArea, dock);
+    window.setCentralWidget(new QWidget(&window));
+    auto *chrome = new MacWindowChrome(&window, tabs);
+    chrome->setEnabled(true);
+    window.setGeometry(100, 100, 800, 400);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    QTest::qWait(200);
+
+    // The traffic lights' place, then the tabs.
+    QWidget *space = chrome->trafficLightsSpace();
+    QCOMPARE(tabs->cornerWidget(Qt::TopLeftCorner), space);
+    QVERIFY(space->isVisible());
+    QCOMPARE(space->width(), MacWindowChrome::kTrafficLightsWidth);
+    QTabBar *bar = tabs->tabBar();
+    QVERIFY(bar->mapTo(&window, QPoint(0, 0)).x() >= MacWindowChrome::kTrafficLightsWidth);
+
+    // Presses: on the empty row a move, on a tab the tab.
+    const int rowMiddle = bar->height() / 2;
+    const QPoint emptyInBar(bar->width() - 20, rowMiddle);
+    QVERIFY(bar->tabAt(emptyInBar) < 0);
+    QTest::mousePress(bar, Qt::LeftButton, Qt::NoModifier, emptyInBar);
+    QTest::mouseRelease(bar, Qt::LeftButton, Qt::NoModifier, emptyInBar);
+    QCOMPARE(chrome->moveRequests(), 1);
+    QTest::mousePress(space, Qt::LeftButton, Qt::NoModifier, space->rect().center());
+    QTest::mouseRelease(space, Qt::LeftButton, Qt::NoModifier, space->rect().center());
+    QCOMPARE(chrome->moveRequests(), 2);
+    QCOMPARE(tabs->currentIndex(), 0);
+    QTest::mouseClick(bar, Qt::LeftButton, Qt::NoModifier, bar->tabRect(1).center());
+    QCOMPARE(tabs->currentIndex(), 1);
+    QCOMPARE(chrome->moveRequests(), 2);
+
+    // Double click on the empty row: zoom and back.
+    QTest::mouseDClick(bar, Qt::LeftButton, Qt::NoModifier, emptyInBar);
+    QVERIFY(waitFor([&] { return window.isMaximized(); }, 3000));
+    QTest::mouseDClick(bar, Qt::LeftButton, Qt::NoModifier,
+                       QPoint(bar->width() - 20, rowMiddle));
+    QVERIFY(waitFor([&] { return !window.isMaximized(); }, 3000));
+
+    // Full screen: macOS hides the traffic lights, the space goes too.
+    window.showFullScreen();
+    QVERIFY(waitFor([&] { return window.isFullScreen(); }, 3000));
+    QVERIFY(waitFor([&] { return !space->isVisible(); }, 2000));
+    window.showNormal();
+    QVERIFY(waitFor([&] { return !window.isFullScreen(); }, 3000));
+    QVERIFY(waitFor([&] { return space->isVisible(); }, 2000));
+
+    // Off: no space, presses are the tab bar's again.
+    chrome->setEnabled(false);
+    QVERIFY(!tabs->cornerWidget(Qt::TopLeftCorner));
+    QVERIFY(!space->isVisible());
+    QTest::mousePress(bar, Qt::LeftButton, Qt::NoModifier, QPoint(bar->width() - 20, rowMiddle));
+    QTest::mouseRelease(bar, Qt::LeftButton, Qt::NoModifier, QPoint(bar->width() - 20, rowMiddle));
+    QCOMPARE(chrome->moveRequests(), 2);
+}
+
+// The keys the terminal keeps for the shell; the palette shows the other
+// shortcut of an action (Ctrl+Shift+W for "Close session", not Ctrl+W).
+void SessionTest::shellKeys()
+{
+    QVERIFY(SessionView::isShellKey(QKeySequence(QStringLiteral("Ctrl+W"))[0]));
+    QVERIFY(SessionView::isShellKey(QKeySequence(QStringLiteral("Ctrl+L"))[0]));
+    QVERIFY(SessionView::isShellKey(QKeySequence(QStringLiteral("Ctrl+Q"))[0]));
+    QVERIFY(!SessionView::isShellKey(QKeySequence(QStringLiteral("Ctrl+K"))[0]));
+    QVERIFY(!SessionView::isShellKey(QKeySequence(QStringLiteral("Ctrl+Shift+W"))[0]));
+    QVERIFY(!SessionView::isShellKey(QKeySequence(QStringLiteral("Alt+W"))[0]));
+    QVERIFY(!SessionView::isShellKey(QKeySequence(QStringLiteral("Ctrl+PgUp"))[0]));
+    QVERIFY(!SessionView::isShellKey(QKeySequence(QStringLiteral("F11"))[0]));
 }
 
 QTEST_MAIN(SessionTest)

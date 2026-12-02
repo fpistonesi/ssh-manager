@@ -5009,6 +5009,26 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <source>Password riusate, deboli o vecchie; chiavi mancanti, obsolete, senza passphrase o condivise, con le impronte. Non mostra nessun segreto.</source>
             <translation>Reused, weak or old passwords; missing, obsolete, unprotected or shared keys, with their fingerprints. No secret is shown.</translation>
         </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Barra del titolo integrata</source>
+            <translation>Integrated title bar</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Barra del titolo</source>
+            <translation>Title bar</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Toglie la barra del titolo di Windows: le schede della ribbon trascinano la finestra e i pulsanti riduci, ingrandisci e chiudi stanno alla loro destra</source>
+            <translation>Removes the Windows title bar: the ribbon tabs drag the window and the minimize, maximize and close buttons sit to their right</translation>
+        </message>
+        <message>
+            <location filename="../src/mainwindow.cpp" line="0" />
+            <source>Le schede della ribbon stanno nella barra del titolo, accanto ai pulsanti di macOS, e ne trascinano la finestra</source>
+            <translation>The ribbon tabs sit in the title bar, next to the macOS buttons, and drag the window</translation>
+        </message>
     </context>
     <context>
         <name>MasterPasswordDialog</name>
@@ -6636,6 +6656,19 @@ Open sessions will be closed. A copy of the current vault is saved first and can
             <location filename="../src/credaudit.cpp" line="0" />
             <source>Nessuna password o chiave viene mostrata.</source>
             <translation>No password or key is shown.</translation>
+        </message>
+    </context>
+    <context>
+        <name>CaptionButton</name>
+        <message>
+            <location filename="../src/windowchrome.cpp" line="0" />
+            <source>Riduci a icona</source>
+            <translation>Minimize</translation>
+        </message>
+        <message>
+            <location filename="../src/windowchrome.cpp" line="0" />
+            <source>Chiudi</source>
+            <translation>Close</translation>
         </message>
     </context>
 </TS>

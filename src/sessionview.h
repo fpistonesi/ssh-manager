@@ -34,6 +34,10 @@ public:
     SessionView(const Connection &connection, const SshPlan &plan, QWidget *parent = nullptr);
     ~SessionView() override;
 
+    // Ctrl+letter keys that the terminal keeps for the shell (Ctrl+W deletes a
+    // word, Ctrl+L clears...): every Ctrl+A..Z except Ctrl+K, the palette.
+    static bool isShellKey(QKeyCombination key);
+
     const Connection &connection() const { return connection_; }
     QString title() const;
     QTermWidget *terminal() const { return terminal_; }

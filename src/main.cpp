@@ -20,6 +20,7 @@
 #include <QTranslator>
 
 #include <cstdio>
+#include <vector>
 
 namespace {
 
@@ -62,6 +63,33 @@ void setupApplication(QApplication &app)
         app.installTranslator(translator);
 }
 
+#ifdef _WIN32
+// QApplication arguments with the Windows platform option "altgr". Without
+// it Qt reports AltGr as Ctrl+Alt, and the terminal turns the characters
+// typed with it into Esc and control codes: on an Italian keyboard AltGr+à
+// ('#') became Esc+#, AltGr+ò ('@') and AltGr+è ('[') control characters.
+// With it AltGr is its own modifier, and left Alt still works as Meta.
+// A platform chosen with -platform or QT_QPA_PLATFORM is left alone.
+char **withAltGrDetection(int &argc, char **argv)
+{
+    if (qEnvironmentVariableIsSet("QT_QPA_PLATFORM"))
+        return argv;
+    for (int i = 1; i < argc; ++i) {
+        if (qstrcmp(argv[i], "-platform") == 0)
+            return argv;
+    }
+    static char flag[] = "-platform";
+    static char value[] = "windows:altgr";
+    static std::vector<char *> arguments;
+    arguments.assign(argv, argv + argc);
+    arguments.push_back(flag);
+    arguments.push_back(value);
+    arguments.push_back(nullptr);
+    argc += 2;
+    return arguments.data();
+}
+#endif
+
 bool hasAskpassFlag(int argc, char *argv[])
 {
     for (int i = 1; i < argc; ++i) {
@@ -88,6 +116,9 @@ int main(int argc, char *argv[])
                 promptArguments << QString::fromLocal8Bit(argv[i]);
         }
         const QString prompt = promptArguments.join(QLatin1Char(' '));
+#ifdef _WIN32
+        argv = withAltGrDetection(argc, argv); // '#', '@'... in the askpass fields too
+#endif
 
         // Host key confirmation: show the fingerprint and let the user decide.
         if (isHostKeyPrompt(prompt)) {
@@ -103,6 +134,9 @@ int main(int argc, char *argv[])
         return askpass::run(prompt, argc, argv, &setupApplication);
     }
 
+#ifdef _WIN32
+    argv = withAltGrDetection(argc, argv);
+#endif
     QApplication app(argc, argv);
     setupApplication(app);
 

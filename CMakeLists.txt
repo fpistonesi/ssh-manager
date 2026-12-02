@@ -91,9 +91,16 @@ add_executable(sshmanager
   src/highlight.h
   src/credaudit.cpp
   src/credaudit.h
+  src/titlerow.cpp
+  src/titlerow.h
   src/apptheme.cpp
   src/apptheme.h
 )
+
+if(APPLE)
+  # Ribbon tabs beside the traffic lights (title bar shared with the content).
+  target_sources(sshmanager PRIVATE src/macwindowchrome.cpp src/macwindowchrome.h)
+endif()
 
 target_include_directories(sshmanager PRIVATE src)
 target_link_libraries(sshmanager PRIVATE
@@ -218,6 +225,9 @@ if(SSHMANAGER_BUILD_TESTS)
     src/monitor.cpp
     src/highlight.cpp
     src/credaudit.cpp
+    src/titlerow.cpp
+    src/macwindowchrome.cpp
+    src/macwindowchrome.h
     src/sessionend.cpp
     src/sessionlog.cpp
     src/snippets.cpp
@@ -241,6 +251,7 @@ if(SSHMANAGER_BUILD_TESTS)
   add_test(NAME session COMMAND test_session)
 
   if(WIN32)
+    target_sources(test_session PRIVATE src/windowchrome.cpp src/windowchrome.h)
     # Qt and OpenSSL DLLs are next to sshmanager.exe (windeployqt).
     set_tests_properties(core session PROPERTIES WORKING_DIRECTORY $<TARGET_FILE_DIR:sshmanager>)
   endif()
@@ -258,6 +269,9 @@ if(WIN32)
 
   # GetExtendedTcpTable, for the tunnel listening state.
   target_link_libraries(sshmanager PRIVATE iphlpapi ws2_32)
+
+  # Title bar integrated into the ribbon (native caption removed).
+  target_sources(sshmanager PRIVATE src/windowchrome.cpp src/windowchrome.h)
 
   # Runtime files next to the executable, so the build directory can be run
   # directly (Qt itself is added with windeployqt, see README):
