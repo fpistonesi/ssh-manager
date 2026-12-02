@@ -617,7 +617,13 @@ condividere qualche host con un altro tecnico bisogna dargli tutto o ricopiare a
 - **Interfaccia:** ribbon a schede con gruppi compatti; vista a schede oltre a quella MDI;
   pannelli agganciabili con posizione/dimensione salvate e "Ripristina layout"; icona nella
   tray; tema Sistema/Chiaro/Scuro in stile Microsoft 365 (Fusion + QSS, cambio dal vivo); tema e
-  lingua in menu a tendina.
+  lingua in menu a tendina. Su Windows barra del titolo integrata nella riga delle schede della
+  ribbon (`windowchrome.cpp`, Visualizza › Aspetto, attiva per default): si toglie solo la
+  didascalia in `WM_NCCALCSIZE`, come Windows Terminal, quindi bordi, ombra, angoli arrotondati,
+  Snap, layout di Snap sul pulsante ingrandisci e menu di sistema restano nativi. Scartato
+  `Qt::ExpandedClientAreaHint` di Qt 6.10 (ridimensiona dentro l'area client, riconosce la
+  didascalia con un clic sintetico, margini sfasati di 2 px). Le finestre staccate tengono la
+  barra di Windows.
 - **Albero connessioni:** indicatore filtri attivi; colonne ridimensionabili e colonne opzionali
   Destinazione/Preferito (★)/Tag; ordinamento manuale con trascinamento (anche tra cartelle) o
   alfabetico naturale, e riordino alfabetico permanente dell'archivio; nuova cartella al livello

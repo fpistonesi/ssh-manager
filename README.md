@@ -166,6 +166,9 @@ OpenSSH client that ships with Windows (*Settings › Optional features › Open
   tag, for every session, or started by hand), optional deletion after a number of days, and
   "Save output" for the scrollback.
 - Light, dark and system themes, switched live.
+- On Windows, a title bar integrated into the ribbon (*View › Appearance*, on by default): the
+  tab row drags the window and holds the minimize, maximize and close buttons, while borders,
+  shadow, Snap, Snap Layouts and the system menu stay native.
 - English and Italian user interface.
 
 ### Tools
