@@ -1448,6 +1448,7 @@ void MainWindow::setRibbonCollapsed(bool collapsed)
     collapseRibbonAction_->setText(collapsed ? tr("Espandi la ribbon") : tr("Comprimi la ribbon"));
     if (!ribbon_ || !ribbonDock_)
         return;
+    updateRibbonTabHighlight();
 
     if (collapsed) {
         // The tab row: the tab bar, or the corner widgets when taller (the
@@ -1483,6 +1484,8 @@ void MainWindow::showRibbonPopup(int index)
         for (QToolButton *button : ribbonPopupTabs_->findChildren<QToolButton *>())
             connect(button, &QToolButton::triggered, popup, &QWidget::hide);
         ribbonPopup_ = popup;
+        // However it closes (command, click outside, Esc), eventFilter() (on
+        // qApp) clears the tab highlight.
     }
     ribbonPopupTabs_->setCurrentIndex(index);
     // The page's own height: QTabWidget::sizeHint() still counts the hidden
@@ -1495,6 +1498,25 @@ void MainWindow::showRibbonPopup(int index)
     ribbonPopup_->setGeometry(QRect(origin, QSize(width(), pageHeight
                                                                + 2 * static_cast<QFrame *>(ribbonPopup_)->frameWidth())));
     ribbonPopup_->show();
+    updateRibbonTabHighlight();
+}
+
+// Collapsed ribbon with no page showing: the current tab looks like the
+// others (QTabBar always has a current tab, so this is done in the style
+// sheet through the "pageHidden" property).
+void MainWindow::updateRibbonTabHighlight()
+{
+    if (!ribbon_)
+        return;
+    const bool hidden = collapseRibbonAction_->isChecked()
+                        && !(ribbonPopup_ && ribbonPopup_->isVisible());
+    if (ribbon_->property("pageHidden").toBool() == hidden)
+        return;
+    ribbon_->setProperty("pageHidden", hidden);
+    QTabBar *bar = ribbon_->tabBar();
+    bar->style()->unpolish(bar);
+    bar->style()->polish(bar);
+    bar->update();
 }
 
 void MainWindow::createRowTools()
@@ -6855,6 +6877,25 @@ void MainWindow::closeEvent(QCloseEvent *event)
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 {
+    if (ribbonPopup_ && watched == ribbonPopup_ && event->type() == QEvent::Hide) {
+        updateRibbonTabHighlight();
+        // While the popup was open it had the mouse: the tab bar missed the
+        // cursor leaving and still shows a tab as hovered. Tell it where the
+        // cursor is now.
+        QTimer::singleShot(0, this, [this] {
+            if (!ribbon_)
+                return;
+            QTabBar *bar = ribbon_->tabBar();
+            const QPointF global = QCursor::pos();
+            const QPointF local = bar->mapFromGlobal(global);
+            const bool inside = bar->rect().contains(local.toPoint());
+            QHoverEvent hover(inside ? QEvent::HoverMove : QEvent::HoverLeave, local, global,
+                              QPointF(-1, -1));
+            QCoreApplication::sendEvent(bar, &hover);
+            bar->update();
+        });
+    }
+
     // A click in the main session area: its sessions are the ones in use
     // again (until then the ribbon acts on the last detached session).
     if (lastDetached_ && event->type() == QEvent::MouseButtonPress && watched->isWidgetType()

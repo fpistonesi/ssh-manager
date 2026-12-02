@@ -81,6 +81,7 @@ private:
     // a click on a tab shows its page in a popup.
     void setRibbonCollapsed(bool collapsed);
     void showRibbonPopup(int index);
+    void updateRibbonTabHighlight();
     // Search field, collapse, settings and help on the tab row: inside the
     // integrated title bar, or the ribbon's right corner without it.
     void createRowTools();
