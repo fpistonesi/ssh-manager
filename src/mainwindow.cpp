@@ -1485,8 +1485,14 @@ void MainWindow::showRibbonPopup(int index)
         ribbonPopup_ = popup;
     }
     ribbonPopupTabs_->setCurrentIndex(index);
+    // The page's own height: QTabWidget::sizeHint() still counts the hidden
+    // tab bar, which left an empty band under the commands. Pages are fixed
+    // height (see addTab in createRibbon).
+    QWidget *page = ribbonPopupTabs_->currentWidget();
+    const int pageHeight = page ? page->maximumHeight() : ribbonPopupTabs_->sizeHint().height();
+    ribbonPopupTabs_->setFixedHeight(pageHeight);
     const QPoint origin = mapToGlobal(QPoint(0, titlerow::bottom(this, ribbon_)));
-    ribbonPopup_->setGeometry(QRect(origin, QSize(width(), ribbonPopupTabs_->sizeHint().height()
+    ribbonPopup_->setGeometry(QRect(origin, QSize(width(), pageHeight
                                                                + 2 * static_cast<QFrame *>(ribbonPopup_)->frameWidth())));
     ribbonPopup_->show();
 }
