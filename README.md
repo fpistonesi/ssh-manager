@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue.svg" alt="License: GPL v3"></a>
-  <img src="https://img.shields.io/badge/version-1.2.0-2f81f7.svg" alt="Version 1.2.0">
+  <img src="https://img.shields.io/badge/version-1.2.1-2f81f7.svg" alt="Version 1.2.1">
   <img src="https://img.shields.io/badge/Qt-6-41cd52.svg" alt="Qt 6">
   <img src="https://img.shields.io/badge/C%2B%2B-17-00599c.svg" alt="C++17">
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey.svg" alt="Platforms: Windows, Linux">
@@ -87,7 +87,7 @@ the server monitoring bar. Every screenshot shows the real app against a test se
 
 | Platform | Package |
 |---|---|
-| **Windows 10 1809+ / 11 (x64)** | `SSHManager-1.2.0-win64.zip` from the [Releases](https://github.com/fpistonesi/ssh-manager/releases) page: portable, no installation, no administrator rights |
+| **Windows 10 1809+ / 11 (x64)** | `SSHManager-1.2.1-win64.zip` from the [Releases](https://github.com/fpistonesi/ssh-manager/releases) page: portable, no installation, no administrator rights |
 | **Linux** | build from source, see [Building on Linux](#building-on-linux) |
 | **macOS** | untested, see [Building on macOS](#building-on-macos-untested) |
 
