@@ -909,8 +909,8 @@ Ciphers=aes256-gcm@openssh.com</translation>
         </message>
         <message>
             <location filename="../src/connectiondialog.cpp" line="0" />
-            <source>All'apertura imposta nella shell bash del server un PROMPT_COMMAND che comunica la cartella corrente a ogni prompt (OSC 7); con tmux serve la versione 3.3 o successiva. Vale per le sessioni aperte dopo averla attivata. Un .bashrc che riassegna PROMPT_COMMAND lo annulla; le shell che comunicano già la cartella da sé non hanno bisogno di questa opzione.</source>
-            <translation>All'apertura imposta nella shell bash del server un PROMPT_COMMAND che comunica la cartella corrente a ogni prompt (OSC 7); con tmux serve la versione 3.3 o successiva. Vale per le sessioni aperte dopo averla attivata. Un .bashrc che riassegna PROMPT_COMMAND lo annulla; le shell che comunicano già la cartella da sé non hanno bisogno di questa opzione.</translation>
+            <source>All'apertura la shell del server (bash o zsh) comunica la cartella corrente a ogni prompt (OSC 7), anche se .bashrc o .zshrc riassegnano PROMPT_COMMAND; con tmux serve la versione 3.3 o successiva. Vale per le sessioni aperte dopo averla attivata. Le shell che comunicano già la cartella da sé non hanno bisogno di questa opzione.</source>
+            <translation>All'apertura la shell del server (bash o zsh) comunica la cartella corrente a ogni prompt (OSC 7), anche se .bashrc o .zshrc riassegnano PROMPT_COMMAND; con tmux serve la versione 3.3 o successiva. Vale per le sessioni aperte dopo averla attivata. Le shell che comunicano già la cartella da sé non hanno bisogno di questa opzione.</translation>
         </message>
     </context>
     <context>

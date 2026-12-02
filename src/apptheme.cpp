@@ -224,6 +224,8 @@ QTabWidget#ribbon::pane { background: @surface; border: 1px solid @border; borde
 QTabWidget#ribbon > QStackedWidget { background: @surface; border: 1px solid @border; border-radius: 6px; }
 QTabWidget#ribbon > QTabBar::tab { font-weight: 400; padding: 6px 14px; }
 QTabWidget#ribbon > QTabBar::tab:selected { color: @accent; border-bottom: 3px solid @accent; font-weight: 600; }
+QTabWidget#ribbon[pageHidden="true"] > QTabBar::tab:selected { color: @textMuted; border-bottom: 3px solid transparent; font-weight: 400; }
+QTabWidget#ribbon[pageHidden="true"] > QTabBar::tab:selected:hover { background: @hover; border-radius: 4px; }
 QTabWidget#ribbon QScrollArea, QTabWidget#ribbon QScrollArea > QWidget > QWidget { background: transparent; }
 QTabWidget#ribbon QToolButton { background: transparent; color: @text; border: 1px solid transparent; border-radius: 4px; padding: 3px 6px; }
 QTabWidget#ribbon QToolButton:hover { background: @hover; }

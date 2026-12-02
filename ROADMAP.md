@@ -6,7 +6,7 @@ rapportati allo sforzo. Lo stato indica cosa è già stato iniziato.
 I punti 20–27 vengono dal confronto con MobaXterm: dettagli, motivazioni e piano di
 implementazione in [docs/confronto-mobaxterm.md](docs/confronto-mobaxterm.md).
 
-## Stato (2 dicembre 2026, versione 1.2.0)
+## Stato (2 dicembre 2026, versione 1.2.1)
 
 | | Punti |
 |---|---|
@@ -14,9 +14,11 @@ implementazione in [docs/confronto-mobaxterm.md](docs/confronto-mobaxterm.md).
 | **In corso** | 15 (accessibilità), 16 (pacchetti Linux, CI), 20 (manca l'import da MobaXterm) |
 | **Da fare** | 25 seriale e Telnet, 23 RDP/VNC via tunnel (milestone M5); 13 sicurezza locale; 28 solo su richiesta |
 
-Milestone M1–M4 e M6 chiuse (M1 tranne MobaXterm). Ultimo rilascio: **1.2.0**, pacchetto Windows
-portabile `SSHManager-1.2.0-win64.zip`: barra del titolo integrata, ribbon riorganizzata con la
-finestra Impostazioni, caratteri AltGr nel terminale. Il [README](README.md) mostra le funzioni
+Milestone M1–M4 e M6 chiuse (M1 tranne MobaXterm). Ultimo rilascio: **1.2.1**, pacchetto Windows
+portabile `SSHManager-1.2.1-win64.zip`, correzioni alla 1.2.0: il pannello File segue la cartella
+anche con un `.bashrc` che riassegna `PROMPT_COMMAND` e con zsh; nessuna scheda evidenziata con la
+ribbon compressa. La 1.2.0 ha portato la barra del titolo integrata, la ribbon riorganizzata con la
+finestra Impostazioni e i caratteri AltGr nel terminale. Il [README](README.md) mostra le funzioni
 con schermate dell'app vera.
 
 ## Priorità alta
@@ -241,13 +243,17 @@ riportava la cartella locale; la patch 0004 (`reportedWorkingUrl()`, rilevata da
 altre) dà l'URL ricevuto. Opzione per connessione "Il pannello File segue la cartella del
 terminale" (scheda Terminale, gruppo Comando all'avvio): il comando remoto esporta un
 `PROMPT_COMMAND` che emette OSC 7 (con `%`, `#` e `?` codificati) e poi apre la shell di login,
-quindi nulla viene digitato a vista; vale per bash, anche le shell che emettono OSC 7 da sé sono
-seguite. Pulsante "Segui" nel pannello (attivo per default): il lato remoto va nella cartella
+quindi nulla viene digitato a vista. Per bash e zsh l'hook è installato dopo i file di avvio
+dell'utente (bash con un `--rcfile` temporaneo che carica gli stessi file di una shell di login,
+zsh con uno `ZDOTDIR` temporaneo e un hook `precmd`; entrambi si cancellano all'avvio), così un
+`.bashrc` che riassegna `PROMPT_COMMAND` non lo perde; le altre shell hanno solo il
+`PROMPT_COMMAND` esportato, e anche le shell che emettono OSC 7 da sé sono seguite. Pulsante "Segui" nel pannello (attivo per default): il lato remoto va nella cartella
 della shell, anche all'apertura del pannello e passando da una finestra all'altra della stessa
 connessione; le cartelle che SFTP non riesce a leggere compaiono solo nella riga di stato. Il primo
 host che comunica la cartella è quello della sessione: un ssh annidato verso un altro host non
 sposta il pannello. Dentro tmux (3.3 o successivo) l'hook passa dal passthrough di tmux e lo
-attiva solo per il proprio riquadro; `set-environment` lo porta anche alle finestre aperte dopo.
+attiva solo per il proprio riquadro; l'opzione di sessione `default-command` fa partire anche le
+finestre aperte dopo dallo stesso script.
 Se la sessione in primo piano non comunica la cartella ed è stata aperta senza l'opzione, il
 pannello spiega cosa fare. Prova in `test_session` contro un container con bash: cartella con
 spazio, `#` e `?`, cartella non leggibile senza finestre di errore, "Segui" spento, tmux con
@@ -530,7 +536,7 @@ in cui una regressione silenziosa costa cara.
 
 Stato: packaging Windows con `packaging/windows/package.ps1` (build Release, `windeployqt`,
 licenze, verifica delle DLL e dell'avvio dal pacchetto, zip portabile, installer Inno Setup
-facoltativo) e icona/versione nell'eseguibile; rilasci 1.0.0, 1.1.0 e 1.2.0 (solo zip). Test automatici
+facoltativo) e icona/versione nell'eseguibile; rilasci 1.0.0, 1.1.0, 1.2.0 e 1.2.1 (solo zip). Test automatici
 con QtTest e ctest, compilati quando Qt Test è disponibile: `test_core` (TOTP, helper askpass,
 filtro dei log, backup del vault, comandi ssh, tmux e OSC 7, riapertura delle sessioni, barra di
 monitoraggio, regole di evidenziazione, lettura delle chiavi per il controllo credenziali) e
@@ -683,5 +689,6 @@ passi, per milestone:
 6. **M6 — Rifiniture** (anticipata rispetto a M5): barra di monitoraggio (26) ed evidenziazione
    (27) fatte; registrazione avanzata (28) solo se serve per audit.
 7. **Rilascio 1.1.0:** fatto (zip portabile per Windows), README con schermate.
-8. **Rilascio 1.2.0:** fatto: barra del titolo integrata, ribbon riorganizzata, Impostazioni.
+8. **Rilascio 1.2.0:** fatto: barra del titolo integrata, ribbon riorganizzata, Impostazioni;
+   1.2.1 con le correzioni (pannello File con bash/zsh personalizzati, schede della ribbon compressa).
 9. **M5 — Protocolli** (prossimo passo): seriale e Telnet (25), RDP/VNC via tunnel (23).
