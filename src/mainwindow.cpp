@@ -12,6 +12,9 @@
 #include "localshells.h"
 #include "vault.h"
 #include "vaultbackup.h"
+#include "settingsdialog.h"
+#include "titlerow.h"
+#include <QTableWidget>
 #ifdef _WIN32
 #include "windowchrome.h"
 #endif
@@ -238,13 +241,14 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     menuBar()->hide();
     setCentralWidget(mdi_);
 
-    auto *ribbonDock = new QDockWidget(this);
-    ribbonDock->setObjectName(QStringLiteral("ribbonDock"));
-    ribbonDock->setFeatures(QDockWidget::NoDockWidgetFeatures);
-    ribbonDock->setTitleBarWidget(new QWidget(ribbonDock));
-    ribbonDock->setWidget(createRibbon(ribbonDock));
-    ribbonDock->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    addDockWidget(Qt::TopDockWidgetArea, ribbonDock);
+    ribbonDock_ = new QDockWidget(this);
+    ribbonDock_->setObjectName(QStringLiteral("ribbonDock"));
+    ribbonDock_->setFeatures(QDockWidget::NoDockWidgetFeatures);
+    ribbonDock_->setTitleBarWidget(new QWidget(ribbonDock_));
+    ribbon_ = createRibbon(ribbonDock_);
+    ribbonDock_->setWidget(ribbon_);
+    ribbonDock_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    addDockWidget(Qt::TopDockWidgetArea, ribbonDock_);
     setCorner(Qt::TopLeftCorner, Qt::TopDockWidgetArea);
     setCorner(Qt::TopRightCorner, Qt::TopDockWidgetArea);
 
@@ -257,17 +261,19 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
         refreshThemeDependentUi();
     });
 
-    // Size buttons against the final style/font so narrow ribbons scroll
-    // instead of eliding their labels.
-    if (auto *ribbon = findChild<QTabWidget *>(QStringLiteral("ribbon"))) {
-        ribbon->ensurePolished();
-        for (QToolButton *button : ribbon->findChildren<QToolButton *>()) {
-            const int textWidth = button->fontMetrics().horizontalAdvance(button->text());
-            button->setMinimumWidth(qMax(button->minimumWidth(),
-                                         qMax(button->sizeHint().width(), textWidth + 20)));
-        }
-        ribbonDock->setMinimumHeight(ribbon->sizeHint().height());
-    }
+    fitRibbonButtons(ribbon_);
+    ribbonDock_->setMinimumHeight(ribbon_->sizeHint().height());
+
+    // Collapsed ribbon: a click on a tab shows its page in a popup; a double
+    // click on a tab collapses or expands it (like Office).
+    connect(ribbon_, &QTabWidget::tabBarClicked, this, [this](int index) {
+        if (index >= 0 && collapseRibbonAction_->isChecked())
+            QTimer::singleShot(0, this, [this, index] { showRibbonPopup(index); });
+    });
+    connect(ribbon_, &QTabWidget::tabBarDoubleClicked, this, [this](int index) {
+        if (index >= 0)
+            collapseRibbonAction_->toggle();
+    });
 
     autoLockTimer_ = new QTimer(this);
     autoLockTimer_->setSingleShot(true);
@@ -290,18 +296,19 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 
 #ifdef _WIN32
     // After createTray(): the title bar shows the window icon.
-    if (auto *ribbon = findChild<QTabWidget *>(QStringLiteral("ribbon"))) {
-        chrome_ = new WindowChrome(this, ribbon);
-        chrome_->setEnabled(titleBarAction_->isChecked());
-    }
+    chrome_ = new WindowChrome(this, ribbon_);
+    chrome_->setEnabled(titleBarAction_->isChecked());
 #endif
 #if defined(Q_OS_MACOS) && defined(SSHMANAGER_TITLE_BAR)
     // Before the first show: the window is created with the flags.
-    if (auto *ribbon = findChild<QTabWidget *>(QStringLiteral("ribbon"))) {
-        macChrome_ = new MacWindowChrome(this, ribbon);
-        macChrome_->setEnabled(titleBarAction_->isChecked());
-    }
+    macChrome_ = new MacWindowChrome(this, ribbon_);
+    macChrome_->setEnabled(titleBarAction_->isChecked());
 #endif
+    createRowTools();
+    placeRowTools();
+    // Once laid out: the collapsed height is the tab row's.
+    if (collapseRibbonAction_->isChecked())
+        QTimer::singleShot(0, this, [this] { setRibbonCollapsed(true); });
 
     qApp->installEventFilter(this);
 
@@ -471,10 +478,6 @@ void MainWindow::refreshThemedIcons()
     gridAction_->setIcon(layoutIcon(3));
     cascadeAction_->setIcon(layoutIcon(4));
     tabbedViewAction_->setIcon(layoutIcon(5));
-    if (themeButton_)
-        themeButton_->setIcon(icons::get(QStringLiteral("theme")));
-    if (languageButton_)
-        languageButton_->setIcon(icons::get(QStringLiteral("language")));
 }
 
 void MainWindow::setLanguage(const QString &language)
@@ -1042,8 +1045,35 @@ void MainWindow::createActions()
         if (macChrome_)
             macChrome_->setEnabled(on);
 #endif
+        placeRowTools();
+        if (collapseRibbonAction_->isChecked())
+            setRibbonCollapsed(true); // the row height may have changed
     });
 #endif
+
+    settingsAction_ = new QAction(icons::get(QStringLiteral("settings")), tr("Impostazioni…"), this);
+    settingsAction_->setIconText(tr("Impostazioni"));
+    // QKeySequence::Preferences is empty on Windows.
+    settingsAction_->setShortcut(QKeySequence(QStringLiteral("Ctrl+,")));
+    settingsAction_->setToolTip(
+        tr("Preferenze: tema, lingua, riconnessione, monitoraggio, evidenziazione, log, blocco "
+           "automatico (Ctrl+,)"));
+    connect(settingsAction_, &QAction::triggered, this, &MainWindow::showSettings);
+
+    shortcutsAction_ = new QAction(icons::get(QStringLiteral("keyboard")),
+                                   tr("Scorciatoie da tastiera…"), this);
+    connect(shortcutsAction_, &QAction::triggered, this, &MainWindow::showShortcuts);
+
+    collapseRibbonAction_ = new QAction(icons::get(QStringLiteral("collapse")),
+                                        tr("Comprimi la ribbon"), this);
+    collapseRibbonAction_->setCheckable(true);
+    collapseRibbonAction_->setChecked(
+        QSettings().value(QStringLiteral("view/ribbonCollapsed"), false).toBool());
+    collapseRibbonAction_->setShortcut(QKeySequence(QStringLiteral("Ctrl+F1")));
+    collapseRibbonAction_->setToolTip(
+        tr("Lascia solo la riga delle schede; un clic su una scheda ne mostra i comandi (Ctrl+F1, "
+           "o doppio clic su una scheda)"));
+    connect(collapseRibbonAction_, &QAction::toggled, this, &MainWindow::setRibbonCollapsed);
 
     tabbedViewAction_ = new QAction(tr("Vista a schede"), this);
     tabbedViewAction_->setIconText(tr("Schede"));
@@ -1149,7 +1179,8 @@ void MainWindow::createActions()
         tileHorizontalAction_,   gridAction_,           cascadeAction_,
         tabbedViewAction_,       maximizeSessionAction_,  restoreSessionAction_, previousSessionAction_,
         nextSessionAction_,      fullScreenAction_,     detachAction_,
-        splitRightAction_,       splitDownAction_,
+        splitRightAction_,       splitDownAction_,      settingsAction_,
+        collapseRibbonAction_,
     };
     for (QAction *action : globalActions)
         addAction(action);
@@ -1161,23 +1192,94 @@ void MainWindow::createActions()
     updateSessionAction();
 }
 
-QWidget *MainWindow::createRibbon(QWidget *parent)
+void MainWindow::createRibbonMenus()
 {
+    if (manageMenuAction_)
+        return;
+    // A ribbon button that only opens a menu: `nullptr` is a separator.
+    const auto menuAction = [this](const QString &text, const char *icon, const QString &toolTip,
+                                   const QList<QAction *> &actions) {
+        auto *action = new QAction(icons::get(QString::fromLatin1(icon)), text, this);
+        action->setToolTip(toolTip);
+        action->setProperty("menuOnly", true);
+        auto *menu = new QMenu(this);
+        for (QAction *item : actions) {
+            if (item)
+                menu->addAction(item);
+            else
+                menu->addSeparator();
+        }
+        action->setMenu(menu);
+        return action;
+    };
+
+    manageMenuAction_ = menuAction(
+        tr("Gestisci"), "manage",
+        tr("Cartelle, modifica, duplicazione, preferiti e chiavi SSH della connessione selezionata"),
+        {newFolderAction_, editAction_, duplicateAction_, renameAction_, favoriteAction_,
+         deleteAction_, nullptr, generateKeyAction_, copyKeyAction_});
+    arrangeMenuAction_ = menuAction(
+        tr("Disponi"), "arrange", tr("Disposizione delle finestre delle sessioni"),
+        {tileAction_, gridAction_, tileVerticalAction_, tileHorizontalAction_, cascadeAction_,
+         nullptr, maximizeSessionAction_, restoreSessionAction_});
+    QList<QAction *> panels;
+    for (QDockWidget *dock : {connectionsDock_, sessionDock_, tunnelDock_, snippetDock_,
+                              historyDock_, filesDock_}) {
+        if (dock)
+            panels << dock->toggleViewAction();
+    }
+    panels << nullptr << resetLayoutAction_;
+    panelsMenuAction_ = menuAction(tr("Pannelli"), "panels", tr("Mostra o nascondi i pannelli"),
+                                   panels);
+    themeMenuAction_ = menuAction(tr("Tema"), "theme",
+                                  tr("Tema dell'applicazione: di sistema, chiaro o scuro"),
+                                  themeActions_);
+    importMenuAction_ = menuAction(
+        tr("Importa"), "import",
+        tr("Connessioni da un archivio esportato, da ~/.ssh/config o da PuTTY"),
+        {importAction_, importSshConfigAction_, importPuttyAction_});
+    exportMenuAction_ = menuAction(
+        tr("Esporta"), "export",
+        tr("Connessioni in un archivio cifrato o in blocchi per ~/.ssh/config"),
+        {exportAction_, exportSshConfigAction_});
+    backupMenuAction_ = menuAction(
+        tr("Backup"), "backup",
+        tr("Copia dell'archivio cifrato, backup automatici e ripristino"),
+        {backupAction_, backupsAction_});
+
+    // Reachability: the check box, and "check now" from its arrow.
+    auto *reachability = new QMenu(this);
+    reachability->addAction(checkReachabilityAction_);
+    reachabilityAction_->setMenu(reachability);
+}
+
+QTabWidget *MainWindow::createRibbon(QWidget *parent)
+{
+    createRibbonMenus();
+
     auto *tabs = new QTabWidget(parent);
     tabs->setObjectName(QStringLiteral("ribbon"));
     tabs->setDocumentMode(true);
     tabs->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     tabs->tabBar()->setExpanding(false);
 
-    auto makeButton = [](QAction *action, QWidget *parentWidget) {
+    // Buttons for menu-only actions open the menu on click; other actions
+    // with a menu run on click and show the menu from the arrow.
+    const auto popupMode = [](QToolButton *button, QAction *action) {
+        if (action->property("menuOnly").toBool())
+            button->setPopupMode(QToolButton::InstantPopup);
+        else if (action->menu())
+            button->setPopupMode(QToolButton::MenuButtonPopup);
+    };
+
+    auto makeButton = [&](QAction *action, QWidget *parentWidget) {
         auto *button = new QToolButton(parentWidget);
         button->setDefaultAction(action);
         button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
         button->setIconSize(QSize(20, 20));
         button->setAutoRaise(true);
+        popupMode(button, action);
         // Keep the whole label: narrow ribbons scroll instead of eliding.
-        if (action->menu())
-            button->setPopupMode(QToolButton::MenuButtonPopup);
         button->setMinimumWidth(qMax(64, button->sizeHint().width()));
         button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
         return button;
@@ -1185,38 +1287,29 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
 
     // Compact variant: small icon beside the label, so two of them stack in
     // the height of one large button.
-    auto makeSmallButton = [](QAction *action, QWidget *parentWidget) {
+    auto makeSmallButton = [&](QAction *action, QWidget *parentWidget) {
         auto *button = new QToolButton(parentWidget);
         button->setDefaultAction(action);
         button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
         button->setIconSize(QSize(16, 16));
         button->setAutoRaise(true);
         button->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-        // Actions with a menu: click runs the action, the arrow shows the menu.
-        if (action->menu())
-            button->setPopupMode(QToolButton::MenuButtonPopup);
+        popupMode(button, action);
         return button;
     };
 
     // Lays small items out column by column, two per column, top aligned.
-    auto makeStackOf = [](const QList<QWidget *> &items, QWidget *parentWidget) {
+    auto makeStack = [&](const QList<QAction *> &actions, QWidget *parentWidget) {
         auto *stack = new QWidget(parentWidget);
         auto *grid = new QGridLayout(stack);
         grid->setContentsMargins(0, 0, 0, 0);
         grid->setHorizontalSpacing(2);
         grid->setVerticalSpacing(0);
-        for (int i = 0; i < items.size(); ++i) {
-            items.at(i)->setParent(stack);
-            grid->addWidget(items.at(i), i % 2, i / 2, Qt::AlignLeft | Qt::AlignTop);
-        }
+        for (int i = 0; i < actions.size(); ++i)
+            grid->addWidget(makeSmallButton(actions.at(i), stack), i % 2, i / 2,
+                            Qt::AlignLeft | Qt::AlignTop);
         grid->setRowStretch(2, 1);
         return stack;
-    };
-    auto makeStack = [&](const QList<QAction *> &actions, QWidget *parentWidget) {
-        QList<QWidget *> buttons;
-        for (QAction *action : actions)
-            buttons << makeSmallButton(action, parentWidget);
-        return makeStackOf(buttons, parentWidget);
     };
 
     auto makeGroup = [&](const QString &caption, const QList<QWidget *> &items,
@@ -1250,61 +1343,6 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
         return separator;
     };
 
-    // Small button with the auto-lock delay menu.
-    auto makeAutoLockButton = [this](QWidget *parentWidget) {
-        auto *button = new QToolButton(parentWidget);
-        button->setText(tr("Blocco automatico"));
-        button->setToolTip(tr("Blocca l'archivio dopo un periodo di inattività"));
-        button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        button->setIcon(icons::get(QStringLiteral("timer")));
-        button->setIconSize(QSize(16, 16));
-        button->setAutoRaise(true);
-        button->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-        button->setPopupMode(QToolButton::InstantPopup);
-
-        auto *menu = new QMenu(button);
-        button->setMenu(menu);
-        connect(menu, &QMenu::aboutToShow, this, [this, menu] {
-            menu->clear();
-            const QList<QPair<int, QString>> options = {
-                {1, tr("Dopo 1 minuto")},   {5, tr("Dopo 5 minuti")},
-                {15, tr("Dopo 15 minuti")}, {30, tr("Dopo 30 minuti")},
-                {60, tr("Dopo 60 minuti")}, {0, tr("Mai")},
-            };
-            for (const QPair<int, QString> &option : options) {
-                QAction *action = menu->addAction(option.second);
-                action->setCheckable(true);
-                action->setChecked(option.first == autoLockMinutes_);
-                connect(action, &QAction::triggered, this,
-                        [this, minutes = option.first] { setAutoLockMinutes(minutes); });
-            }
-        });
-        return button;
-    };
-
-    // Large button that opens a menu of exclusive choices.
-    auto makeDropdown = [&](const QString &text, const QString &toolTip,
-                            const QList<QAction *> &actions, QWidget *parentWidget) {
-        auto *button = new QToolButton(parentWidget);
-        button->setText(text);
-        button->setToolTip(toolTip);
-        button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
-        button->setIconSize(QSize(20, 20));
-        button->setAutoRaise(true);
-        button->setPopupMode(QToolButton::InstantPopup);
-        auto *menu = new QMenu(button);
-        menu->addActions(actions);
-        button->setMenu(menu);
-        button->setMinimumWidth(qMax(64, button->sizeHint().width()));
-        button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
-        return button;
-    };
-    themeButton_ = makeDropdown(tr("Tema"), tr("Tema dell'applicazione: di sistema, chiaro o scuro"),
-                                themeActions_, tabs);
-    languageButton_ = makeDropdown(tr("Lingua"), tr("Lingua dell'interfaccia (al prossimo avvio)"),
-                                   languageActions_, tabs);
-    refreshThemedIcons();
-
     auto addTab = [&](const QString &name, const QList<QWidget *> &groups) {
         auto *content = new QWidget;
         auto *layout = new QHBoxLayout(content);
@@ -1331,22 +1369,22 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
         tabs->addTab(scroll, name);
     };
 
-    // Frequent actions are large buttons; occasional ones are small, stacked
-    // two per column.
+    // Lock while unlocked, Unlock while locked (see applyLockedState).
+    QToolButton *lockButton = makeButton(locked_ ? unlockAction_ : lockAction_, tabs);
+    lockButtons_ << lockButton;
+
+    // Each tab acts on one thing: connections, the active session, the
+    // window, the archive. Preferences are in Settings (Ctrl+,), help in the
+    // "?" of the tab row, every command in the palette (Ctrl+K).
     addTab(tr("Connessioni"),
            {makeGroup(tr("Connetti"),
-                      {makeButton(connectAction_, tabs), makeButton(quickAction_, tabs),
+                      {makeButton(connectAction_, tabs), makeButton(newConnectionAction_, tabs),
                        makeStack({localTerminalAction_, transferAction_}, tabs)},
                       tabs),
-            makeGroup(tr("Tunnel"), {makeButton(startTunnelsAction_, tabs)}, tabs),
+            makeGroup(tr("Gestione"), {makeButton(manageMenuAction_, tabs)}, tabs),
             makeGroup(tr("Strumenti"),
-                      {makeStack({batchAction_, healthAction_}, tabs)}, tabs),
-            makeGroup(tr("Stato"),
-                      {makeStack({reachabilityAction_, checkReachabilityAction_}, tabs)}, tabs),
-            makeGroup(tr("Gestione"),
-                      {makeButton(newConnectionAction_, tabs),
-                       makeStack({newFolderAction_, editAction_, duplicateAction_, renameAction_,
-                                  favoriteAction_, deleteAction_},
+                      {makeStack({startTunnelsAction_, batchAction_, healthAction_,
+                                  reachabilityAction_},
                                  tabs)},
                       tabs)});
 
@@ -1355,82 +1393,300 @@ QWidget *MainWindow::createRibbon(QWidget *parent)
                       {makeButton(broadcastAction_, tabs), makeStack({includeAction_}, tabs)},
                       tabs),
             makeGroup(tr("Terminale"),
-                      {makeButton(terminalAction_, tabs), makeStack({autoReconnectAction_, offerRestoreAction_, monitorAction_}, tabs)},
-                      tabs),
-            makeGroup(tr("Evidenziazione"),
-                      {makeStack({highlightAction_, highlightRulesAction_}, tabs)}, tabs),
-            makeGroup(tr("Registrazione"),
-                      {makeButton(recordAction_, tabs),
-                       makeStack({saveOutputAction_, logSettingsAction_}, tabs)},
-                      tabs),
-            makeGroup(tr("Comandi"),
-                      {makeButton(newSnippetAction_, tabs),
-                       makeStack({snippetDock_->toggleViewAction(),
-                                  historyDock_->toggleViewAction()},
+                      {makeButton(terminalAction_, tabs),
+                       makeStack({highlightAction_, recordAction_, saveOutputAction_,
+                                  newSnippetAction_},
                                  tabs)},
                       tabs),
-            makeGroup(tr("Navigazione"),
-                      {makeStack({previousSessionAction_, nextSessionAction_,
-                                  closeSessionAction_, closeAllAction_},
+            makeGroup(tr("Finestra"),
+                      {makeStack({splitRightAction_, splitDownAction_, detachAction_,
+                                  fullScreenAction_},
                                  tabs)},
                       tabs)});
 
     addTab(tr("Visualizza"),
            {makeGroup(tr("Disposizione"),
-                      {makeButton(tabbedViewAction_, tabs),
-                       makeStack({tileAction_, gridAction_, tileVerticalAction_,
-                                  tileHorizontalAction_, cascadeAction_},
-                                 tabs)},
+                      {makeButton(tabbedViewAction_, tabs), makeButton(arrangeMenuAction_, tabs),
+                       makeButton(panelsMenuAction_, tabs)},
                       tabs),
-            makeGroup(tr("Aspetto"),
-                      {themeButton_, languageButton_
-#ifdef SSHMANAGER_TITLE_BAR
-                       , makeStack({titleBarAction_}, tabs)
-#endif
-                      },
-                      tabs),
-            makeGroup(tr("Finestra attiva"),
-                      {makeButton(fullScreenAction_, tabs),
-                       makeStack({detachAction_, maximizeSessionAction_, restoreSessionAction_},
-                                 tabs)},
-                      tabs),
-            makeGroup(tr("Dividi"), {makeStack({splitRightAction_, splitDownAction_}, tabs)},
-                      tabs),
-            makeGroup(tr("Pannelli"),
-                      {makeStack({connectionsDock_->toggleViewAction(),
-                                  sessionDock_->toggleViewAction(),
-                                  tunnelDock_->toggleViewAction(),
-                                  snippetDock_->toggleViewAction(),
-                                  historyDock_->toggleViewAction(),
-                                  filesDock_->toggleViewAction(), resetLayoutAction_},
-                                 tabs)},
+            makeGroup(tr("Preferenze"),
+                      {makeButton(themeMenuAction_, tabs), makeButton(settingsAction_, tabs)},
                       tabs)});
 
     addTab(tr("Archivio"),
            {makeGroup(tr("Dati"),
-                      {makeButton(saveAction_, tabs),
-                       makeStack({exportAction_, importAction_, backupAction_, backupsAction_},
-                                 tabs)},
+                      {makeButton(importMenuAction_, tabs), makeButton(exportMenuAction_, tabs),
+                       makeButton(backupMenuAction_, tabs)},
                       tabs),
-            makeGroup(tr("OpenSSH"),
-                      {makeStack({importSshConfigAction_, exportSshConfigAction_,
-                                  generateKeyAction_, copyKeyAction_},
-                                 tabs)},
-                      tabs),
-            makeGroup(tr("Altri client"), {makeStack({importPuttyAction_}, tabs)}, tabs),
             makeGroup(tr("Sicurezza"),
-                      {makeButton(lockAction_, tabs), makeButton(credentialAuditAction_, tabs),
-                       makeStackOf({makeSmallButton(unlockAction_, tabs),
-                                    makeSmallButton(changePasswordAction_, tabs),
-                                    makeAutoLockButton(tabs),
-                                    makeSmallButton(knownHostsAction_, tabs)},
-                                   tabs)},
+                      {lockButton, makeButton(credentialAuditAction_, tabs),
+                       makeStack({changePasswordAction_, knownHostsAction_}, tabs)},
                       tabs)});
 
-    addTab(tr("Aiuto"),
-           {makeGroup(tr("Informazioni"), {makeButton(aboutAction_, tabs)}, tabs)});
-
     return tabs;
+}
+
+void MainWindow::fitRibbonButtons(QTabWidget *ribbon)
+{
+    // Against the final style and font, so narrow ribbons scroll instead of
+    // eliding the labels.
+    ribbon->ensurePolished();
+    for (QToolButton *button : ribbon->findChildren<QToolButton *>()) {
+        const int textWidth = button->fontMetrics().horizontalAdvance(button->text());
+        button->setMinimumWidth(qMax(button->minimumWidth(),
+                                     qMax(button->sizeHint().width(), textWidth + 20)));
+    }
+}
+
+void MainWindow::setRibbonCollapsed(bool collapsed)
+{
+    QSettings().setValue(QStringLiteral("view/ribbonCollapsed"), collapsed);
+    if (ribbonPopup_)
+        ribbonPopup_->hide();
+    collapseRibbonAction_->setIcon(
+        icons::get(collapsed ? QStringLiteral("expand") : QStringLiteral("collapse")));
+    collapseRibbonAction_->setText(collapsed ? tr("Espandi la ribbon") : tr("Comprimi la ribbon"));
+    if (!ribbon_ || !ribbonDock_)
+        return;
+
+    if (collapsed) {
+        // The tab row: the tab bar, or the corner widgets when taller (the
+        // caption buttons of the integrated title bar).
+        int row = ribbon_->tabBar()->geometry().bottom() + 1;
+        for (Qt::Corner corner : {Qt::TopLeftCorner, Qt::TopRightCorner}) {
+            if (QWidget *widget = ribbon_->cornerWidget(corner); widget && widget->isVisible())
+                row = qMax(row, widget->geometry().bottom() + 1);
+        }
+        ribbon_->setFixedHeight(row);
+        ribbonDock_->setMinimumHeight(row);
+    } else {
+        ribbon_->setMinimumHeight(0);
+        ribbon_->setMaximumHeight(QWIDGETSIZE_MAX);
+        ribbonDock_->setMinimumHeight(ribbon_->sizeHint().height());
+    }
+}
+
+void MainWindow::showRibbonPopup(int index)
+{
+    if (!ribbonPopup_) {
+        auto *popup = new QFrame(this, Qt::Popup);
+        popup->setObjectName(QStringLiteral("ribbonPopup"));
+        popup->setFrameShape(QFrame::StyledPanel);
+        auto *layout = new QVBoxLayout(popup);
+        layout->setContentsMargins(0, 0, 0, 0);
+        ribbonPopupTabs_ = createRibbon(popup);
+        ribbonPopupTabs_->setObjectName(QStringLiteral("ribbonPopupTabs"));
+        ribbonPopupTabs_->tabBar()->hide();
+        layout->addWidget(ribbonPopupTabs_);
+        fitRibbonButtons(ribbonPopupTabs_);
+        // A command closes the popup (a menu item too, once chosen).
+        for (QToolButton *button : ribbonPopupTabs_->findChildren<QToolButton *>())
+            connect(button, &QToolButton::triggered, popup, &QWidget::hide);
+        ribbonPopup_ = popup;
+    }
+    ribbonPopupTabs_->setCurrentIndex(index);
+    // The page's own height: QTabWidget::sizeHint() still counts the hidden
+    // tab bar, which left an empty band under the commands. Pages are fixed
+    // height (see addTab in createRibbon).
+    QWidget *page = ribbonPopupTabs_->currentWidget();
+    const int pageHeight = page ? page->maximumHeight() : ribbonPopupTabs_->sizeHint().height();
+    ribbonPopupTabs_->setFixedHeight(pageHeight);
+    const QPoint origin = mapToGlobal(QPoint(0, titlerow::bottom(this, ribbon_)));
+    ribbonPopup_->setGeometry(QRect(origin, QSize(width(), pageHeight
+                                                               + 2 * static_cast<QFrame *>(ribbonPopup_)->frameWidth())));
+    ribbonPopup_->show();
+}
+
+void MainWindow::createRowTools()
+{
+    rowTools_ = new QWidget(this);
+    rowTools_->setObjectName(QStringLiteral("ribbonRowTools"));
+    auto *layout = new QHBoxLayout(rowTools_);
+    layout->setContentsMargins(4, 2, 6, 2);
+    layout->setSpacing(2);
+
+    // Looks like a search field, opens the palette: Ctrl+K made visible.
+    auto *search = new QToolButton(rowTools_);
+    search->setObjectName(QStringLiteral("ribbonSearch"));
+    search->setIcon(icons::get(QStringLiteral("search")));
+    search->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    // Compact: it only opens the palette, where the typing happens.
+    search->setText(tr("Cerca") + QStringLiteral("  ")
+                    + displayedShortcut(quickAction_).toString(QKeySequence::NativeText));
+    search->setToolTip(quickAction_->toolTip());
+    search->setStyleSheet(QStringLiteral(
+        "QToolButton#ribbonSearch { border: 1px solid palette(mid); border-radius: 5px;"
+        " padding: 1px 8px; background: palette(base); }"
+        "QToolButton#ribbonSearch:hover { border-color: palette(highlight); }"));
+    connect(search, &QToolButton::clicked, quickAction_, &QAction::trigger);
+    const auto syncSearch = [this, search] { search->setEnabled(quickAction_->isEnabled()); };
+    connect(quickAction_, &QAction::changed, search, syncSearch);
+    syncSearch();
+    layout->addWidget(search);
+    layout->addSpacing(6);
+
+    const auto iconButton = [this](QAction *action) {
+        auto *button = new QToolButton(rowTools_);
+        button->setDefaultAction(action);
+        button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        button->setAutoRaise(true);
+        button->setIconSize(QSize(16, 16));
+        return button;
+    };
+    collapseButton_ = iconButton(collapseRibbonAction_);
+    layout->addWidget(collapseButton_);
+    layout->addWidget(iconButton(settingsAction_));
+
+    auto *help = new QToolButton(rowTools_);
+    help->setIcon(icons::get(QStringLiteral("help")));
+    help->setToolTip(tr("Aiuto"));
+    help->setAutoRaise(true);
+    help->setIconSize(QSize(16, 16));
+    help->setPopupMode(QToolButton::InstantPopup);
+    help->setStyleSheet(QStringLiteral("QToolButton::menu-indicator { image: none; width: 0; }"));
+    auto *helpMenu = new QMenu(help);
+    helpMenu->addAction(shortcutsAction_);
+    helpMenu->addAction(aboutAction_);
+    help->setMenu(helpMenu);
+    layout->addWidget(help);
+}
+
+void MainWindow::placeRowTools()
+{
+    if (!rowTools_ || !ribbon_)
+        return;
+#ifdef _WIN32
+    if (chrome_ && chrome_->isEnabled()) {
+        chrome_->setTools(rowTools_);
+        return;
+    }
+#endif
+    ribbon_->setCornerWidget(rowTools_, Qt::TopRightCorner);
+    rowTools_->show();
+}
+
+QKeySequence MainWindow::displayedShortcut(const QAction *action)
+{
+    // The shortcut that also works in a terminal (Ctrl+Shift+W, not Ctrl+W,
+    // which the shell gets there).
+    for (const QKeySequence &sequence : action->shortcuts()) {
+        if (!sequence.isEmpty() && !SessionView::isShellKey(sequence[0]))
+            return sequence;
+    }
+    return action->shortcut();
+}
+
+void MainWindow::showSettings()
+{
+    using Item = SettingsDialog::Item;
+    QList<SettingsDialog::Page> pages;
+
+    SettingsDialog::Page general{tr("Generale"), {}};
+    SettingsDialog::Group appearance{tr("Aspetto"), {}};
+    appearance.items << Item::choice(tr("Tema"), themeActions_)
+                     << Item::choice(tr("Lingua"), languageActions_,
+                                     tr("La lingua cambia al prossimo avvio."));
+#ifdef SSHMANAGER_TITLE_BAR
+    appearance.items << Item::check(titleBarAction_);
+#endif
+    general.groups << appearance;
+    general.groups << SettingsDialog::Group{tr("Avvio"), {Item::check(offerRestoreAction_)}};
+    pages << general;
+
+    SettingsDialog::Page sessions{tr("Sessioni"), {}};
+    sessions.groups << SettingsDialog::Group{tr("Connessione"), {Item::check(autoReconnectAction_)}};
+    sessions.groups << SettingsDialog::Group{
+        tr("Terminale"),
+        {Item::check(monitorAction_), Item::check(highlightAction_),
+         Item::button(highlightRulesAction_)}};
+    sessions.groups << SettingsDialog::Group{
+        tr("Registrazione"),
+        {Item::button(logSettingsAction_,
+                      tr("Cartella dei log, registrazione di tutte le sessioni o per tag, "
+                         "conservazione."))}};
+    pages << sessions;
+
+    SettingsDialog::Page connections{tr("Connessioni"), {}};
+    connections.groups << SettingsDialog::Group{tr("Albero"), {Item::check(reachabilityAction_)}};
+    connections.groups << SettingsDialog::Group{
+        tr("Strumenti esterni"),
+        {Item::button(externalToolsAction_,
+                      tr("Programmi da avviare su una connessione dal menu del tasto destro "
+                         "(ping, tracert, ftp…)."))}};
+    pages << connections;
+
+    SettingsDialog::Page security{tr("Sicurezza"), {}};
+    const QList<QPair<QVariant, QString>> lockDelays = {
+        {1, tr("Dopo 1 minuto")},   {5, tr("Dopo 5 minuti")},   {15, tr("Dopo 15 minuti")},
+        {30, tr("Dopo 30 minuti")}, {60, tr("Dopo 60 minuti")}, {0, tr("Mai")},
+    };
+    security.groups << SettingsDialog::Group{
+        tr("Blocco"),
+        {Item::valueList(tr("Blocco automatico"), lockDelays, autoLockMinutes_,
+                         [this](const QVariant &value) { setAutoLockMinutes(value.toInt()); },
+                         tr("Dopo questo tempo senza usare l'app l'archivio si blocca e le "
+                            "sessioni si chiudono."))}};
+    security.groups << SettingsDialog::Group{
+        tr("Archivio"), {Item::button(changePasswordAction_), Item::button(backupsAction_)}};
+    pages << security;
+
+    SettingsDialog dialog(pages, this);
+    dialog.exec();
+}
+
+void MainWindow::showShortcuts()
+{
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Scorciatoie da tastiera"));
+    dialog.resize(560, 560);
+    auto *layout = new QVBoxLayout(&dialog);
+
+    QList<QPair<QString, QString>> rows;
+    QSet<QAction *> seen;
+    for (const auto &command : allCommands()) {
+        QAction *action = command.first;
+        if (!action || seen.contains(action))
+            continue;
+        seen.insert(action);
+        const QKeySequence shortcut = displayedShortcut(action);
+        if (shortcut.isEmpty())
+            continue;
+        QString text = action->text();
+        text.remove(QLatin1Char('&'));
+        rows.append({command.second + text, shortcut.toString(QKeySequence::NativeText)});
+    }
+    // Keys of the terminal itself.
+    rows.append({tr("Copia (nel terminale)"), QStringLiteral("Ctrl+Shift+C")});
+    rows.append({tr("Incolla (nel terminale)"), QStringLiteral("Ctrl+Shift+V")});
+    rows.append({tr("Cerca nel terminale"), QStringLiteral("Ctrl+Shift+F")});
+    std::sort(rows.begin(), rows.end(), [](const auto &a, const auto &b) {
+        return QString::localeAwareCompare(a.first, b.first) < 0;
+    });
+
+    auto *table = new QTableWidget(int(rows.size()), 2, &dialog);
+    table->setHorizontalHeaderLabels({tr("Comando"), tr("Scorciatoia")});
+    table->verticalHeader()->hide();
+    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
+    table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    for (int i = 0; i < rows.size(); ++i) {
+        table->setItem(i, 0, new QTableWidgetItem(rows.at(i).first));
+        table->setItem(i, 1, new QTableWidgetItem(rows.at(i).second));
+    }
+    layout->addWidget(table);
+
+    auto *note = new QLabel(tr("Nel terminale Ctrl più una lettera va alla shell (Ctrl+W cancella "
+                               "una parola, Ctrl+L pulisce lo schermo), tranne Ctrl+K: per i "
+                               "comandi dell'app ci sono le varianti con Ctrl+Shift."),
+                            &dialog);
+    note->setWordWrap(true);
+    layout->addWidget(note);
+
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+    dialog.exec();
 }
 
 void MainWindow::setAutoLockMinutes(int minutes)
@@ -3976,6 +4232,14 @@ void MainWindow::applyLockedState()
     broadcastAction_->setEnabled(unlocked);
     unlockAction_->setEnabled(locked_);
     lockAction_->setEnabled(unlocked);
+    for (QToolButton *button : std::as_const(lockButtons_)) {
+        if (!button)
+            continue;
+        // A tool button with more than one action shows a menu arrow: the
+        // other action goes away first.
+        button->removeAction(locked_ ? lockAction_ : unlockAction_);
+        button->setDefaultAction(locked_ ? unlockAction_ : lockAction_);
+    }
     changePasswordAction_->setEnabled(unlocked);
     credentialAuditAction_->setEnabled(unlocked);
     updateSessionAction();
@@ -5547,6 +5811,7 @@ QList<QPair<QAction *, QString>> MainWindow::allCommands() const
         importSshConfigAction_,  exportSshConfigAction_,  generateKeyAction_,
         copyKeyAction_,          importPuttyAction_,      lockAction_,
         changePasswordAction_,   knownHostsAction_,       credentialAuditAction_,
+        settingsAction_,         shortcutsAction_,        collapseRibbonAction_,
         aboutAction_,
         quitAction_,
     };
@@ -5748,16 +6013,7 @@ void MainWindow::showQuickPalette()
         }
         if (action->iconText() != text && !action->iconText().isEmpty())
             entry.detail += QStringLiteral(" · ") + action->iconText();
-        // The shortcut that also works in a terminal (Ctrl+Shift+W, not
-        // Ctrl+W, which the shell gets there).
-        QKeySequence shown = action->shortcut();
-        for (const QKeySequence &sequence : action->shortcuts()) {
-            if (!sequence.isEmpty() && !SessionView::isShellKey(sequence[0])) {
-                shown = sequence;
-                break;
-            }
-        }
-        entry.shortcut = shown.toString(QKeySequence::NativeText);
+        entry.shortcut = displayedShortcut(action).toString(QKeySequence::NativeText);
         entry.icon = action->icon();
         entry.action = action;
         entries.append(entry);
@@ -6505,16 +6761,25 @@ void MainWindow::updateBroadcastState()
 
 void MainWindow::showAbout()
 {
+    const QString version = QCoreApplication::applicationVersion();
     QMessageBox::about(
         this, tr("Informazioni su SSH Manager"),
-        tr("<h3>SSH Manager</h3>"
-           "<p>Gestore di sessioni SSH con finestre MDI, costruito con Qt %1 e QTermWidget.</p>"
-           "<p>Connessioni e chiavi private sono raccolte in un database cifrato:<br><code>%2</code>"
-           "<br>protetto da master password (AES-256-GCM, chiave PBKDF2). "
-           "Il blocco automatico è impostabile dal menu Sicurezza.</p>"
-           "<p>Le sessioni usano il client OpenSSH di sistema: chiavi, agent e configurazione "
-           "standard funzionano come da terminale.</p>")
-            .arg(QString::fromLatin1(qVersion()), vault_.path()));
+        tr("<h3>SSH Manager %1</h3>"
+           "<p>Gestore di sessioni SSH costruito con Qt %2 e QTermWidget. Le sessioni usano il "
+           "client OpenSSH di sistema: chiavi, agent e configurazione funzionano come da "
+           "terminale.</p>"
+           "<p>Connessioni, password e chiavi stanno in un archivio cifrato (AES-256-GCM, chiave "
+           "PBKDF2) protetto dalla master password:<br><code>%3</code></p>"
+           "<p><b>Licenza:</b> software libero, distribuito con la "
+           "<a href=\"https://www.gnu.org/licenses/gpl-3.0.html\">GNU General Public License "
+           "versione 3</a>. Puoi usarlo, studiarlo, modificarlo e ridistribuirlo alle stesse "
+           "condizioni; è fornito senza alcuna garanzia.</p>"
+           "<p>Componenti di terze parti: Qt (LGPL v3), QTermWidget (GPL v2 o successiva), "
+           "OpenSSL (Apache 2.0).</p>"
+           "<p><a href=\"https://github.com/fpistonesi/ssh-manager\">"
+           "github.com/fpistonesi/ssh-manager</a></p>")
+            .arg(version.isEmpty() ? tr("(versione di sviluppo)") : version,
+                 QString::fromLatin1(qVersion()), QDir::toNativeSeparators(vault_.path())));
 }
 
 void MainWindow::setupResizableHeader(QTreeWidget *view, const QString &key, int firstColumnWidth)

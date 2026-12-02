@@ -44,6 +44,7 @@ class WindowChrome;
 class MacWindowChrome;
 class FileTransferDialog;
 class QStackedWidget;
+class QTabWidget;
 class SessionView;
 class TunnelService;
 struct SshPlan;
@@ -69,7 +70,26 @@ private:
 
     void createActions();
     void createDocks();
-    QWidget *createRibbon(QWidget *parent);
+    // The ribbon's tabs. Built twice: in the top dock and, while the ribbon
+    // is collapsed, in the popup that a click on a tab opens; the buttons of
+    // both share the same actions.
+    QTabWidget *createRibbon(QWidget *parent);
+    void createRibbonMenus();
+    // Minimum widths against the final style, so labels are never elided.
+    void fitRibbonButtons(QTabWidget *ribbon);
+    // Collapsed: only the tab row (the title bar with WindowChrome) stays;
+    // a click on a tab shows its page in a popup.
+    void setRibbonCollapsed(bool collapsed);
+    void showRibbonPopup(int index);
+    // Search field, collapse, settings and help on the tab row: inside the
+    // integrated title bar, or the ribbon's right corner without it.
+    void createRowTools();
+    void placeRowTools();
+    void showSettings();
+    void showShortcuts();
+    // The shortcut shown for an action (palette, shortcut list): one that
+    // also works in a terminal, where Ctrl+letter goes to the shell.
+    static QKeySequence displayedShortcut(const QAction *action);
     void setupResizableHeader(QTreeWidget *view, const QString &key, int firstColumnWidth);
 
     void rebuildTree(const QString &selectId = QString());
@@ -255,8 +275,25 @@ private:
     QAction *resetLayoutAction_ = nullptr;
     QList<QAction *> themeActions_;
     QList<QAction *> languageActions_;
-    QToolButton *themeButton_ = nullptr;
-    QToolButton *languageButton_ = nullptr;
+    // Ribbon buttons that only open a menu (not commands: not in the palette).
+    QAction *manageMenuAction_ = nullptr;
+    QAction *arrangeMenuAction_ = nullptr;
+    QAction *panelsMenuAction_ = nullptr;
+    QAction *themeMenuAction_ = nullptr;
+    QAction *importMenuAction_ = nullptr;
+    QAction *exportMenuAction_ = nullptr;
+    QAction *backupMenuAction_ = nullptr;
+    QAction *settingsAction_ = nullptr;
+    QAction *shortcutsAction_ = nullptr;
+    QAction *collapseRibbonAction_ = nullptr;
+    QTabWidget *ribbon_ = nullptr;
+    QDockWidget *ribbonDock_ = nullptr;
+    QWidget *rowTools_ = nullptr;
+    QToolButton *collapseButton_ = nullptr;
+    QWidget *ribbonPopup_ = nullptr;
+    QTabWidget *ribbonPopupTabs_ = nullptr;
+    // Lock buttons (dock and popup ribbons): Lock, or Unlock while locked.
+    QList<QPointer<QToolButton>> lockButtons_;
     QAction *batchAction_ = nullptr;
     QAction *healthAction_ = nullptr;
     QAction *externalToolsAction_ = nullptr;

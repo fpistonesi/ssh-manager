@@ -6,7 +6,7 @@ rapportati allo sforzo. Lo stato indica cosa è già stato iniziato.
 I punti 20–27 vengono dal confronto con MobaXterm: dettagli, motivazioni e piano di
 implementazione in [docs/confronto-mobaxterm.md](docs/confronto-mobaxterm.md).
 
-## Stato (1° dicembre 2026, versione 1.1.0)
+## Stato (2 dicembre 2026, versione 1.2.0)
 
 | | Punti |
 |---|---|
@@ -14,9 +14,10 @@ implementazione in [docs/confronto-mobaxterm.md](docs/confronto-mobaxterm.md).
 | **In corso** | 15 (accessibilità), 16 (pacchetti Linux, CI), 20 (manca l'import da MobaXterm) |
 | **Da fare** | 25 seriale e Telnet, 23 RDP/VNC via tunnel (milestone M5); 13 sicurezza locale; 28 solo su richiesta |
 
-Milestone M1–M4 e M6 chiuse (M1 tranne MobaXterm). Ultimo rilascio: **1.1.0**, pacchetto Windows
-portabile `SSHManager-1.1.0-win64.zip`. Il [README](README.md) mostra le funzioni con schermate
-dell'app vera.
+Milestone M1–M4 e M6 chiuse (M1 tranne MobaXterm). Ultimo rilascio: **1.2.0**, pacchetto Windows
+portabile `SSHManager-1.2.0-win64.zip`: barra del titolo integrata, ribbon riorganizzata con la
+finestra Impostazioni, caratteri AltGr nel terminale. Il [README](README.md) mostra le funzioni
+con schermate dell'app vera.
 
 ## Priorità alta
 
@@ -529,7 +530,7 @@ in cui una regressione silenziosa costa cara.
 
 Stato: packaging Windows con `packaging/windows/package.ps1` (build Release, `windeployqt`,
 licenze, verifica delle DLL e dell'avvio dal pacchetto, zip portabile, installer Inno Setup
-facoltativo) e icona/versione nell'eseguibile; rilasci 1.0.0 e 1.1.0 (solo zip). Test automatici
+facoltativo) e icona/versione nell'eseguibile; rilasci 1.0.0, 1.1.0 e 1.2.0 (solo zip). Test automatici
 con QtTest e ctest, compilati quando Qt Test è disponibile: `test_core` (TOTP, helper askpass,
 filtro dei log, backup del vault, comandi ssh, tmux e OSC 7, riapertura delle sessioni, barra di
 monitoraggio, regole di evidenziazione, lettura delle chiavi per il controllo credenziali) e
@@ -614,6 +615,18 @@ condividere qualche host con un altro tecnico bisogna dargli tutto o ricopiare a
 
 - **Port Windows** (prima tra le idee sconsigliate): build MinGW, QTermWidget con ConPTY
   (patch in `patches/qtermwidget`), askpass e OpenSSH di Windows.
+- **Ribbon riorganizzata** (dicembre 2026): quattro schede per oggetto (Connessioni, Sessioni,
+  Visualizza, Archivio) larghe 380–750 px invece di 1080–1390, quindi niente scorrimento a
+  1000 px. Preferenze in una finestra *Impostazioni* (Ctrl+,; `settingsdialog.cpp`, legata alle
+  azioni esistenti): tema, lingua, barra del titolo, riapertura, riconnessione, monitoraggio,
+  evidenziazione e regole, log, raggiungibilità, strumenti esterni, blocco automatico. Comandi
+  rari in menu (Gestisci, Disponi, Pannelli, Tema, Importa, Esporta, Backup). Tolti doppioni e
+  residui: Salva (l'archivio si salva da solo), Vai a… (campo "Cerca o connetti… Ctrl+K" nella
+  riga delle schede), Navigazione, i pannelli ripetuti, la scheda Aiuto (pulsante "?" con
+  Informazioni e l'elenco delle scorciatoie); Blocca e Sblocca sono un solo pulsante. Ribbon
+  richiudibile (Ctrl+F1 o doppio clic su una scheda): resta la sola riga delle schede, 33 px
+  con la barra integrata; un clic su una scheda ne apre i comandi sopra il contenuto, senza
+  ridimensionare i terminali. Tutti i comandi restano nella palette.
 - **Interfaccia:** ribbon a schede con gruppi compatti; vista a schede oltre a quella MDI;
   pannelli agganciabili con posizione/dimensione salvate e "Ripristina layout"; icona nella
   tray; tema Sistema/Chiaro/Scuro in stile Microsoft 365 (Fusion + QSS, cambio dal vivo); tema e
@@ -670,4 +683,5 @@ passi, per milestone:
 6. **M6 — Rifiniture** (anticipata rispetto a M5): barra di monitoraggio (26) ed evidenziazione
    (27) fatte; registrazione avanzata (28) solo se serve per audit.
 7. **Rilascio 1.1.0:** fatto (zip portabile per Windows), README con schermate.
-8. **M5 — Protocolli** (prossimo passo): seriale e Telnet (25), RDP/VNC via tunnel (23).
+8. **Rilascio 1.2.0:** fatto: barra del titolo integrata, ribbon riorganizzata, Impostazioni.
+9. **M5 — Protocolli** (prossimo passo): seriale e Telnet (25), RDP/VNC via tunnel (23).

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(sshmanager VERSION 1.1.0 LANGUAGES CXX)
+project(sshmanager VERSION 1.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -93,6 +93,8 @@ add_executable(sshmanager
   src/credaudit.h
   src/titlerow.cpp
   src/titlerow.h
+  src/settingsdialog.cpp
+  src/settingsdialog.h
   src/apptheme.cpp
   src/apptheme.h
 )
@@ -103,6 +105,8 @@ if(APPLE)
 endif()
 
 target_include_directories(sshmanager PRIVATE src)
+# Shown in Help › About (QCoreApplication::applicationVersion()).
+target_compile_definitions(sshmanager PRIVATE SSHMANAGER_VERSION="${PROJECT_VERSION}")
 target_link_libraries(sshmanager PRIVATE
   Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::Svg
   qtermwidget6
@@ -226,6 +230,7 @@ if(SSHMANAGER_BUILD_TESTS)
     src/highlight.cpp
     src/credaudit.cpp
     src/titlerow.cpp
+    src/settingsdialog.cpp
     src/macwindowchrome.cpp
     src/macwindowchrome.h
     src/sessionend.cpp
