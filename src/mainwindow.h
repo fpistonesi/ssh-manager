@@ -19,9 +19,11 @@
 #include <QMdiSubWindow>
 #include <QPointer>
 
-// Title bar integrated with the ribbon's tab row: Windows (WindowChrome) and
-// macOS with Qt 6.9+ (MacWindowChrome, needs Qt::ExpandedClientAreaHint).
-#if defined(_WIN32) || (defined(Q_OS_MACOS) && QT_VERSION >= QT_VERSION_CHECK(6, 9, 0))
+// Title bar integrated with the ribbon's tab row: Windows (WindowChrome),
+// macOS with Qt 6.9+ (MacWindowChrome, needs Qt::ExpandedClientAreaHint) and
+// Linux (LinuxWindowChrome, experimental: frameless + compositor move/resize).
+#if defined(_WIN32) || defined(Q_OS_LINUX) \
+    || (defined(Q_OS_MACOS) && QT_VERSION >= QT_VERSION_CHECK(6, 9, 0))
 #define SSHMANAGER_TITLE_BAR 1
 #endif
 
@@ -42,6 +44,7 @@ class DetachedWindow;
 class SplitHost;
 class WindowChrome;
 class MacWindowChrome;
+class LinuxWindowChrome;
 class FileTransferDialog;
 class QStackedWidget;
 class QTabWidget;
@@ -425,6 +428,9 @@ private:
 #endif
 #if defined(Q_OS_MACOS) && defined(SSHMANAGER_TITLE_BAR)
     MacWindowChrome *macChrome_ = nullptr;
+#endif
+#ifdef Q_OS_LINUX
+    LinuxWindowChrome *linuxChrome_ = nullptr;
 #endif
 #ifdef SSHMANAGER_TITLE_BAR
     QAction *titleBarAction_ = nullptr;

@@ -21,6 +21,9 @@
 #if defined(Q_OS_MACOS) && defined(SSHMANAGER_TITLE_BAR)
 #include "macwindowchrome.h"
 #endif
+#ifdef Q_OS_LINUX
+#include "linuxwindowchrome.h"
+#endif
 #include "masterdialog.h"
 #include "paths.h"
 #include "sessionlog.h"
@@ -303,6 +306,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     // Before the first show: the window is created with the flags.
     macChrome_ = new MacWindowChrome(this, ribbon_);
     macChrome_->setEnabled(titleBarAction_->isChecked());
+#endif
+#ifdef Q_OS_LINUX
+    // Before the first show: the window is created with the flags.
+    linuxChrome_ = new LinuxWindowChrome(this, ribbon_);
+    linuxChrome_->setEnabled(titleBarAction_->isChecked());
 #endif
     createRowTools();
     placeRowTools();
@@ -1031,6 +1039,10 @@ void MainWindow::createActions()
     titleBarAction_->setToolTip(
         tr("Le schede della ribbon stanno nella barra del titolo, accanto ai pulsanti di macOS, e "
            "ne trascinano la finestra"));
+#elif defined(Q_OS_LINUX)
+    titleBarAction_->setToolTip(
+        tr("Toglie la barra del titolo del desktop: le schede della ribbon trascinano la finestra "
+           "e i pulsanti riduci, ingrandisci e chiudi stanno alla loro destra"));
 #else
     titleBarAction_->setToolTip(
         tr("Toglie la barra del titolo di Windows: le schede della ribbon trascinano la finestra "
@@ -1041,6 +1053,9 @@ void MainWindow::createActions()
 #ifdef _WIN32
         if (chrome_)
             chrome_->setEnabled(on);
+#elif defined(Q_OS_LINUX)
+        if (linuxChrome_)
+            linuxChrome_->setEnabled(on);
 #else
         if (macChrome_)
             macChrome_->setEnabled(on);
@@ -1580,6 +1595,12 @@ void MainWindow::placeRowTools()
 #ifdef _WIN32
     if (chrome_ && chrome_->isEnabled()) {
         chrome_->setTools(rowTools_);
+        return;
+    }
+#endif
+#ifdef Q_OS_LINUX
+    if (linuxChrome_ && linuxChrome_->isEnabled()) {
+        linuxChrome_->setTools(rowTools_);
         return;
     }
 #endif

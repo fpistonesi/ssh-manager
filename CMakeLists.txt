@@ -104,6 +104,11 @@ if(APPLE)
   target_sources(sshmanager PRIVATE src/macwindowchrome.cpp src/macwindowchrome.h)
 endif()
 
+if(UNIX AND NOT APPLE)
+  # Experimental: frameless window, ribbon tab row as the title bar.
+  target_sources(sshmanager PRIVATE src/linuxwindowchrome.cpp src/linuxwindowchrome.h)
+endif()
+
 target_include_directories(sshmanager PRIVATE src)
 # Shown in Help › About (QCoreApplication::applicationVersion()).
 target_compile_definitions(sshmanager PRIVATE SSHMANAGER_VERSION="${PROJECT_VERSION}")
