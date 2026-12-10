@@ -30,6 +30,9 @@ void setupApplication(QApplication &app)
     QApplication::setApplicationName(QStringLiteral("sshmanager"));
     QApplication::setApplicationDisplayName(QStringLiteral("SSH Manager"));
     QApplication::setOrganizationName(QStringLiteral("sshmanager"));
+    // Lets the desktop (Wayland app_id / X11 WM_CLASS) match the window to
+    // sshmanager.desktop, so pinning the running window pins the real launcher.
+    QApplication::setDesktopFileName(QStringLiteral("sshmanager.desktop"));
 #ifdef SSHMANAGER_VERSION
     QApplication::setApplicationVersion(QStringLiteral(SSHMANAGER_VERSION));
 #endif

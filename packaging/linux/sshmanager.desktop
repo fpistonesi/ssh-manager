@@ -1,0 +1,16 @@
+#!/usr/bin/env xdg-open
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=SSH Manager
+GenericName=SSH Connection Manager
+GenericName[it]=Gestore di connessioni SSH
+Comment=Manage SSH connections with an integrated terminal and SFTP
+Comment[it]=Gestisce connessioni SSH con terminale integrato e SFTP
+Exec=sshmanager
+Icon=sshmanager
+Terminal=false
+Categories=Network;RemoteAccess;
+Keywords=SSH;terminal;SFTP;shell;
+StartupWMClass=sshmanager
+StartupNotify=true
